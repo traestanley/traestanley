@@ -69,6 +69,8 @@ td.d{white-space:nowrap}
 .modal{background:var(--bg);border-radius:14px;width:min(680px,100%);padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .modal h2{font-size:26px;margin-bottom:14px}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.step{display:flex;gap:8px;align-items:center;margin:6px 0}.step .st{flex:1;min-width:0}.step input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;margin:0}.step input[type=date]{width:150px;flex:none}.step.done .st{text-decoration:line-through;color:var(--mute)}
+@media(max-width:760px){.step{flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid var(--line)}.step .st{flex:1 1 60%}.step input[type=date]{margin-left:28px;width:auto;flex:1 1 auto}}
 .log{max-height:220px;overflow:auto;border-top:1px solid var(--line);margin-top:6px}
 .log div{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.log time{color:var(--mute);margin-right:8px;white-space:nowrap}
 .mfoot{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-top:16px}
@@ -180,7 +182,9 @@ const C=new Map(),D=new Map(),P=new Map();
 const PSTAGES=['To contact','Reached out','Talking','Proposal','Won','Not now'];
 const PST=[['todo','Not contacted'],['sent','Sent'],['replied','Replied'],['meeting','Meeting'],['nofit','Not a fit']];
 const WONST=['Booked','In production','Delivered'];
-const FMTS=['Single video','Package','Yearly plan'];const BIG=25000;
+const FMTS=['Single video','Package','Yearly plan'];
+const STEPS=[['scope','Scope signed and deposit in'],['brief','Brief or script approved'],['shoot','Shoot'],['cut','First cut sent'],['feedback','Client feedback in'],['revisions','Revisions done'],['final','Final delivered'],['invoice','Invoice sent'],['paid','Client paid']];
+const PROD=['Booked','In production'];const BIG=25000;
 let S={salary:75000,target:125000,weekly:10},pf='Active';
 const pactive=p=>!['Won','Not now'].includes(p.stage);
 const rateOf=d=>d.rate!=null&&d.rate!==''?+d.rate:(d.kind==='continuing'?3:10);
@@ -260,6 +264,10 @@ function renderToday(){
   const sec=(t,sub,list,fn,emptyTxt)=>`<div class="sec"><h3>${t} <small>${list.length}</small></h3><p class="why">${sub}</p>${list.length?list.map(fn).join(''):`<div class="empty">${emptyTxt}</div>`}</div>`;
   if(!C.size){$('#todayList').innerHTML=`<div class="empty">No contacts yet. Add one with <b>+ Contact</b>, or use <b>Find new</b> to pull people from Gmail.</div>`;return}
   $('#todayList').innerHTML=
+    (()=>{const L=projectsDue();if(!L.length)return '';return `<div class="sec"><h3>Projects <small>${L.length}</small></h3><p class="why">Booked and in-production jobs with a step due in the next 7 days, or waiting on the client.</p>${L.map(({id,d,nx,w})=>{const c=C.get(d.contactId);const late=nx&&nx.date&&nx.date<today();
+      const what=!d.steps||!d.steps.length?'No checklist yet. Open it to start one.':w!=null&&w>=5?`<span class="late">Waiting ${w} days on client feedback</span>`:`Next: ${esc(nx.t)}${nx.date?` · <span class="${late?'late':''}">${late?'was due ':''}${esc(nice(nx.date))}</span>`:''}`;
+      return `<div class="row"><div class="who" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b> <span class="chip">${esc(d.stage)}</span><div class="meta">${esc(c?name(c):'')}${c&&c.company?' · '+esc(c.company):''} · ${what}</div></div>
+      <div class="acts">${w!=null&&w>=5&&c?`<button class="sm" data-email="${esc(d.contactId)}">Nudge</button>`:''}${nx?`<button class="sm" data-sdone="${esc(id)}">Step done</button>`:''}<button class="sm ghost" data-deal="${esc(id)}">Open</button></div></div>`}).join('')}</div>`})()+
     sec('Follow-ups due','Dates you set. Clear them by clicking Done after you reach out, or snooze.',due,e=>row(e,`<span class="late">due ${esc(nice(e[1].next))}</span>${e[1].nextNote?' · '+esc(e[1].nextNote):''}`),'Nothing scheduled for today.')+
     sec('They wrote last','Their email is the most recent one in the thread. Make sure they got an answer.',reply,e=>row(e,`emailed you ${esc(ago(e[1].last))}`),'No one is waiting on a reply (as of the last Gmail sync).')+
     sec('Going cold','Past their check-in rhythm: clients every 60 days, prospects every 21, leads every 7. Change it per person.',cold,e=>row(e,`last contact ${esc(ago(e[1].last))}`),'Everyone is warm.')+
@@ -276,6 +284,19 @@ function reviewsDue(){return [...D].filter(([,d])=>d.stage==='Delivered'&&!d.rev
 function setReview(id,v){const d=D.get(id);if(!d)return;put('deals',id,{review:v,reviewDate:today()},true);const c=C.get(d.contactId);
   if(c&&v!=='skip')put('contacts',d.contactId,{log:logEntry(c,v==='got'?'Left a Google review':'Asked for a Google review')},true);
   toast(v==='got'?'Nice. Review logged.':v==='asked'?'Marked as asked.':'Skipped.')}
+function addD(s,n){const d=pY(s);d.setDate(d.getDate()+n);return ymd(d)}
+function newSteps(d){const sh=d.due||'';const at=n=>sh?addD(sh,n):'';
+  return STEPS.map(([k,t])=>({k,t,done:false,doneOn:'',date:k==='scope'?plus(3):k==='shoot'?sh:k==='cut'?at(7):k==='final'||k==='invoice'?at(21):''}))}
+function nextStep(d){return (d.steps||[]).find(x=>!x.done)||null}
+function waitingDays(d){const st=d.steps||[],cut=st.find(x=>x.k==='cut'),fb=st.find(x=>x.k==='feedback');return cut&&cut.done&&fb&&!fb.done&&cut.doneOn?since(cut.doneOn):null}
+function projectsDue(){const soon=plus(7);return [...D].filter(([,d])=>PROD.includes(d.stage)).map(([id,d])=>{const nx=nextStep(d),w=waitingDays(d);return{id,d,nx,w}})
+  .filter(o=>!o.d.steps||!o.d.steps.length||(o.nx&&o.nx.date&&o.nx.date<=soon)||(o.w!=null&&o.w>=5)).sort((a,b)=>((a.nx&&a.nx.date)||'0')<((b.nx&&b.nx.date)||'0')?-1:1)}
+function stepDone(id){const d=D.get(id);if(!d)return;const steps=JSON.parse(JSON.stringify(d.steps||[]));const nx=steps.find(x=>!x.done);if(!nx)return;
+  nx.done=true;nx.doneOn=today();applySteps(id,d,steps,d.stage,[nx]);toast(nx.t+': done')}
+function applySteps(id,d,steps,stage,newly){let st=stage;const got=k=>steps.some(x=>x.k===k&&x.done);
+  if(got('final')&&PROD.includes(st))st='Delivered';else if(got('shoot')&&st==='Booked')st='In production';
+  const c=C.get(d.contactId);if(c&&newly.length)put('contacts',d.contactId,{log:[...newly.map(x=>({d:today(),t:`"${d.title}": ${x.t}`})),...(c.log||[])].slice(0,150)},true);
+  if(st!==d.stage)setStage(id,st,{steps});else put('deals',id,{steps},true)}
 function bonusYTD(){const yr=String(new Date().getFullYear());return [...D.values()].filter(d=>WONST.includes(d.stage)&&String(d.won||d.created||'').startsWith(yr)).reduce((s,d)=>s+(+d.value||0)*rateOf(d)/100,0)}
 function weekReached(){const t=plus(-7);let n=0;for(const p of P.values())for(const x of p.people||[])if(x.sentAt&&x.sentAt>t)n++;return n}
 const safeUrl=u=>/^https:\/\//.test(String(u||''))?String(u):'';
@@ -318,7 +339,7 @@ function renderBoard(){
   for(const[id,d]of D)(by[d.stage]||by.Inquiry).push([id,d]);
   $('#board').innerHTML=STAGES.map(s=>{const L=by[s].sort((a,b)=>(b[1].value||0)-(a[1].value||0));const tot=L.reduce((x,e)=>x+(+e[1].value||0),0);
     return `<div class="col" data-stage="${esc(s)}"><h4>${esc(s)} <span>${L.length}${tot?' · '+money(tot):''}</span></h4>${L.map(([id,d])=>{const c=C.get(d.contactId);
-      return `<div class="deal" draggable="true" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b>${d.fmt&&d.fmt!=='Single video'?`<span class="chip Client">${esc(d.fmt)}</span>`:''}<div class="meta">${esc(c?name(c):d.company||'')}${c&&c.company?' · '+esc(c.company):''}</div><div class="meta"><span class="v">${d.value?money(+d.value):''}</span>${d.value?' · '+money(+d.value*rateOf(d)/100)+' to you':''}${d.due?' · '+esc(nice(d.due)):''}</div></div>`}).join('')||'<div class="note" style="padding:4px">Empty</div>'}</div>`}).join('');
+      return `<div class="deal" draggable="true" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b>${d.fmt&&d.fmt!=='Single video'?`<span class="chip Client">${esc(d.fmt)}</span>`:''}<div class="meta">${esc(c?name(c):d.company||'')}${c&&c.company?' · '+esc(c.company):''}</div><div class="meta"><span class="v">${d.value?money(+d.value):''}</span>${d.value?' · '+money(+d.value*rateOf(d)/100)+' to you':''}${d.due?' · '+esc(nice(d.due)):''}</div>${d.steps&&d.steps.length&&d.stage!=='Lost'?(()=>{const nx=nextStep(d),dn=d.steps.filter(x=>x.done).length;return `<div class="meta">${dn}/${d.steps.length} steps${nx?' · Next: '+esc(nx.t)+(nx.date?' '+esc(nice(nx.date)):''):' · all done'}</div><div class="bar" style="margin-top:4px"><i style="width:${Math.round(dn/d.steps.length*100)}%"></i></div>`})():''}</div>`}).join('')||'<div class="note" style="padding:4px">Empty</div>'}</div>`}).join('');
 }
 function renderContacts(){
   const q=$('#q').value.trim().toLowerCase();
@@ -384,12 +405,31 @@ function dealForm(id,cid){
   <label>Your rate (%)<input name="rate" id="dRate" type="number" min="0" max="100" step="0.5" value="${esc(rateOf(d))}"></label>
   <label>Bonus paid to you?<select name="paid"><option value="">Not yet</option><option value="yes" ${d.paid?'selected':''}>Yes</option></select></label></div>
   <label>Notes<textarea name="notes">${esc(d.notes)}</textarea></label>
+  <label>Project link (Frame.io, Drive, Trello…)<input name="link" type="url" value="${esc(d.link)}" placeholder="https://"></label>${/^https:\/\//.test(d.link||'')?`<p class="note" style="margin-top:-6px"><a href="${esc(d.link)}" target="_blank" rel="noopener">Open project link</a></p>`:''}
+  <h3 style="font-size:17px;margin-top:16px">Production checklist</h3><div id="stepsBox"></div>
   <div class="mfoot"><div>${id?'<button type="button" class="sm" id="delD">Delete</button>':''}</div><div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Save</button></div></div></form>`);
   $('#cancel').onclick=closeM;
+  let ST=d.steps&&d.steps.length?JSON.parse(JSON.stringify(d.steps)):null;const before=new Set((d.steps||[]).filter(x=>x.done).map(x=>x.t));
+  const drawSteps=()=>{$('#stepsBox').innerHTML=ST?ST.map((x,i)=>`<div class="step ${x.done?'done':''}"><input type="checkbox" data-si="${i}" ${x.done?'checked':''} aria-label="Done"><input class="st" data-sti="${i}" value="${esc(x.t)}" aria-label="Step"><input type="date" data-sdi="${i}" value="${esc(x.date)}" aria-label="Date"><button type="button" class="sm ghost" data-sx="${i}" aria-label="Remove step">×</button></div>`).join('')+'<button type="button" class="sm" id="addStep" style="margin-top:6px">+ Step</button>'
+      :'<p class="note">The checklist starts automatically when a job is Booked. <button type="button" class="sm" id="startSteps">Start checklist now</button></p>'};
+  drawSteps();
+  $('#stepsBox').addEventListener('click',e=>{const t=e.target;
+    if(t.id==='startSteps'){ST=newSteps({...d,due:$('#df [name=due]').value});drawSteps()}
+    else if(t.id==='addStep'){ST.push({k:'custom',t:'New step',done:false,doneOn:'',date:''});drawSteps();const L=$('#stepsBox').querySelectorAll('.st');L[L.length-1].select()}
+    else if(t.dataset.sx!=null){ST.splice(+t.dataset.sx,1);drawSteps()}});
+  $('#stepsBox').addEventListener('change',e=>{const t=e.target;
+    if(t.dataset.si!=null){const x=ST[+t.dataset.si];x.done=t.checked;x.doneOn=t.checked?(x.doneOn||today()):'';t.closest('.step').classList.toggle('done',t.checked)}
+    else if(t.dataset.sdi!=null)ST[+t.dataset.sdi].date=t.value});
+  $('#stepsBox').addEventListener('input',e=>{const t=e.target;if(t.dataset.sti!=null)ST[+t.dataset.sti].t=t.value});
   $('#dKind').onchange=()=>{$('#dRate').value=$('#dKind').value==='continuing'?3:10};
   $('#df').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.value=+f.value||0;f.rate=+f.rate||0;f.paid=f.paid==='yes';
     const c=C.get(f.contactId);f.company=c?.company||d.company||'';
-    if(id){setStage(id,f.stage,f)}else{const k=uid();put('deals',k,{...f,created:today()});if(c)put('contacts',f.contactId,{log:logEntry(c,'New deal: '+f.title)},true)}
+    f.link=(f.link||'').trim();if(f.link&&!/^https:\/\//.test(f.link)){toast('Project link must start with https://');return}
+    if(ST)f.steps=ST.filter(x=>x.t.trim());
+    if(id){const newly=(f.steps||[]).filter(x=>x.done&&!before.has(x.t));const st=f.stage;const got=k=>(f.steps||[]).some(x=>x.k===k&&x.done);
+      if(got('final')&&PROD.includes(st)&&st===d.stage)f.stage='Delivered';else if(got('shoot')&&st==='Booked'&&st===d.stage)f.stage='In production';
+      const c0=C.get(f.contactId);if(c0&&newly.length)put('contacts',f.contactId,{log:[...newly.map(x=>({d:today(),t:`"${f.title}": ${x.t}`})),...(c0.log||[])].slice(0,150)},true);
+      setStage(id,f.stage,f)}else{const k=uid();if(!f.steps&&PROD.includes(f.stage))f.steps=newSteps(f);put('deals',k,{...f,created:today()});if(c)put('contacts',f.contactId,{log:logEntry(c,'New deal: '+f.title)},true)}
     closeM();toast('Saved')};
   if(id){let armed=false;$('#delD').onclick=e=>{if(!armed){armed=true;e.target.textContent='Click again to delete';return}const copy={...d};del('deals',id);closeM();toast('Deal deleted',()=>put('deals',id,copy))}}
 }
@@ -397,6 +437,7 @@ function setStage(id,stage,extra){
   const d=D.get(id);if(!d)return;const prev=d.stage;const patch={...(extra||{}),stage};
   if(stage==='Booked'&&prev!=='Booked'&&!d.won)patch.won=today();
   if(stage==='Delivered'&&prev!=='Delivered'&&!d.review&&!d.reviewDue)patch.reviewDue=plus(3);
+  if(PROD.includes(stage)&&!patch.steps&&!(d.steps&&d.steps.length))patch.steps=newSteps({...d,...patch});
   put('deals',id,patch,true);
   const c=C.get(patch.contactId||d.contactId);
   if(c&&prev!==stage){const t=`"${patch.title||d.title}" moved to ${stage}`;
@@ -464,7 +505,7 @@ function wonForm(id){
       if(ex){put('contacts',ex[0],{type:'Client',company:ex[1].company||p.company},true);first=first||ex[0];continue}
       const k=uid();const parts=String(x.name).replace(/,.*$/,'').split(/\s+/);first=first||k;
       put('contacts',k,{first:parts[0]||'',lastName:parts.slice(1).join(' '),email:em,company:p.company,type:'Client',created:today(),last:today(),lastBy:'me',next:'',notes:[x.role,safeUrl(x.link)].filter(Boolean).join('\n'),source:'Prospecting: '+(p.source||''),log:[{d:today(),t:'Won from prospecting'}]})}
-    put('deals',uid(),{title:f.get('title'),value:+f.get('value')||0,fmt:f.get('fmt')||'Single video',stage:'Booked',kind:'new',rate:10,paid:false,contactId:first,company:p.company,created:today(),won:today(),notes:'From prospecting. '+(p.why||'')});
+    put('deals',uid(),{title:f.get('title'),value:+f.get('value')||0,fmt:f.get('fmt')||'Single video',steps:newSteps({}),stage:'Booked',kind:'new',rate:10,paid:false,contactId:first,company:p.company,created:today(),won:today(),notes:'From prospecting. '+(p.why||'')});
     put('prospects',id,{stage:'Won',nextDate:'',log:logEntry(p,'Won: '+f.get('title'))},true);
     closeM();toast(p.company+' is now a client. The job is in your Pipeline.');};
 }
@@ -560,7 +601,8 @@ $('#found').addEventListener('click',e=>{const b=e.target.closest('[data-add]');
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-open],[data-done],[data-snooze],[data-email],[data-deal],[data-deal-open],[data-f],[data-p],[data-pdone],[data-psnz],[data-pwon],[data-pf],[data-copy],[data-pmail],[data-rev],[data-rmail],#revSave');if(!t)return;
+  const t=e.target.closest('[data-open],[data-done],[data-snooze],[data-email],[data-deal],[data-deal-open],[data-f],[data-p],[data-pdone],[data-psnz],[data-pwon],[data-pf],[data-copy],[data-pmail],[data-rev],[data-rmail],#revSave,[data-sdone]');if(!t)return;
+  if(t.dataset.sdone){stepDone(t.dataset.sdone);return}
   if(t.id==='revSave'){const u=$('#revUrl').value.trim();if(u&&!/^https:\/\//.test(u)){toast('Paste the full link, starting with https://');return}S={...S,reviewUrl:u};put('meta','settings',S);toast(u?'Review link saved':'Review link cleared');renderAll();return}
   if(t.dataset.rev){setReview(t.dataset.rev,t.dataset.rv);return}
   if(t.dataset.rmail){const d=D.get(t.dataset.rmail),c=d&&C.get(d.contactId);if(c)emailForm(null,{...c,review:d.title||'the project',after:()=>setReview(t.dataset.rmail,'asked')});return}
