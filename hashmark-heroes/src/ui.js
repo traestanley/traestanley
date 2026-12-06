@@ -175,15 +175,16 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <h3>Calling plays</h3>
   <p>Every team carries an 8-play playbook chosen from a library of 60. Before each snap the offense picks one of its 8 plays and the defense guesses which one is coming. <b>Guess right and your blitz gets home</b>: rushers ignore blocks, the defensive backs jump the routes, and the play almost always gets blown up.</p>
   <h3>Offense</h3>
-  <ul><li>Move: arrow keys / WASD, or the joystick (touch the left side of the screen).</li>
-  <li>Pass plays: receivers show numbers 1–4. <b>B</b> (X key) cycles the target, <b>A</b> (Z or Space) throws. On a phone you can also just tap a receiver.</li>
-  <li>Cross the line of scrimmage with the QB and he becomes a runner.</li>
-  <li>When you carry the ball, mash <b>A</b> to break tackles. Let go of the stick and your runner keeps running on his own.</li></ul>
+  <ul><li>After you call the play your team lines up. Nothing happens until you press <b>A</b> (Z or Space) to snap.</li>
+  <li>Move: arrow keys / WASD, or the joystick (touch the left side of the screen and drag).</li>
+  <li>Pass plays: your receivers show numbers 1–4 and the one you'll throw to has a <b>yellow ring</b>. Press <b>B</b> (X key) to move the ring to the next receiver, before or after the snap. Press <b>A</b> to throw to him. On a phone you can also tap a receiver directly.</li>
+  <li>Run plays: the QB hands off by himself, then the runner is all yours. He only moves when you move him.</li>
+  <li>Cross the line of scrimmage with the QB and he becomes a runner. While carrying the ball, mash <b>A</b> to break tackles.</li></ul>
   <h3>Defense</h3>
-  <ul><li>You control the defender with the yellow marker. <b>B</b> switches to the defender nearest the ball.</li>
+  <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball.</li>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
-  <p>Run a team for up to ${MAX_SEASONS} seasons: 14-game schedule, four-team playoffs, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
+  <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 14-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
   <h3>Wi-Fi</h3>
   <p>Run <code>node server.js</code> on any computer on your Wi-Fi, open the address it prints on both phones, and pick Play a friend.</p>
   ${btn('home', 'Back')}</div>`);
@@ -206,8 +207,8 @@ ACT.exhSetup = () => show(() => {
   <div><h3>Weather</h3>${seg('exhW', WEATHERS, exh.weather)}</div></div>
   <div class="row">${btn('home', 'Back', undefined, 'ghost')}${btn('pbEdit', 'Edit ' + esc(T[exh.me].ab) + ' playbook', 'exh', 'ghost')}${btn('exhGo', 'Kick off', undefined, 'go')}</div></div>`;
 });
-ACT.exhMe = a => { exh.me = +a; if (exh.opp === exh.me) exh.opp = (exh.me + 1) % 8; saveExh(); rerender(); };
-ACT.exhOpp = a => { exh.opp = +a; if (exh.opp === exh.me) exh.me = (exh.opp + 1) % 8; saveExh(); rerender(); };
+ACT.exhMe = a => { exh.me = +a; if (exh.opp === exh.me) exh.opp = (exh.me + 1) % TEAM_DEFS.length; saveExh(); rerender(); };
+ACT.exhOpp = a => { exh.opp = +a; if (exh.opp === exh.me) exh.me = (exh.opp + 1) % TEAM_DEFS.length; saveExh(); rerender(); };
 ACT.exhDiff = a => { exh.diff = a; saveExh(); rerender(); };
 ACT.exhQ = a => { exh.qlen = +a; saveExh(); rerender(); };
 ACT.exhW = a => { exh.weather = a; saveExh(); rerender(); };
@@ -307,7 +308,7 @@ HUB.home = () => {
   }
   if (L.phase === 'playoffs') {
     const games = currentPlayoffGames(L), mine = games.find(g => (g.h === L.user || g.a === L.user) && g.hs === null);
-    const rname = games.length === 2 ? 'Semifinals' : 'Championship';
+    const rname = roundName(games.length);
     return `<div class="next"><h3>Playoffs · ${rname}</h3>${bracketHtml()}
       <div class="row">${mine ? btn('playWeek', 'Play ' + rname.toLowerCase().replace(/s$/, '') + ' game', undefined, 'go') + btn('simWeek', 'Sim game', undefined, 'ghost') : btn('simRound', 'Sim ' + rname.toLowerCase(), undefined, 'go')}</div></div>`;
   }
@@ -323,14 +324,15 @@ HUB.home = () => {
   return '';
 };
 function scoresHtml(wk) { return `<div class="scores">${wk.map(g => { const H = teamById(L, g.h), A = teamById(L, g.a); return `<div class="${g.h === L.user || g.a === L.user ? 'mine' : ''}">${teamChip(A)} ${g.as ?? '-'} <i>@</i> ${teamChip(H)} ${g.hs ?? '-'}</div>`; }).join('')}</div>`; }
-function miniStandings() { return `<h3>Standings</h3>${standingsTable(true)}`; }
-function standingsTable(mini) {
-  const rows = sortedStandings(L);
-  return `<div class="scroll"><table><thead><tr><th>#</th><th class="l">Team</th><th>W</th><th>L</th><th>T</th>${mini ? '' : '<th>PF</th><th>PA</th><th>OVR</th>'}</tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.t.id === L.user ? 'me' : ''} ${i === 3 ? 'cut' : ''}"><td>${i + 1}</td><td class="l">${teamChip(r.t)} ${esc(r.t.city)}</td><td>${r.s.w}</td><td>${r.s.l}</td><td>${r.s.t}</td>${mini ? '' : `<td>${r.s.pf}</td><td>${r.s.pa}</td><td>${teamOvr(r.t)}</td>`}</tr>`).join('')}</tbody></table></div><p class="muted small">Top 4 make the playoffs.</p>`;
+function miniStandings() { return `<h3>Standings</h3>${standingsTable(true, 10)}`; }
+function standingsTable(mini, limit) {
+  let rows = sortedStandings(L).map((r, i) => ({ ...r, rank: i }));
+  if (limit) { const me = rows.findIndex(r => r.t.id === L.user); rows = rows.filter((r, i) => i < limit || i === me); }
+  return `<div class="scroll"><table><thead><tr><th>#</th><th class="l">Team</th><th>W</th><th>L</th><th>T</th>${mini ? '' : '<th>PF</th><th>PA</th><th>OVR</th>'}</tr></thead><tbody>${rows.map(r => `<tr class="${r.t.id === L.user ? 'me' : ''} ${r.rank === playoffSize(L) - 1 ? 'cut' : ''}"><td>${r.rank + 1}</td><td class="l">${teamChip(r.t)} ${esc(r.t.city)}</td><td>${r.s.w}</td><td>${r.s.l}</td><td>${r.s.t}</td>${mini ? '' : `<td>${r.s.pf}</td><td>${r.s.pa}</td><td>${teamOvr(r.t)}</td>`}</tr>`).join('')}</tbody></table></div><p class="muted small">Top ${playoffSize(L)} make the playoffs.</p>`;
 }
 function bracketHtml() {
   const P = L.playoffs; if (!P) return '';
-  return `<div class="bracket">${P.rounds.map((r, i) => `<div><h4>${i === 0 && P.rounds[0].length === 2 ? 'Semifinals' : 'Championship'}</h4>${r.map(g => { const H = teamById(L, g.h), A = teamById(L, g.a); return `<div class="bg">${teamChip(H)} ${g.hs ?? ''}<br>${teamChip(A)} ${g.as ?? ''}</div>`; }).join('')}</div>`).join('')}</div>`;
+  return `<div class="bracket">${P.rounds.map((r, i) => `<div><h4>${roundName(r.length)}</h4>${r.map(g => { const H = teamById(L, g.h), A = teamById(L, g.a); return `<div class="bg">${teamChip(H)} ${g.hs ?? ''}<br>${teamChip(A)} ${g.as ?? ''}</div>`; }).join('')}</div>`).join('')}</div>`;
 }
 HUB.standings = () => standingsTable(false);
 HUB.leaders = () => {
@@ -501,7 +503,7 @@ function lobbyScreen() {
 }
 ACT.hostStart = () => {
   const T = exhTeams(), lb = ui.lobby, me = T[ui.wifiTeam];
-  let fi = lb.friendTeam ?? (ui.wifiTeam + 1) % 8; if (fi === ui.wifiTeam) fi = (fi + 1) % 8;
+  let fi = lb.friendTeam ?? (ui.wifiTeam + 1) % TEAM_DEFS.length; if (fi === ui.wifiTeam) fi = (fi + 1) % TEAM_DEFS.length;
   const friend = JSON.parse(JSON.stringify(T[fi])); if (Array.isArray(lb.pb) && lb.pb.length === 8 && lb.pb.every(x => PLAYS[x])) friend.pb = lb.pb;
   net.send({ t: 'start' });
   startMatch({ teams: [me, friend], ctrl: ['human', 'remote'], qlen: exh.qlen, diff: 'pro', weather: 'clear', net: true,
@@ -634,7 +636,8 @@ stageEl.addEventListener('pointerdown', e => {
   // tap a receiver
   if (!snap) return;
   const cr = cv.getBoundingClientRect(), px = (e.clientX - cr.left) / cr.width * VW, py = (e.clientY - cr.top) / cr.height * VH;
-  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 3.2;
+  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 1.9;
+  if (snap.ph !== 'live') return;
   snap.a.forEach((a, i) => { if (a[4] & 64) { const d = Math.hypot(a[0] - wx, a[1] - 0.7 - wy); if (d < bd) { bd = d; best = i; } } });
   if (best >= 0) local.tap = best;
 });
@@ -651,9 +654,21 @@ function updateButtons(s) {
   if (!s) return; const offense = s.pos === myIdx;
   const passing = s.a.some(a => a[4] & 64);
   const mineHasBall = s.a.some(a => (a[4] & 1) && a[2] === myIdx);
-  const la = offense ? (passing ? 'PASS' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE', lb = offense ? 'NEXT' : 'SWITCH';
+  const la = offense ? (s.ph === 'pre' || s.ph === 'call' ? 'SNAP' : passing ? 'THROW' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE', lb = offense ? 'NEXT' : 'SWITCH';
+  updateHint(s, offense, passing, mineHasBall);
   if ($('#btnA').dataset.l !== la) { $('#btnA').dataset.l = la; $('#btnA').querySelector('small').textContent = la; }
   if ($('#btnB').dataset.l !== lb) { $('#btnB').dataset.l = lb; $('#btnB').querySelector('small').textContent = lb; }
+}
+function updateHint(s, offense, passing, mineHasBall) {
+  const touch = document.body.classList.contains('touch'), A = touch ? 'A' : 'Z', B = touch ? 'B' : 'X', stick = touch ? 'the stick' : 'the arrows';
+  let h = '';
+  if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
+  else if (s.ph === 'pre') h = 'Get set…';
+  else if (s.ph === 'live' && offense && passing) h = `<b>${B}</b> next receiver · <b>${A}</b> throw to the yellow ring${touch ? ' · or tap a receiver' : ''}`;
+  else if (s.ph === 'live' && mineHasBall) h = `Steer with ${stick} · mash <b>${A}</b> to break tackles`;
+  else if (s.ph === 'live' && !offense) h = `Move to take over your defender · <b>${B}</b> switch · <b>${A}</b> dive`;
+  const el = $('#hintbar');
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
 }
 ACT.pause = () => {
   if (!stageEl.classList.contains('live')) return;

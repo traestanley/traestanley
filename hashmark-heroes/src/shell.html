@@ -93,9 +93,10 @@ tr.me td{background:rgba(255,225,77,.1)}tr.starter td:first-child{box-shadow:ins
 body.touch .pbtn{display:grid}
 #joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #fff6;background:#0004;pointer-events:none;z-index:3}
 #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;background:#fffb;border:3px solid #000;transform:translate(-50%,-50%)}
-.hint{position:absolute;left:12px;bottom:12px;color:#fff9;font-size:12px;pointer-events:none}body.touch .hint{display:none}
+#hintbar{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 44px);transform:translateX(-50%);background:rgba(8,10,18,.82);color:#fff;padding:7px 14px;border-radius:20px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;z-index:3;border:2px solid #000}
+#hintbar b{color:var(--y)}#hintbar[hidden]{display:none}
 .rotate{display:none;position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap}
-body.portrait.touch #stage.live .rotate{display:block}
+body.portrait.touch #stage.live .rotate{display:block;top:auto;bottom:110px}
 #callui{position:absolute;inset:0;display:grid;place-items:center;padding:12px;background:rgba(6,9,16,.55);z-index:4;overflow-y:auto}
 #callui[hidden],#pause[hidden],#joy[hidden],#toast[hidden],#screen[hidden]{display:none}
 .callbox{width:min(900px,100%);background:var(--bg);border:3px solid #000;border-radius:14px;padding:12px 14px;box-shadow:0 6px 0 #000}
@@ -118,7 +119,7 @@ body.portrait.touch #stage.live .rotate{display:block}
   <div id="joy" hidden><div id="knob"></div></div>
   <button class="pbtn" id="btnB" aria-label="B button">B<small>NEXT</small></button>
   <button class="pbtn" id="btnA" aria-label="A button">A<small>PASS</small></button>
-  <div class="hint">Arrows/WASD move · Z or Space = A · X = B · 1–8 call plays · P pause</div>
+  <div id="hintbar" hidden></div>
   <div class="rotate">Turn your phone sideways</div>
   <div id="callui" hidden></div>
   <div id="pause" hidden></div>

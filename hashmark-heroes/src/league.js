@@ -19,8 +19,8 @@ function startSeason(L) {
     const wk = []; for (let i = 0; i < n / 2; i++) { const a = arr[i], b = arr[n - 1 - i]; wk.push(r % 2 ? [a, b] : [b, a]); }
     weeks.push(wk); arr.splice(1, 0, arr.pop());
   }
-  const second = weeks.map(w => w.map(([h, a]) => [a, h]));
-  L.schedule = weeks.concat(second).map(w => w.map(([h, a]) => ({ h, a, hs: null, as: null })));
+  const all = n <= 8 ? weeks.concat(weeks.map(w => w.map(([h, a]) => [a, h]))) : weeks.slice(0, 14);
+  L.schedule = all.map(w => w.map(([h, a]) => ({ h, a, hs: null, as: null })));
   L.week = 0; L.phase = 'season'; L.stats = {}; L.standings = {};
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
   L.playoffs = null; L.offseason = null;
@@ -140,11 +140,14 @@ function sortedStandings(L) {
   });
 }
 function startPlayoffs(L) {
-  const top = sortedStandings(L).slice(0, 4).map(x => x.t.id);
+  const n = playoffSize(L), top = sortedStandings(L).slice(0, n).map(x => x.t.id);
+  const order = n === 8 ? [[0, 7], [3, 4], [1, 6], [2, 5]] : [[0, 3], [1, 2]];
   L.phase = 'playoffs';
-  L.playoffs = { round: 0, rounds: [[{ h: top[0], a: top[3], hs: null, as: null }, { h: top[1], a: top[2], hs: null, as: null }]], seeds: top };
+  L.playoffs = { round: 0, rounds: [order.map(([a, b]) => ({ h: top[a], a: top[b], hs: null, as: null }))], seeds: top };
   if (top.includes(L.user)) L.career.playoffs++;
 }
+function playoffSize(L) { return L.teams.length >= 16 ? 8 : 4; }
+function roundName(n) { return n >= 4 ? 'Quarterfinals' : n === 2 ? 'Semifinals' : 'Championship'; }
 function currentPlayoffGames(L) { return L.playoffs.rounds[L.playoffs.round]; }
 function advancePlayoffs(L) {
   const P = L.playoffs, games = P.rounds[P.round];
@@ -153,7 +156,7 @@ function advancePlayoffs(L) {
     P.champ = winners[0]; L.phase = 'awards';
     if (P.champ === L.user) L.career.titles++;
     closeSeason(L);
-  } else { P.round++; P.rounds.push([{ h: winners[0], a: winners[1], hs: null, as: null }]); }
+  } else { P.round++; const nx = []; for (let i = 0; i < winners.length; i += 2) nx.push({ h: winners[i], a: winners[i + 1], hs: null, as: null }); P.rounds.push(nx); }
 }
 
 // ---- leaders & awards ----
@@ -203,7 +206,7 @@ function beginOffseason(L) {
   const draft = [], fa = [];
   const posW = { QB: 3, RB: 4, WR: 6, TE: 3, OL: 4, DL: 5, LB: 5, CB: 5, S: 3, K: 1 };
   const posPick = () => { let s = 0; for (const k in posW) s += posW[k]; let r = rng() * s; for (const k in posW) { r -= posW[k]; if (r <= 0) return k; } return 'WR'; };
-  for (let i = 0; i < 32; i++) { const p = makePlayer(posPick(), rng.norm(58, 8), rng.int(21, 22)); p.pot = clamp(p.pot + rng.int(0, 10), 50, 99); draft.push(p); }
+  for (let i = 0, nd = L.teams.length * 3 + 16; i < nd; i++) { const p = makePlayer(posPick(), rng.norm(58, 8), rng.int(21, 22)); p.pot = clamp(p.pot + rng.int(0, 10), 50, 99); draft.push(p); }
   for (let i = 0; i < 48; i++) fa.push(makePlayer(posPick(), rng.norm(57, 9), rng.int(23, 32)));
   draft.sort((a, b) => (ovr(b) + b.pot) - (ovr(a) + a.pot));
   const order = sortedStandings(L).map(x => x.t.id).reverse();

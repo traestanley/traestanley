@@ -65,6 +65,9 @@ class Renderer {
     const T = snap.tm[team], [sx, sy] = this.toScreen(x, y);
     const jersey = T.c1, trim = T.c2;
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(sx - 4, sy, 9, 2);
+    if ((f & 16) && (me === undefined || me < 0 || snap.pos === me)) { // ring under the receiver you'll throw to
+      g.strokeStyle = '#ffe14d'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(sx + 0.5, sy + 1, 8, 4, 0, 0, 7); g.stroke();
+    }
     if (f & 2) { // knocked down
       g.fillStyle = jersey; g.fillRect(sx - 5, sy - 3, 8, 4); g.fillStyle = trim; g.fillRect(sx + (face > 0 ? 3 : -7), sy - 3, 4, 4); return;
     }

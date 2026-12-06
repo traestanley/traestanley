@@ -80,7 +80,11 @@ class Game {
       if (this.picks[o] && this.picks[o].sp && !this.picks[d]) this.picks[d] = { slot: 0 };
       if (this.picks[o] && this.picks[d]) this.resolveCall();
     } else if (this.phase === 'pre') {
-      this.preT -= dt; if (this.preT <= 0) { this.phase = 'live'; this.sfx('snap'); }
+      this.preT -= dt; this.preWait += dt;
+      const o = this.poss, inp = this.inputs[o], human = this.isHuman(o);
+      if (human && inp.bp && this.play.play.kind === 'pass') { this.target[o] = (this.target[o] + inp.bp) % 4; this.sfx('tick'); }
+      if (human && inp.ap) this.snapReq = true; // an early press snaps as soon as everyone is set
+      if (this.preT <= 0 && (!human || this.snapReq || this.preWait > 15)) { this.phase = 'live'; this.snapReq = false; this.sfx('snap'); }
     } else if (this.phase === 'live') {
       this.step(dt);
     } else if (this.phase === 'dead') {
@@ -102,7 +106,7 @@ class Game {
     const playId = this.teams[o].pb[op.slot];
     this.matched = dp.slot === op.slot;
     this.setupPlay(PLAYS[playId], this.matched);
-    this.phase = 'pre'; this.preT = 0.9;
+    this.phase = 'pre'; this.preT = 0.7; this.preWait = 0; this.snapReq = false;
     if (this.matched) { this.setMsg('BLITZ!', 'Defense called ' + PLAYS[playId].name, 1.0); this.sfx('blitz'); }
   }
 
@@ -117,7 +121,7 @@ class Game {
     const A = [];
     const mk = (k, team, p, x, y) => {
       const a = { k, team, off: team === o, p, x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [] };
-      a.x0 = a.x; a.y0 = a.y; a.sgn = a.y0 >= cy ? 1 : -1; A.push(a); return a;
+      a.x0 = a.x; a.y0 = a.y; a.sgn = a.y0 >= cy ? 1 : -1; a.touched = false; A.push(a); return a;
     };
     mk('QB', o, Lo.QB[0], los + F.QB[0], cy + F.QB[1]);
     mk('RB', o, Lo.RB[0], los + F.RB[0], cy + F.RB[1]);
@@ -185,8 +189,8 @@ class Game {
       const inp = this.inputs[t];
       if (t === o && P.carrier.k === 'QB' && P.carrier.off && !P.thrown && P.play.kind === 'pass' && !P.crossed && this.ball.s === 0) {
         if (inp.bp) { this.target[t] = (this.target[t] + inp.bp) % 4; this.sfx('tick'); }
-        if (inp.tap >= 0) { const el = this.eligibles(); const i = el.indexOf(A[inp.tap]); if (i >= 0) { this.target[t] = i; this.throwTo(el[i]); } }
-        else if (inp.ap && P.t > 0.15) this.throwTo(this.eligibles()[this.target[t]]);
+        if (inp.tap >= 0 && P.t > 0.2) { const el = this.eligibles(); const i = el.indexOf(A[inp.tap]); if (i >= 0) { this.target[t] = i; this.throwTo(el[i]); } }
+        else if (inp.ap && P.t > 0.35) this.throwTo(this.eligibles()[this.target[t]]);
       } else if (t === d && this.ball.s !== 2 && !(P.carrier.team === d)) {
         if (inp.bp) { // switch to defender closest to the ball
           let best = null, bd = 1e9; for (const a of A) if (!a.off) { const dd = Math.hypot(a.x - this.ball.x, a.y - this.ball.y); if (dd < bd) { bd = dd; best = a; } }
@@ -209,8 +213,13 @@ class Game {
       if (!this.isHuman(t)) continue;
       const me = this.controlled(t); if (!me || me.down > 0) continue;
       const inp = this.inputs[t], m = Math.hypot(inp.ax, inp.ay);
-      // no stick input: the AI keeps steering (runners keep running, defenders keep pursuing)
-      if (m > 0.2) { me.tx = me.x + inp.ax / Math.max(1, m) * 3; me.ty = me.y + inp.ay / Math.max(1, m) * 3; me.mult = 1; }
+      if (m > 0.2) { me.tx = me.x + inp.ax / Math.max(1, m) * 3; me.ty = me.y + inp.ay / Math.max(1, m) * 3; me.mult = 1; me.touched = true; continue; }
+      // no stick input: your ball carrier stands still; the QB still takes his drop; a receiver
+      // tracking a pass keeps going to the ball; a defender plays on his own until you move him
+      const qbDrop = me.k === 'QB' && me.off && !P.thrown && P.play.kind === 'pass' && !P.crossed;
+      if (me === P.carrier && this.ball.s === 0 && !qbDrop) { me.tx = me.x; me.ty = me.y; }
+      else if (qbDrop && me.touched) { me.tx = me.x; me.ty = me.y; }
+      else if (!me.off && me !== P.carrier && me.touched) { me.tx = me.x; me.ty = me.y; }
     }
     // blocking engagement
     this.blocking(dt);
@@ -620,6 +629,7 @@ class Game {
       }),
       b: [Math.round(this.ball.x * 100) / 100, Math.round(this.ball.y * 100) / 100, Math.round(this.ball.z * 100) / 100, this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
+      snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
     };
     if (this.phase === 'call') {
       S.call = { pb: this.teams[o].pb.slice(), picks: this.picks.map(p => !!p), fourth: this.down === 4, fgd: Math.round(100 - this.x + 17) };

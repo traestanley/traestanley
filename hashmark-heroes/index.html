@@ -93,9 +93,10 @@ tr.me td{background:rgba(255,225,77,.1)}tr.starter td:first-child{box-shadow:ins
 body.touch .pbtn{display:grid}
 #joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #fff6;background:#0004;pointer-events:none;z-index:3}
 #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;background:#fffb;border:3px solid #000;transform:translate(-50%,-50%)}
-.hint{position:absolute;left:12px;bottom:12px;color:#fff9;font-size:12px;pointer-events:none}body.touch .hint{display:none}
+#hintbar{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 44px);transform:translateX(-50%);background:rgba(8,10,18,.82);color:#fff;padding:7px 14px;border-radius:20px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;z-index:3;border:2px solid #000}
+#hintbar b{color:var(--y)}#hintbar[hidden]{display:none}
 .rotate{display:none;position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap}
-body.portrait.touch #stage.live .rotate{display:block}
+body.portrait.touch #stage.live .rotate{display:block;top:auto;bottom:110px}
 #callui{position:absolute;inset:0;display:grid;place-items:center;padding:12px;background:rgba(6,9,16,.55);z-index:4;overflow-y:auto}
 #callui[hidden],#pause[hidden],#joy[hidden],#toast[hidden],#screen[hidden]{display:none}
 .callbox{width:min(900px,100%);background:var(--bg);border:3px solid #000;border-radius:14px;padding:12px 14px;box-shadow:0 6px 0 #000}
@@ -118,7 +119,7 @@ body.portrait.touch #stage.live .rotate{display:block}
   <div id="joy" hidden><div id="knob"></div></div>
   <button class="pbtn" id="btnB" aria-label="B button">B<small>NEXT</small></button>
   <button class="pbtn" id="btnA" aria-label="A button">A<small>PASS</small></button>
-  <div class="hint">Arrows/WASD move · Z or Space = A · X = B · 1–8 call plays · P pause</div>
+  <div id="hintbar" hidden></div>
   <div class="rotate">Turn your phone sideways</div>
   <div id="callui" hidden></div>
   <div id="pause" hidden></div>
@@ -143,15 +144,40 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const FIRST = ['Marcus','Deshawn','Tyler','Jaylen','Cody','Andre','Brandon','Malik','Trevor','Darius','Kyle','Isaiah','Logan','Xavier','Jamal','Austin','Terrell','Chase','Devin','Reggie','Colt','Lamar','Mason','Tre','Jordan','Elijah','Grant','Rashad','Bryce','Quentin','Hunter','Dante','Caleb','Omar','Wyatt','Keon','Luke','Shane','Marquise','Nolan','Zion','Rex','Damon','Tavon','Blake','Cedric','Owen','Javon','Riley','Corey','Ezra','Felix','Gus','Hank','Ivan','Jett','Kobe','Leon','Miles','Nate'];
 const LAST = ['Johnson','Williams','Brooks','Carter','Hayes','Reed','Turner','Mitchell','Coleman','Bryant','Foster','Simmons','Patterson','Jenkins','Perry','Butler','Barnes','Fisher','Henderson','Wallace','Graham','Hudson','Sullivan','Porter','Holland','Kerr','Lowe','Maddox','Nash','Ortega','Pryor','Quinn','Rhodes','Stokes','Tatum','Upton','Vance','Webb','Yates','Zeller','Ames','Bishop','Crane','Dorsey','Ellis','Flowers','Gaines','Harper','Ingram','Jordan','Knox','Lyons','Mack','Norris','Oakes','Pace','Ruiz','Shaw','Toomer','Underwood'];
 
+// 32 pro-football cities with original team names and colours
 const TEAM_DEFS = [
-  { city: 'Harbor City', name: 'Hammers', ab: 'HCH', c1: '#1d3c78', c2: '#ff8a1f', hl: '#ff8a1f' },
-  { city: 'Mesa', name: 'Rattlers', ab: 'MES', c1: '#7a1f2b', c2: '#e8c98a', hl: '#e8c98a' },
-  { city: 'Northfield', name: 'Lumberjacks', ab: 'NOR', c1: '#1f6b3a', c2: '#f2f2f2', hl: '#f2f2f2' },
-  { city: 'Bayou', name: 'Gators', ab: 'BAY', c1: '#4b2a7b', c2: '#f5c518', hl: '#f5c518' },
-  { city: 'Iron Valley', name: 'Forge', ab: 'IRV', c1: '#3c4148', c2: '#e0352b', hl: '#e0352b' },
-  { city: 'Coastline', name: 'Comets', ab: 'CST', c1: '#0f8a8a', c2: '#ffffff', hl: '#ffffff' },
-  { city: 'Summit', name: 'Yetis', ab: 'SUM', c1: '#e9eef5', c2: '#2a5bd7', hl: '#2a5bd7' },
-  { city: 'Capital', name: 'Monarchs', ab: 'CAP', c1: '#b3122e', c2: '#f3d36b', hl: '#f3d36b' },
+  { city: 'Arizona', name: 'Scorpions', ab: 'ARI', c1: '#b5451b', c2: '#f4d03f', hl: '#f4d03f' },
+  { city: 'Atlanta', name: 'Firebirds', ab: 'ATL', c1: '#2b2b2b', c2: '#ff6b2c', hl: '#ff6b2c' },
+  { city: 'Baltimore', name: 'Ironclads', ab: 'BAL', c1: '#4b5563', c2: '#f5c542', hl: '#f5c542' },
+  { city: 'Buffalo', name: 'Blizzard', ab: 'BUF', c1: '#1e88e5', c2: '#ffffff', hl: '#ffffff' },
+  { city: 'Carolina', name: 'Foxes', ab: 'CAR', c1: '#e8702a', c2: '#1b2a41', hl: '#1b2a41' },
+  { city: 'Chicago', name: 'Gales', ab: 'CHI', c1: '#5b2c83', c2: '#e5e5e5', hl: '#e5e5e5' },
+  { city: 'Cincinnati', name: 'Riverhawks', ab: 'CIN', c1: '#0b6e4f', c2: '#f2c14e', hl: '#f2c14e' },
+  { city: 'Cleveland', name: 'Forge', ab: 'CLE', c1: '#7f1d1d', c2: '#e5e7eb', hl: '#e5e7eb' },
+  { city: 'Dallas', name: 'Stampede', ab: 'DAL', c1: '#c0392b', c2: '#f5f5f5', hl: '#f5f5f5' },
+  { city: 'Denver', name: 'Summit', ab: 'DEN', c1: '#e9eef5', c2: '#2a5bd7', hl: '#2a5bd7' },
+  { city: 'Detroit', name: 'Gearheads', ab: 'DET', c1: '#374151', c2: '#7dd3fc', hl: '#7dd3fc' },
+  { city: 'Green Bay', name: 'Lumberjacks', ab: 'GB', c1: '#b91c1c', c2: '#111827', hl: '#111827' },
+  { city: 'Houston', name: 'Wildcatters', ab: 'HOU', c1: '#0f172a', c2: '#facc15', hl: '#facc15' },
+  { city: 'Indianapolis', name: 'Speedsters', ab: 'IND', c1: '#f8fafc', c2: '#dc2626', hl: '#dc2626' },
+  { city: 'Jacksonville', name: 'Barracudas', ab: 'JAX', c1: '#0891b2', c2: '#fde68a', hl: '#fde68a' },
+  { city: 'Kansas City', name: 'Bison', ab: 'KC', c1: '#78350f', c2: '#fbbf24', hl: '#fbbf24' },
+  { city: 'Las Vegas', name: 'High Rollers', ab: 'LV', c1: '#111111', c2: '#22c55e', hl: '#22c55e' },
+  { city: 'Los Angeles', name: 'Quakes', ab: 'LAQ', c1: '#f59e0b', c2: '#1e1b4b', hl: '#1e1b4b' },
+  { city: 'Los Angeles', name: 'Waves', ab: 'LAW', c1: '#38bdf8', c2: '#0c4a6e', hl: '#0c4a6e' },
+  { city: 'Miami', name: 'Flamingos', ab: 'MIA', c1: '#f472b6', c2: '#ffffff', hl: '#ffffff' },
+  { city: 'Minnesota', name: 'Moose', ab: 'MIN', c1: '#14532d', c2: '#fef3c7', hl: '#fef3c7' },
+  { city: 'New England', name: 'Mariners', ab: 'NE', c1: '#1e3a8a', c2: '#cbd5e1', hl: '#cbd5e1' },
+  { city: 'New Orleans', name: 'Krewe', ab: 'NO', c1: '#6d28d9', c2: '#facc15', hl: '#facc15' },
+  { city: 'New York', name: 'Bridgemen', ab: 'NYB', c1: '#475569', c2: '#f97316', hl: '#f97316' },
+  { city: 'New York', name: 'Skyliners', ab: 'NYS', c1: '#e2e8f0', c2: '#0f172a', hl: '#0f172a' },
+  { city: 'Philadelphia', name: 'Liberty', ab: 'PHI', c1: '#1d4ed8', c2: '#fca5a5', hl: '#fca5a5' },
+  { city: 'Pittsburgh', name: 'Rivets', ab: 'PIT', c1: '#fbbf24', c2: '#111827', hl: '#111827' },
+  { city: 'San Francisco', name: 'Fog', ab: 'SF', c1: '#9ca3af', c2: '#b91c1c', hl: '#b91c1c' },
+  { city: 'Seattle', name: 'Orcas', ab: 'SEA', c1: '#0f172a', c2: '#e2e8f0', hl: '#e2e8f0' },
+  { city: 'Tampa Bay', name: 'Pelicans', ab: 'TB', c1: '#14b8a6', c2: '#ffffff', hl: '#ffffff' },
+  { city: 'Tennessee', name: 'Thunder', ab: 'TEN', c1: '#312e81', c2: '#38bdf8', hl: '#38bdf8' },
+  { city: 'Washington', name: 'Statesmen', ab: 'WAS', c1: '#991b1b', c2: '#fde68a', hl: '#fde68a' }
 ];
 
 const POS_LIST = ['QB','RB','WR','TE','OL','DL','LB','CB','S','K'];
@@ -368,7 +394,11 @@ class Game {
       if (this.picks[o] && this.picks[o].sp && !this.picks[d]) this.picks[d] = { slot: 0 };
       if (this.picks[o] && this.picks[d]) this.resolveCall();
     } else if (this.phase === 'pre') {
-      this.preT -= dt; if (this.preT <= 0) { this.phase = 'live'; this.sfx('snap'); }
+      this.preT -= dt; this.preWait += dt;
+      const o = this.poss, inp = this.inputs[o], human = this.isHuman(o);
+      if (human && inp.bp && this.play.play.kind === 'pass') { this.target[o] = (this.target[o] + inp.bp) % 4; this.sfx('tick'); }
+      if (human && inp.ap) this.snapReq = true; // an early press snaps as soon as everyone is set
+      if (this.preT <= 0 && (!human || this.snapReq || this.preWait > 15)) { this.phase = 'live'; this.snapReq = false; this.sfx('snap'); }
     } else if (this.phase === 'live') {
       this.step(dt);
     } else if (this.phase === 'dead') {
@@ -390,7 +420,7 @@ class Game {
     const playId = this.teams[o].pb[op.slot];
     this.matched = dp.slot === op.slot;
     this.setupPlay(PLAYS[playId], this.matched);
-    this.phase = 'pre'; this.preT = 0.9;
+    this.phase = 'pre'; this.preT = 0.7; this.preWait = 0; this.snapReq = false;
     if (this.matched) { this.setMsg('BLITZ!', 'Defense called ' + PLAYS[playId].name, 1.0); this.sfx('blitz'); }
   }
 
@@ -405,7 +435,7 @@ class Game {
     const A = [];
     const mk = (k, team, p, x, y) => {
       const a = { k, team, off: team === o, p, x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [] };
-      a.x0 = a.x; a.y0 = a.y; a.sgn = a.y0 >= cy ? 1 : -1; A.push(a); return a;
+      a.x0 = a.x; a.y0 = a.y; a.sgn = a.y0 >= cy ? 1 : -1; a.touched = false; A.push(a); return a;
     };
     mk('QB', o, Lo.QB[0], los + F.QB[0], cy + F.QB[1]);
     mk('RB', o, Lo.RB[0], los + F.RB[0], cy + F.RB[1]);
@@ -473,8 +503,8 @@ class Game {
       const inp = this.inputs[t];
       if (t === o && P.carrier.k === 'QB' && P.carrier.off && !P.thrown && P.play.kind === 'pass' && !P.crossed && this.ball.s === 0) {
         if (inp.bp) { this.target[t] = (this.target[t] + inp.bp) % 4; this.sfx('tick'); }
-        if (inp.tap >= 0) { const el = this.eligibles(); const i = el.indexOf(A[inp.tap]); if (i >= 0) { this.target[t] = i; this.throwTo(el[i]); } }
-        else if (inp.ap && P.t > 0.15) this.throwTo(this.eligibles()[this.target[t]]);
+        if (inp.tap >= 0 && P.t > 0.2) { const el = this.eligibles(); const i = el.indexOf(A[inp.tap]); if (i >= 0) { this.target[t] = i; this.throwTo(el[i]); } }
+        else if (inp.ap && P.t > 0.35) this.throwTo(this.eligibles()[this.target[t]]);
       } else if (t === d && this.ball.s !== 2 && !(P.carrier.team === d)) {
         if (inp.bp) { // switch to defender closest to the ball
           let best = null, bd = 1e9; for (const a of A) if (!a.off) { const dd = Math.hypot(a.x - this.ball.x, a.y - this.ball.y); if (dd < bd) { bd = dd; best = a; } }
@@ -497,8 +527,13 @@ class Game {
       if (!this.isHuman(t)) continue;
       const me = this.controlled(t); if (!me || me.down > 0) continue;
       const inp = this.inputs[t], m = Math.hypot(inp.ax, inp.ay);
-      // no stick input: the AI keeps steering (runners keep running, defenders keep pursuing)
-      if (m > 0.2) { me.tx = me.x + inp.ax / Math.max(1, m) * 3; me.ty = me.y + inp.ay / Math.max(1, m) * 3; me.mult = 1; }
+      if (m > 0.2) { me.tx = me.x + inp.ax / Math.max(1, m) * 3; me.ty = me.y + inp.ay / Math.max(1, m) * 3; me.mult = 1; me.touched = true; continue; }
+      // no stick input: your ball carrier stands still; the QB still takes his drop; a receiver
+      // tracking a pass keeps going to the ball; a defender plays on his own until you move him
+      const qbDrop = me.k === 'QB' && me.off && !P.thrown && P.play.kind === 'pass' && !P.crossed;
+      if (me === P.carrier && this.ball.s === 0 && !qbDrop) { me.tx = me.x; me.ty = me.y; }
+      else if (qbDrop && me.touched) { me.tx = me.x; me.ty = me.y; }
+      else if (!me.off && me !== P.carrier && me.touched) { me.tx = me.x; me.ty = me.y; }
     }
     // blocking engagement
     this.blocking(dt);
@@ -908,6 +943,7 @@ class Game {
       }),
       b: [Math.round(this.ball.x * 100) / 100, Math.round(this.ball.y * 100) / 100, Math.round(this.ball.z * 100) / 100, this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
+      snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
     };
     if (this.phase === 'call') {
       S.call = { pb: this.teams[o].pb.slice(), picks: this.picks.map(p => !!p), fourth: this.down === 4, fgd: Math.round(100 - this.x + 17) };
@@ -937,8 +973,8 @@ function startSeason(L) {
     const wk = []; for (let i = 0; i < n / 2; i++) { const a = arr[i], b = arr[n - 1 - i]; wk.push(r % 2 ? [a, b] : [b, a]); }
     weeks.push(wk); arr.splice(1, 0, arr.pop());
   }
-  const second = weeks.map(w => w.map(([h, a]) => [a, h]));
-  L.schedule = weeks.concat(second).map(w => w.map(([h, a]) => ({ h, a, hs: null, as: null })));
+  const all = n <= 8 ? weeks.concat(weeks.map(w => w.map(([h, a]) => [a, h]))) : weeks.slice(0, 14);
+  L.schedule = all.map(w => w.map(([h, a]) => ({ h, a, hs: null, as: null })));
   L.week = 0; L.phase = 'season'; L.stats = {}; L.standings = {};
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
   L.playoffs = null; L.offseason = null;
@@ -1058,11 +1094,14 @@ function sortedStandings(L) {
   });
 }
 function startPlayoffs(L) {
-  const top = sortedStandings(L).slice(0, 4).map(x => x.t.id);
+  const n = playoffSize(L), top = sortedStandings(L).slice(0, n).map(x => x.t.id);
+  const order = n === 8 ? [[0, 7], [3, 4], [1, 6], [2, 5]] : [[0, 3], [1, 2]];
   L.phase = 'playoffs';
-  L.playoffs = { round: 0, rounds: [[{ h: top[0], a: top[3], hs: null, as: null }, { h: top[1], a: top[2], hs: null, as: null }]], seeds: top };
+  L.playoffs = { round: 0, rounds: [order.map(([a, b]) => ({ h: top[a], a: top[b], hs: null, as: null }))], seeds: top };
   if (top.includes(L.user)) L.career.playoffs++;
 }
+function playoffSize(L) { return L.teams.length >= 16 ? 8 : 4; }
+function roundName(n) { return n >= 4 ? 'Quarterfinals' : n === 2 ? 'Semifinals' : 'Championship'; }
 function currentPlayoffGames(L) { return L.playoffs.rounds[L.playoffs.round]; }
 function advancePlayoffs(L) {
   const P = L.playoffs, games = P.rounds[P.round];
@@ -1071,7 +1110,7 @@ function advancePlayoffs(L) {
     P.champ = winners[0]; L.phase = 'awards';
     if (P.champ === L.user) L.career.titles++;
     closeSeason(L);
-  } else { P.round++; P.rounds.push([{ h: winners[0], a: winners[1], hs: null, as: null }]); }
+  } else { P.round++; const nx = []; for (let i = 0; i < winners.length; i += 2) nx.push({ h: winners[i], a: winners[i + 1], hs: null, as: null }); P.rounds.push(nx); }
 }
 
 // ---- leaders & awards ----
@@ -1121,7 +1160,7 @@ function beginOffseason(L) {
   const draft = [], fa = [];
   const posW = { QB: 3, RB: 4, WR: 6, TE: 3, OL: 4, DL: 5, LB: 5, CB: 5, S: 3, K: 1 };
   const posPick = () => { let s = 0; for (const k in posW) s += posW[k]; let r = rng() * s; for (const k in posW) { r -= posW[k]; if (r <= 0) return k; } return 'WR'; };
-  for (let i = 0; i < 32; i++) { const p = makePlayer(posPick(), rng.norm(58, 8), rng.int(21, 22)); p.pot = clamp(p.pot + rng.int(0, 10), 50, 99); draft.push(p); }
+  for (let i = 0, nd = L.teams.length * 3 + 16; i < nd; i++) { const p = makePlayer(posPick(), rng.norm(58, 8), rng.int(21, 22)); p.pot = clamp(p.pot + rng.int(0, 10), 50, 99); draft.push(p); }
   for (let i = 0; i < 48; i++) fa.push(makePlayer(posPick(), rng.norm(57, 9), rng.int(23, 32)));
   draft.sort((a, b) => (ovr(b) + b.pot) - (ovr(a) + a.pot));
   const order = sortedStandings(L).map(x => x.t.id).reverse();
@@ -1236,6 +1275,9 @@ class Renderer {
     const T = snap.tm[team], [sx, sy] = this.toScreen(x, y);
     const jersey = T.c1, trim = T.c2;
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(sx - 4, sy, 9, 2);
+    if ((f & 16) && (me === undefined || me < 0 || snap.pos === me)) { // ring under the receiver you'll throw to
+      g.strokeStyle = '#ffe14d'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(sx + 0.5, sy + 1, 8, 4, 0, 0, 7); g.stroke();
+    }
     if (f & 2) { // knocked down
       g.fillStyle = jersey; g.fillRect(sx - 5, sy - 3, 8, 4); g.fillStyle = trim; g.fillRect(sx + (face > 0 ? 3 : -7), sy - 3, 4, 4); return;
     }
@@ -1522,15 +1564,16 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <h3>Calling plays</h3>
   <p>Every team carries an 8-play playbook chosen from a library of 60. Before each snap the offense picks one of its 8 plays and the defense guesses which one is coming. <b>Guess right and your blitz gets home</b>: rushers ignore blocks, the defensive backs jump the routes, and the play almost always gets blown up.</p>
   <h3>Offense</h3>
-  <ul><li>Move: arrow keys / WASD, or the joystick (touch the left side of the screen).</li>
-  <li>Pass plays: receivers show numbers 1–4. <b>B</b> (X key) cycles the target, <b>A</b> (Z or Space) throws. On a phone you can also just tap a receiver.</li>
-  <li>Cross the line of scrimmage with the QB and he becomes a runner.</li>
-  <li>When you carry the ball, mash <b>A</b> to break tackles. Let go of the stick and your runner keeps running on his own.</li></ul>
+  <ul><li>After you call the play your team lines up. Nothing happens until you press <b>A</b> (Z or Space) to snap.</li>
+  <li>Move: arrow keys / WASD, or the joystick (touch the left side of the screen and drag).</li>
+  <li>Pass plays: your receivers show numbers 1–4 and the one you'll throw to has a <b>yellow ring</b>. Press <b>B</b> (X key) to move the ring to the next receiver, before or after the snap. Press <b>A</b> to throw to him. On a phone you can also tap a receiver directly.</li>
+  <li>Run plays: the QB hands off by himself, then the runner is all yours. He only moves when you move him.</li>
+  <li>Cross the line of scrimmage with the QB and he becomes a runner. While carrying the ball, mash <b>A</b> to break tackles.</li></ul>
   <h3>Defense</h3>
-  <ul><li>You control the defender with the yellow marker. <b>B</b> switches to the defender nearest the ball.</li>
+  <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball.</li>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
-  <p>Run a team for up to ${MAX_SEASONS} seasons: 14-game schedule, four-team playoffs, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
+  <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 14-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
   <h3>Wi-Fi</h3>
   <p>Run <code>node server.js</code> on any computer on your Wi-Fi, open the address it prints on both phones, and pick Play a friend.</p>
   ${btn('home', 'Back')}</div>`);
@@ -1553,8 +1596,8 @@ ACT.exhSetup = () => show(() => {
   <div><h3>Weather</h3>${seg('exhW', WEATHERS, exh.weather)}</div></div>
   <div class="row">${btn('home', 'Back', undefined, 'ghost')}${btn('pbEdit', 'Edit ' + esc(T[exh.me].ab) + ' playbook', 'exh', 'ghost')}${btn('exhGo', 'Kick off', undefined, 'go')}</div></div>`;
 });
-ACT.exhMe = a => { exh.me = +a; if (exh.opp === exh.me) exh.opp = (exh.me + 1) % 8; saveExh(); rerender(); };
-ACT.exhOpp = a => { exh.opp = +a; if (exh.opp === exh.me) exh.me = (exh.opp + 1) % 8; saveExh(); rerender(); };
+ACT.exhMe = a => { exh.me = +a; if (exh.opp === exh.me) exh.opp = (exh.me + 1) % TEAM_DEFS.length; saveExh(); rerender(); };
+ACT.exhOpp = a => { exh.opp = +a; if (exh.opp === exh.me) exh.me = (exh.opp + 1) % TEAM_DEFS.length; saveExh(); rerender(); };
 ACT.exhDiff = a => { exh.diff = a; saveExh(); rerender(); };
 ACT.exhQ = a => { exh.qlen = +a; saveExh(); rerender(); };
 ACT.exhW = a => { exh.weather = a; saveExh(); rerender(); };
@@ -1654,7 +1697,7 @@ HUB.home = () => {
   }
   if (L.phase === 'playoffs') {
     const games = currentPlayoffGames(L), mine = games.find(g => (g.h === L.user || g.a === L.user) && g.hs === null);
-    const rname = games.length === 2 ? 'Semifinals' : 'Championship';
+    const rname = roundName(games.length);
     return `<div class="next"><h3>Playoffs · ${rname}</h3>${bracketHtml()}
       <div class="row">${mine ? btn('playWeek', 'Play ' + rname.toLowerCase().replace(/s$/, '') + ' game', undefined, 'go') + btn('simWeek', 'Sim game', undefined, 'ghost') : btn('simRound', 'Sim ' + rname.toLowerCase(), undefined, 'go')}</div></div>`;
   }
@@ -1670,14 +1713,15 @@ HUB.home = () => {
   return '';
 };
 function scoresHtml(wk) { return `<div class="scores">${wk.map(g => { const H = teamById(L, g.h), A = teamById(L, g.a); return `<div class="${g.h === L.user || g.a === L.user ? 'mine' : ''}">${teamChip(A)} ${g.as ?? '-'} <i>@</i> ${teamChip(H)} ${g.hs ?? '-'}</div>`; }).join('')}</div>`; }
-function miniStandings() { return `<h3>Standings</h3>${standingsTable(true)}`; }
-function standingsTable(mini) {
-  const rows = sortedStandings(L);
-  return `<div class="scroll"><table><thead><tr><th>#</th><th class="l">Team</th><th>W</th><th>L</th><th>T</th>${mini ? '' : '<th>PF</th><th>PA</th><th>OVR</th>'}</tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.t.id === L.user ? 'me' : ''} ${i === 3 ? 'cut' : ''}"><td>${i + 1}</td><td class="l">${teamChip(r.t)} ${esc(r.t.city)}</td><td>${r.s.w}</td><td>${r.s.l}</td><td>${r.s.t}</td>${mini ? '' : `<td>${r.s.pf}</td><td>${r.s.pa}</td><td>${teamOvr(r.t)}</td>`}</tr>`).join('')}</tbody></table></div><p class="muted small">Top 4 make the playoffs.</p>`;
+function miniStandings() { return `<h3>Standings</h3>${standingsTable(true, 10)}`; }
+function standingsTable(mini, limit) {
+  let rows = sortedStandings(L).map((r, i) => ({ ...r, rank: i }));
+  if (limit) { const me = rows.findIndex(r => r.t.id === L.user); rows = rows.filter((r, i) => i < limit || i === me); }
+  return `<div class="scroll"><table><thead><tr><th>#</th><th class="l">Team</th><th>W</th><th>L</th><th>T</th>${mini ? '' : '<th>PF</th><th>PA</th><th>OVR</th>'}</tr></thead><tbody>${rows.map(r => `<tr class="${r.t.id === L.user ? 'me' : ''} ${r.rank === playoffSize(L) - 1 ? 'cut' : ''}"><td>${r.rank + 1}</td><td class="l">${teamChip(r.t)} ${esc(r.t.city)}</td><td>${r.s.w}</td><td>${r.s.l}</td><td>${r.s.t}</td>${mini ? '' : `<td>${r.s.pf}</td><td>${r.s.pa}</td><td>${teamOvr(r.t)}</td>`}</tr>`).join('')}</tbody></table></div><p class="muted small">Top ${playoffSize(L)} make the playoffs.</p>`;
 }
 function bracketHtml() {
   const P = L.playoffs; if (!P) return '';
-  return `<div class="bracket">${P.rounds.map((r, i) => `<div><h4>${i === 0 && P.rounds[0].length === 2 ? 'Semifinals' : 'Championship'}</h4>${r.map(g => { const H = teamById(L, g.h), A = teamById(L, g.a); return `<div class="bg">${teamChip(H)} ${g.hs ?? ''}<br>${teamChip(A)} ${g.as ?? ''}</div>`; }).join('')}</div>`).join('')}</div>`;
+  return `<div class="bracket">${P.rounds.map((r, i) => `<div><h4>${roundName(r.length)}</h4>${r.map(g => { const H = teamById(L, g.h), A = teamById(L, g.a); return `<div class="bg">${teamChip(H)} ${g.hs ?? ''}<br>${teamChip(A)} ${g.as ?? ''}</div>`; }).join('')}</div>`).join('')}</div>`;
 }
 HUB.standings = () => standingsTable(false);
 HUB.leaders = () => {
@@ -1848,7 +1892,7 @@ function lobbyScreen() {
 }
 ACT.hostStart = () => {
   const T = exhTeams(), lb = ui.lobby, me = T[ui.wifiTeam];
-  let fi = lb.friendTeam ?? (ui.wifiTeam + 1) % 8; if (fi === ui.wifiTeam) fi = (fi + 1) % 8;
+  let fi = lb.friendTeam ?? (ui.wifiTeam + 1) % TEAM_DEFS.length; if (fi === ui.wifiTeam) fi = (fi + 1) % TEAM_DEFS.length;
   const friend = JSON.parse(JSON.stringify(T[fi])); if (Array.isArray(lb.pb) && lb.pb.length === 8 && lb.pb.every(x => PLAYS[x])) friend.pb = lb.pb;
   net.send({ t: 'start' });
   startMatch({ teams: [me, friend], ctrl: ['human', 'remote'], qlen: exh.qlen, diff: 'pro', weather: 'clear', net: true,
@@ -1981,7 +2025,8 @@ stageEl.addEventListener('pointerdown', e => {
   // tap a receiver
   if (!snap) return;
   const cr = cv.getBoundingClientRect(), px = (e.clientX - cr.left) / cr.width * VW, py = (e.clientY - cr.top) / cr.height * VH;
-  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 3.2;
+  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 1.9;
+  if (snap.ph !== 'live') return;
   snap.a.forEach((a, i) => { if (a[4] & 64) { const d = Math.hypot(a[0] - wx, a[1] - 0.7 - wy); if (d < bd) { bd = d; best = i; } } });
   if (best >= 0) local.tap = best;
 });
@@ -1998,9 +2043,21 @@ function updateButtons(s) {
   if (!s) return; const offense = s.pos === myIdx;
   const passing = s.a.some(a => a[4] & 64);
   const mineHasBall = s.a.some(a => (a[4] & 1) && a[2] === myIdx);
-  const la = offense ? (passing ? 'PASS' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE', lb = offense ? 'NEXT' : 'SWITCH';
+  const la = offense ? (s.ph === 'pre' || s.ph === 'call' ? 'SNAP' : passing ? 'THROW' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE', lb = offense ? 'NEXT' : 'SWITCH';
+  updateHint(s, offense, passing, mineHasBall);
   if ($('#btnA').dataset.l !== la) { $('#btnA').dataset.l = la; $('#btnA').querySelector('small').textContent = la; }
   if ($('#btnB').dataset.l !== lb) { $('#btnB').dataset.l = lb; $('#btnB').querySelector('small').textContent = lb; }
+}
+function updateHint(s, offense, passing, mineHasBall) {
+  const touch = document.body.classList.contains('touch'), A = touch ? 'A' : 'Z', B = touch ? 'B' : 'X', stick = touch ? 'the stick' : 'the arrows';
+  let h = '';
+  if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
+  else if (s.ph === 'pre') h = 'Get set…';
+  else if (s.ph === 'live' && offense && passing) h = `<b>${B}</b> next receiver · <b>${A}</b> throw to the yellow ring${touch ? ' · or tap a receiver' : ''}`;
+  else if (s.ph === 'live' && mineHasBall) h = `Steer with ${stick} · mash <b>${A}</b> to break tackles`;
+  else if (s.ph === 'live' && !offense) h = `Move to take over your defender · <b>${B}</b> switch · <b>${A}</b> dive`;
+  const el = $('#hintbar');
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
 }
 ACT.pause = () => {
   if (!stageEl.classList.contains('live')) return;

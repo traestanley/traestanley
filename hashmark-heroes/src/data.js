@@ -14,15 +14,40 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const FIRST = ['Marcus','Deshawn','Tyler','Jaylen','Cody','Andre','Brandon','Malik','Trevor','Darius','Kyle','Isaiah','Logan','Xavier','Jamal','Austin','Terrell','Chase','Devin','Reggie','Colt','Lamar','Mason','Tre','Jordan','Elijah','Grant','Rashad','Bryce','Quentin','Hunter','Dante','Caleb','Omar','Wyatt','Keon','Luke','Shane','Marquise','Nolan','Zion','Rex','Damon','Tavon','Blake','Cedric','Owen','Javon','Riley','Corey','Ezra','Felix','Gus','Hank','Ivan','Jett','Kobe','Leon','Miles','Nate'];
 const LAST = ['Johnson','Williams','Brooks','Carter','Hayes','Reed','Turner','Mitchell','Coleman','Bryant','Foster','Simmons','Patterson','Jenkins','Perry','Butler','Barnes','Fisher','Henderson','Wallace','Graham','Hudson','Sullivan','Porter','Holland','Kerr','Lowe','Maddox','Nash','Ortega','Pryor','Quinn','Rhodes','Stokes','Tatum','Upton','Vance','Webb','Yates','Zeller','Ames','Bishop','Crane','Dorsey','Ellis','Flowers','Gaines','Harper','Ingram','Jordan','Knox','Lyons','Mack','Norris','Oakes','Pace','Ruiz','Shaw','Toomer','Underwood'];
 
+// 32 pro-football cities with original team names and colours
 const TEAM_DEFS = [
-  { city: 'Harbor City', name: 'Hammers', ab: 'HCH', c1: '#1d3c78', c2: '#ff8a1f', hl: '#ff8a1f' },
-  { city: 'Mesa', name: 'Rattlers', ab: 'MES', c1: '#7a1f2b', c2: '#e8c98a', hl: '#e8c98a' },
-  { city: 'Northfield', name: 'Lumberjacks', ab: 'NOR', c1: '#1f6b3a', c2: '#f2f2f2', hl: '#f2f2f2' },
-  { city: 'Bayou', name: 'Gators', ab: 'BAY', c1: '#4b2a7b', c2: '#f5c518', hl: '#f5c518' },
-  { city: 'Iron Valley', name: 'Forge', ab: 'IRV', c1: '#3c4148', c2: '#e0352b', hl: '#e0352b' },
-  { city: 'Coastline', name: 'Comets', ab: 'CST', c1: '#0f8a8a', c2: '#ffffff', hl: '#ffffff' },
-  { city: 'Summit', name: 'Yetis', ab: 'SUM', c1: '#e9eef5', c2: '#2a5bd7', hl: '#2a5bd7' },
-  { city: 'Capital', name: 'Monarchs', ab: 'CAP', c1: '#b3122e', c2: '#f3d36b', hl: '#f3d36b' },
+  { city: 'Arizona', name: 'Scorpions', ab: 'ARI', c1: '#b5451b', c2: '#f4d03f', hl: '#f4d03f' },
+  { city: 'Atlanta', name: 'Firebirds', ab: 'ATL', c1: '#2b2b2b', c2: '#ff6b2c', hl: '#ff6b2c' },
+  { city: 'Baltimore', name: 'Ironclads', ab: 'BAL', c1: '#4b5563', c2: '#f5c542', hl: '#f5c542' },
+  { city: 'Buffalo', name: 'Blizzard', ab: 'BUF', c1: '#1e88e5', c2: '#ffffff', hl: '#ffffff' },
+  { city: 'Carolina', name: 'Foxes', ab: 'CAR', c1: '#e8702a', c2: '#1b2a41', hl: '#1b2a41' },
+  { city: 'Chicago', name: 'Gales', ab: 'CHI', c1: '#5b2c83', c2: '#e5e5e5', hl: '#e5e5e5' },
+  { city: 'Cincinnati', name: 'Riverhawks', ab: 'CIN', c1: '#0b6e4f', c2: '#f2c14e', hl: '#f2c14e' },
+  { city: 'Cleveland', name: 'Forge', ab: 'CLE', c1: '#7f1d1d', c2: '#e5e7eb', hl: '#e5e7eb' },
+  { city: 'Dallas', name: 'Stampede', ab: 'DAL', c1: '#c0392b', c2: '#f5f5f5', hl: '#f5f5f5' },
+  { city: 'Denver', name: 'Summit', ab: 'DEN', c1: '#e9eef5', c2: '#2a5bd7', hl: '#2a5bd7' },
+  { city: 'Detroit', name: 'Gearheads', ab: 'DET', c1: '#374151', c2: '#7dd3fc', hl: '#7dd3fc' },
+  { city: 'Green Bay', name: 'Lumberjacks', ab: 'GB', c1: '#b91c1c', c2: '#111827', hl: '#111827' },
+  { city: 'Houston', name: 'Wildcatters', ab: 'HOU', c1: '#0f172a', c2: '#facc15', hl: '#facc15' },
+  { city: 'Indianapolis', name: 'Speedsters', ab: 'IND', c1: '#f8fafc', c2: '#dc2626', hl: '#dc2626' },
+  { city: 'Jacksonville', name: 'Barracudas', ab: 'JAX', c1: '#0891b2', c2: '#fde68a', hl: '#fde68a' },
+  { city: 'Kansas City', name: 'Bison', ab: 'KC', c1: '#78350f', c2: '#fbbf24', hl: '#fbbf24' },
+  { city: 'Las Vegas', name: 'High Rollers', ab: 'LV', c1: '#111111', c2: '#22c55e', hl: '#22c55e' },
+  { city: 'Los Angeles', name: 'Quakes', ab: 'LAQ', c1: '#f59e0b', c2: '#1e1b4b', hl: '#1e1b4b' },
+  { city: 'Los Angeles', name: 'Waves', ab: 'LAW', c1: '#38bdf8', c2: '#0c4a6e', hl: '#0c4a6e' },
+  { city: 'Miami', name: 'Flamingos', ab: 'MIA', c1: '#f472b6', c2: '#ffffff', hl: '#ffffff' },
+  { city: 'Minnesota', name: 'Moose', ab: 'MIN', c1: '#14532d', c2: '#fef3c7', hl: '#fef3c7' },
+  { city: 'New England', name: 'Mariners', ab: 'NE', c1: '#1e3a8a', c2: '#cbd5e1', hl: '#cbd5e1' },
+  { city: 'New Orleans', name: 'Krewe', ab: 'NO', c1: '#6d28d9', c2: '#facc15', hl: '#facc15' },
+  { city: 'New York', name: 'Bridgemen', ab: 'NYB', c1: '#475569', c2: '#f97316', hl: '#f97316' },
+  { city: 'New York', name: 'Skyliners', ab: 'NYS', c1: '#e2e8f0', c2: '#0f172a', hl: '#0f172a' },
+  { city: 'Philadelphia', name: 'Liberty', ab: 'PHI', c1: '#1d4ed8', c2: '#fca5a5', hl: '#fca5a5' },
+  { city: 'Pittsburgh', name: 'Rivets', ab: 'PIT', c1: '#fbbf24', c2: '#111827', hl: '#111827' },
+  { city: 'San Francisco', name: 'Fog', ab: 'SF', c1: '#9ca3af', c2: '#b91c1c', hl: '#b91c1c' },
+  { city: 'Seattle', name: 'Orcas', ab: 'SEA', c1: '#0f172a', c2: '#e2e8f0', hl: '#e2e8f0' },
+  { city: 'Tampa Bay', name: 'Pelicans', ab: 'TB', c1: '#14b8a6', c2: '#ffffff', hl: '#ffffff' },
+  { city: 'Tennessee', name: 'Thunder', ab: 'TEN', c1: '#312e81', c2: '#38bdf8', hl: '#38bdf8' },
+  { city: 'Washington', name: 'Statesmen', ab: 'WAS', c1: '#991b1b', c2: '#fde68a', hl: '#fde68a' }
 ];
 
 const POS_LIST = ['QB','RB','WR','TE','OL','DL','LB','CB','S','K'];
