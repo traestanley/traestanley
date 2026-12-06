@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audion CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a production office's working tool: calm, direct, no fluff.
+   IDEA: the morning call sheet: who you need to call today, in order.
+   PICTURE: the call sheet itself, with a green band holding today's count.
+   COLOUR and TYPE: white, ink, signal green for the day's work, red only for overdue. Space Grotesk + Inter.
+   LAYOUT: top tabs; Today = band + call sheet; Pipeline = stage columns; Contacts = table; Find = Gmail scan. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f3ed);--mute:light-dark(#5d6168,#9bb0a5);--line:light-dark(#e3e6e8,#1f3329);--card:light-dark(#fff,#0c1d14);--mist:light-dark(#eafaf2,#0f2a1d);--g:#00a862;--gink:light-dark(#007a47,#3fd394);--red:light-dark(#c8371f,#ff7a63);--chip:light-dark(#f2f4f5,#13271c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 14px;min-height:44px}
+button:hover{border-color:var(--mute)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+button.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:600}
+button.sm{min-height:36px;padding:5px 10px;font-size:14px}
+button.ghost{border-color:transparent;background:none}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%;min-height:44px}
+textarea{min-height:120px;resize:vertical}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}label>*{margin-top:4px}
+a{color:var(--gink)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:14px max(5vw,16px);border-bottom:1px solid var(--line)}
+header h1{font-size:22px;font-weight:700}header h1 span{color:var(--g)}
+nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav a{padding:10px 14px;border-radius:8px;text-decoration:none;color:var(--mute);font-weight:500}
+nav a.on{background:var(--mist);color:var(--gink)}
+.hdr-act{display:flex;gap:8px;flex-wrap:wrap}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--g);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr);gap:24px 48px;align-items:end}
+.hero .big{font-size:clamp(64px,11vw,120px);line-height:.9;font-family:"Space Grotesk";font-weight:700}
+.hero h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin-top:8px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.45)}
+.figs div{padding:12px 12px 0 0}.figs .num{font-size:30px;display:block;white-space:nowrap}.figs small{font-size:13px;opacity:.9}
+.sec{margin-top:34px}.sec:first-child{margin-top:0}
+.sec h3{font-size:20px;display:flex;gap:10px;align-items:baseline}.sec h3 small{font:14px Inter;color:var(--mute)}
+.sec p.why{color:var(--mute);margin:4px 0 10px;font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.who{cursor:pointer}.who b{font-weight:600}.who .meta{font-size:14px;color:var(--mute)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--chip);color:var(--mute);white-space:nowrap;vertical-align:1px}
+.chip.Client{background:var(--mist);color:var(--gink)}
+.late{color:var(--red);font-weight:600}
+.empty{padding:20px;border:1px dashed var(--line);border-radius:10px;color:var(--mute)}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px}
+.col{background:var(--chip);border-radius:10px;padding:10px;min-height:200px}
+.col.over{outline:2px dashed var(--g)}
+.col h4{margin:2px 4px 10px;font:600 14px Inter;display:flex;justify-content:space-between;gap:8px}.col h4 span{color:var(--mute);font-weight:500;white-space:nowrap}
+.deal{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;cursor:grab}
+.deal b{display:block;font-weight:600}.deal .meta{font-size:13px;color:var(--mute)}.deal .v{font-family:"Space Grotesk";white-space:nowrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.tools input{max-width:320px}
+.filt button{min-height:36px;padding:4px 12px;font-size:14px;border-radius:99px}.filt button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:500}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--chip)}
+td.d{white-space:nowrap}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto;z-index:20}
+.ov.open{display:flex}
+.modal{background:var(--bg);border-radius:14px;width:min(680px,100%);padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h2{font-size:26px;margin-bottom:14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.log{max-height:220px;overflow:auto;border-top:1px solid var(--line);margin-top:6px}
+.log div{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.log time{color:var(--mute);margin-right:8px;white-space:nowrap}
+.mfoot{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-top:16px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:30;max-width:92vw}
+#toast button{min-height:32px;padding:3px 10px;background:none;color:inherit;border-color:currentColor}
+.note{font-size:14px;color:var(--mute)}
+.bar{height:6px;background:var(--chip);border-radius:9px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--g);width:0;transition:width .3s}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.view{display:none}.view.on{display:block}
+@media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.acts{justify-content:flex-start}.g2{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1>Audion <span>CRM</span></h1>
+  <nav>
+    <a href="#today" data-v="today">Today</a>
+    <a href="#pipeline" data-v="pipeline">Pipeline</a>
+    <a href="#contacts" data-v="contacts">Contacts</a>
+    <a href="#find" data-v="find">Find new</a>
+  </nav>
+  <div class="hdr-act">
+    <button id="syncBtn" title="Update last-contact dates from Gmail">Sync Gmail</button>
+    <button class="pri" id="addBtn">+ Contact</button>
+  </div>
+</header>
+<div class="band" id="syncBar" style="display:none;padding-block:12px"><div class="wrap"><span id="syncTxt" class="note"></span><div class="bar"><i id="syncFill"></i></div></div></div>
+
+<main>
+<section class="view" id="v-today">
+  <div class="band hero"><div class="wrap">
+    <div><div class="big num" id="dueN">–</div><h2 id="dueH">Loading your call sheet…</h2></div>
+    <div class="figs">
+      <div><span class="num" id="fClients">–</span><small>active clients</small></div>
+      <div><span class="num" id="fCold">–</span><small>going cold</small></div>
+      <div><span class="num" id="fOpen">–</span><small>open pipeline</small></div>
+      <div><span class="num" id="fWon">–</span><small>booked this year</small></div>
+    </div>
+  </div></div>
+  <div class="band"><div class="wrap" id="todayList"></div></div>
+</section>
+
+<section class="view" id="v-pipeline"><div class="band"><div class="wrap">
+  <div class="tools"><h2 style="font-size:30px;flex:1">Pipeline</h2><button class="pri" id="addDeal">+ Deal</button></div>
+  <p class="note" style="margin-top:-6px">Drag a card to change its stage, or open it. When a project moves to Delivered, the client gets a check-in on your call sheet 30 days later.</p>
+  <div class="board" id="board"></div>
+</div></div></section>
+
+<section class="view" id="v-contacts"><div class="band"><div class="wrap">
+  <div class="tools"><h2 style="font-size:30px;flex:1">Contacts <small class="note" id="cCount"></small></h2></div>
+  <div class="tools"><input id="q" type="search" placeholder="Search name, company, email"><div class="filt" id="filt"></div></div>
+  <table class="stack"><thead><tr><th>Name</th><th>Company</th><th>Type</th><th>Last contact</th><th>Next follow-up</th></tr></thead><tbody id="ctable"></tbody></table>
+</div></div></section>
+
+<section class="view" id="v-find"><div class="band"><div class="wrap">
+  <h2 style="font-size:30px">Find new people</h2>
+  <p class="note">Scans your Gmail for people you've emailed or heard from recently who aren't in the CRM yet. Use it to catch new inquiries and new contacts at existing clients before they slip through. Check each address before you add it.</p>
+  <div class="tools"><button class="pri" id="scanBtn">Scan Gmail</button><span class="note" id="scanTxt"></span></div>
+  <div id="found"></div>
+</div></div></section>
+</main>
+
+<div class="ov" id="ov"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="toast"><span id="toastT"></span><button id="toastB" style="display:none">Undo</button></div>
+
+<script>
+{
+const TYPES=['Client','Prospect','Lead','Crew','Talent','Other'];
+const CAD={Client:60,Prospect:21,Lead:7,Crew:0,Talent:0,Other:0};
+const STAGES=['Inquiry','Scoping','Proposal sent','Booked','In production','Delivered','Lost'];
+const OPEN=['Inquiry','Scoping','Proposal sent'];
+const ME='@audionllc.com';
+const C=new Map(),D=new Map();
+let db=null,mcp=null,loaded=false,ftype='All',undoFn=null;
+const $=s=>document.querySelector(s);
+const use=n=>window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const pY=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const since=s=>s?Math.round((pY(today())-pY(s))/864e5):Infinity;
+const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const nice=s=>s?pY(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:pY(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'}):'—';
+const ago=s=>{const n=since(s);return n===Infinity?'never':n<=0?'today':n===1?'yesterday':n<60?n+' days ago':n<730?Math.round(n/30)+' months ago':Math.round(n/365)+' years ago'};
+const money=n=>'$'+(n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':Math.round(n).toLocaleString());
+const name=c=>((c.first||'')+' '+(c.lastName||'')).trim()||c.email||'Unnamed';
+const cad=c=>c.cadence!=null&&c.cadence!==''?+c.cadence:(CAD[c.type]??0);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function toast(t,undo){$('#toastT').textContent=t;undoFn=undo||null;$('#toastB').style.display=undo?'':'none';$('#toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').style.display='none',undo?7000:3500)}
+$('#toastB').onclick=()=>{if(undoFn)undoFn();$('#toast').style.display='none'};
+
+/* ---------- storage ---------- */
+const chain={};
+function put(col,id,data,merge){
+  if(!db){toast('Storage is not available in this view.');return Promise.resolve()}
+  const k=col+'/'+id;
+  return chain[k]=(chain[k]||Promise.resolve()).then(()=>merge?db.doc(k).update(data):db.doc(k).set(data)).catch(e=>{toast(e?.code==='quota_exceeded'?'Storage is full.':'Could not save: '+(e?.message||e?.code||'error'))});
+}
+function del(col,id){const k=col+'/'+id;return chain[k]=(chain[k]||Promise.resolve()).then(()=>db.doc(k).delete())}
+function logEntry(c,t){return [{d:today(),t},...(c.log||[])].slice(0,150)}
+function touch(id,t,extra){const c=C.get(id);if(!c)return;const n=cad(c);
+  put('contacts',id,{last:today(),lastBy:'me',next:n?plus(n):'',log:logEntry(c,t),...(extra||{})},true)}
+
+/* ---------- views ---------- */
+function route(){const v=(location.hash||'#today').slice(1);const ok=['today','pipeline','contacts','find'].includes(v)?v:'today';
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok))}
+addEventListener('hashchange',route);route();
+
+function buckets(){
+  const t=today(),due=[],reply=[],cold=[],soon=[];
+  for(const[id,c]of C){
+    if(c.archived)continue;
+    if(c.next&&c.next<=t){due.push([id,c]);continue}
+    if(c.lastBy==='them'&&since(c.last)<=45&&since(c.last)>=1&&!c.next){reply.push([id,c]);continue}
+    const n=cad(c);
+    if(n&&!c.next&&since(c.last)>n){cold.push([id,c]);continue}
+    if(c.next&&since(c.next)>=-7)soon.push([id,c]);
+  }
+  due.sort((a,b)=>a[1].next<b[1].next?-1:1);
+  reply.sort((a,b)=>since(a[1].last)-since(b[1].last));
+  cold.sort((a,b)=>(a[1].type==='Client'?0:1)-(b[1].type==='Client'?0:1)||since(a[1].last)-since(b[1].last));
+  soon.sort((a,b)=>a[1].next<b[1].next?-1:1);
+  return{due,reply,cold,soon};
+}
+function row([id,c],why){
+  return `<div class="row"><div class="who" data-open="${esc(id)}"><b>${esc(name(c))}</b> <span class="chip ${esc(c.type)}">${esc(c.type||'Other')}</span>
+  <div class="meta">${esc(c.company||'')}${c.company?' · ':''}${why}</div></div>
+  <div class="acts"><button class="sm" data-email="${esc(id)}">Draft email</button><button class="sm" data-done="${esc(id)}">Done</button><button class="sm ghost" data-snooze="${esc(id)}">Snooze 1 wk</button></div></div>`;
+}
+function renderToday(){
+  if(!loaded)return;
+  const{due,reply,cold,soon}=buckets();
+  const n=due.length+reply.length+cold.length;
+  $('#dueN').textContent=n;
+  $('#dueH').textContent=n===0?'Nobody is waiting on you. Go find someone new.':n===1?'person to reach out to today':'people to reach out to today';
+  const act=[...C.values()].filter(c=>!c.archived);
+  $('#fClients').textContent=act.filter(c=>c.type==='Client').length;
+  $('#fCold').textContent=cold.length;
+  const ds=[...D.values()],yr=String(new Date().getFullYear());
+  $('#fOpen').textContent=money(ds.filter(d=>OPEN.includes(d.stage)).reduce((s,d)=>s+(+d.value||0),0));
+  $('#fWon').textContent=money(ds.filter(d=>['Booked','In production','Delivered'].includes(d.stage)&&String(d.won||d.created||'').startsWith(yr)).reduce((s,d)=>s+(+d.value||0),0));
+  const sec=(t,sub,list,fn,emptyTxt)=>`<div class="sec"><h3>${t} <small>${list.length}</small></h3><p class="why">${sub}</p>${list.length?list.map(fn).join(''):`<div class="empty">${emptyTxt}</div>`}</div>`;
+  if(!C.size){$('#todayList').innerHTML=`<div class="empty">No contacts yet. Add one with <b>+ Contact</b>, or use <b>Find new</b> to pull people from Gmail.</div>`;return}
+  $('#todayList').innerHTML=
+    sec('Follow-ups due','Dates you set. Clear them by clicking Done after you reach out, or snooze.',due,e=>row(e,`<span class="late">due ${esc(nice(e[1].next))}</span>${e[1].nextNote?' · '+esc(e[1].nextNote):''}`),'Nothing scheduled for today.')+
+    sec('They wrote last','Their email is the most recent one in the thread. Make sure they got an answer.',reply,e=>row(e,`emailed you ${esc(ago(e[1].last))}`),'No one is waiting on a reply (as of the last Gmail sync).')+
+    sec('Going cold','Past their check-in rhythm: clients every 60 days, prospects every 21, leads every 7. Change it per person.',cold,e=>row(e,`last contact ${esc(ago(e[1].last))}`),'Everyone is warm.')+
+    (soon.length?sec('Coming up this week','',soon,e=>row(e,`due ${esc(nice(e[1].next))}`),''):'');
+}
+function renderBoard(){
+  const by={};STAGES.forEach(s=>by[s]=[]);
+  for(const[id,d]of D)(by[d.stage]||by.Inquiry).push([id,d]);
+  $('#board').innerHTML=STAGES.map(s=>{const L=by[s].sort((a,b)=>(b[1].value||0)-(a[1].value||0));const tot=L.reduce((x,e)=>x+(+e[1].value||0),0);
+    return `<div class="col" data-stage="${esc(s)}"><h4>${esc(s)} <span>${L.length}${tot?' · '+money(tot):''}</span></h4>${L.map(([id,d])=>{const c=C.get(d.contactId);
+      return `<div class="deal" draggable="true" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b><div class="meta">${esc(c?name(c):d.company||'')}${c&&c.company?' · '+esc(c.company):''}</div><div class="meta"><span class="v">${d.value?money(+d.value):''}</span>${d.due?' · '+esc(nice(d.due)):''}</div></div>`}).join('')||'<div class="note" style="padding:4px">Empty</div>'}</div>`}).join('');
+}
+function renderContacts(){
+  const q=$('#q').value.trim().toLowerCase();
+  $('#filt').innerHTML=['All',...TYPES].map(t=>`<button class="${t===ftype?'on':''}" data-f="${t}">${t}</button>`).join('');
+  const L=[...C].filter(([,c])=>(ftype==='All'||c.type===ftype)&&(!q||[name(c),c.company,c.email].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>since(a[1].last)-since(b[1].last));
+  $('#cCount').textContent=L.length+' shown';
+  $('#ctable').innerHTML=L.map(([id,c])=>`<tr data-open="${esc(id)}"><td><b>${esc(name(c))}</b><div class="note">${esc(c.email||'')}</div></td><td>${esc(c.company||'')}</td><td><span class="chip ${esc(c.type)}">${esc(c.type||'Other')}</span></td><td class="d">${esc(ago(c.last))}</td><td class="d ${c.next&&c.next<=today()?'late':''}">${esc(c.next?nice(c.next):'')}</td></tr>`).join('')||`<tr><td colspan="5" class="note">No matches.</td></tr>`;
+}
+function renderAll(){renderToday();renderBoard();renderContacts()}
+
+/* ---------- contact modal ---------- */
+function openM(html){$('#modal').innerHTML=html;$('#ov').classList.add('open');const f=$('#modal').querySelector('input,select,textarea');if(f)f.focus()}
+function closeM(){$('#ov').classList.remove('open')}
+$('#ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeM()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+const opt=(L,v)=>L.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+
+function contactForm(id){
+  const c=id?C.get(id):{type:'Prospect'};if(!c)return;
+  const deals=[...D].filter(([,d])=>d.contactId===id);
+  openM(`<h2>${id?esc(name(c)):'New contact'}</h2><form id="cf">
+  <div class="g2"><label>First name<input name="first" value="${esc(c.first)}"></label><label>Last name<input name="lastName" value="${esc(c.lastName)}"></label>
+  <label>Email<input name="email" type="email" value="${esc(c.email)}"></label><label>Phone<input name="phone" value="${esc(c.phone)}"></label>
+  <label>Company<input name="company" list="cos" value="${esc(c.company)}"></label><label>Type<select name="type">${opt(TYPES,c.type)}</select></label>
+  <label>Next follow-up<input name="next" type="date" value="${esc(c.next)}"></label><label>Follow-up note<input name="nextNote" value="${esc(c.nextNote)}" placeholder="e.g. ask about Q2 budget"></label>
+  <label>Check in every (days)<input name="cadence" type="number" min="0" placeholder="default ${CAD[c.type]??0}" value="${esc(c.cadence)}"></label><label>How they found us<input name="source" value="${esc(c.source)}" placeholder="referral, LinkedIn, event…"></label></div>
+  <label>Notes<textarea name="notes" placeholder="What they care about, past projects, budget, kids' names…">${esc(c.notes)}</textarea></label>
+  <datalist id="cos">${[...new Set([...C.values()].map(x=>x.company).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  ${id?`<div class="note">Last contact: ${esc(ago(c.last))}${c.lastBy?` (${c.lastBy==='me'?'you':'them'})`:''}</div>
+  <div class="tools" style="margin:10px 0 0"><input id="logT" placeholder="Log a call, meeting, or note…"><button type="button" class="sm" id="logB">Log it</button></div>
+  <div class="log">${(c.log||[]).map(l=>`<div><time>${esc(nice(l.d))}</time>${esc(l.t)}</div>`).join('')||'<div class="note">No history yet.</div>'}</div>
+  <h3 style="font-size:17px;margin-top:16px">Deals</h3>${deals.map(([did,d])=>`<div class="row"><div class="who" data-deal-open="${esc(did)}"><b>${esc(d.title)}</b><div class="meta">${esc(d.stage)}${d.value?' · '+money(+d.value):''}</div></div></div>`).join('')||'<div class="note">None yet.</div>'}`:''}
+  <div class="mfoot"><div class="acts">${id?`<button type="button" class="sm" id="delC">Delete</button><button type="button" class="sm" data-email="${esc(id)}">Draft email</button><button type="button" class="sm" id="newDealC">+ Deal</button>`:''}</div>
+  <div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Save</button></div></div></form>`);
+  $('#cancel').onclick=closeM;
+  $('#cf').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+    if(!f.first&&!f.last&&!f.email){toast('Add a name or email.');return}
+    f.email=f.email.trim().toLowerCase();
+    if(f.email&&[...C].some(([k,x])=>k!==id&&x.email===f.email)){toast('Someone already has that email.');return}
+    if(id)put('contacts',id,f,true);else put('contacts',uid(),{...f,created:today(),last:'',lastBy:'',log:[{d:today(),t:'Added to CRM'}]});
+    closeM();toast('Saved');};
+  if(id){
+    $('#logB').onclick=()=>{const t=$('#logT').value.trim();if(!t)return;touch(id,t);closeM();toast('Logged. Next check-in set.')};
+    $('#newDealC').onclick=()=>dealForm(null,id);
+    let armed=false;$('#delC').onclick=e=>{if(!armed){armed=true;e.target.textContent='Click again to delete';return}
+      const copy=JSON.parse(JSON.stringify(c));del('contacts',id);closeM();toast('Deleted '+name(c),()=>put('contacts',id,copy))};
+  }
+}
+
+/* ---------- deal modal ---------- */
+function dealForm(id,cid){
+  const d=id?D.get(id):{stage:'Inquiry',contactId:cid||''};if(!d)return;
+  const cs=[...C].sort((a,b)=>name(a[1]).localeCompare(name(b[1])));
+  openM(`<h2>${id?'Edit deal':'New deal'}</h2><form id="df">
+  <label>Project<input name="title" required value="${esc(d.title)}" placeholder="e.g. Spring gala recap video"></label>
+  <div class="g2"><label>Contact<select name="contactId"><option value="">—</option>${cs.map(([k,c])=>`<option value="${esc(k)}" ${k===d.contactId?'selected':''}>${esc(name(c))}${c.company?' · '+esc(c.company):''}</option>`).join('')}</select></label>
+  <label>Stage<select name="stage">${opt(STAGES,d.stage)}</select></label>
+  <label>Value ($)<input name="value" type="number" min="0" step="100" value="${esc(d.value)}"></label><label>Shoot / due date<input name="due" type="date" value="${esc(d.due)}"></label></div>
+  <label>Notes<textarea name="notes">${esc(d.notes)}</textarea></label>
+  <div class="mfoot"><div>${id?'<button type="button" class="sm" id="delD">Delete</button>':''}</div><div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Save</button></div></div></form>`);
+  $('#cancel').onclick=closeM;
+  $('#df').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.value=+f.value||0;
+    const c=C.get(f.contactId);f.company=c?.company||d.company||'';
+    if(id){setStage(id,f.stage,f)}else{const k=uid();put('deals',k,{...f,created:today()});if(c)put('contacts',f.contactId,{log:logEntry(c,'New deal: '+f.title)},true)}
+    closeM();toast('Saved')};
+  if(id){let armed=false;$('#delD').onclick=e=>{if(!armed){armed=true;e.target.textContent='Click again to delete';return}const copy={...d};del('deals',id);closeM();toast('Deal deleted',()=>put('deals',id,copy))}}
+}
+function setStage(id,stage,extra){
+  const d=D.get(id);if(!d)return;const prev=d.stage;const patch={...(extra||{}),stage};
+  if(stage==='Booked'&&prev!=='Booked'&&!d.won)patch.won=today();
+  put('deals',id,patch,true);
+  const c=C.get(patch.contactId||d.contactId);
+  if(c&&prev!==stage){const t=`"${patch.title||d.title}" moved to ${stage}`;
+    if(stage==='Delivered')put('contacts',patch.contactId||d.contactId,{log:logEntry(c,t),next:plus(30),nextNote:'Check in after delivery: feedback, testimonial, next project'},true);
+    else put('contacts',patch.contactId||d.contactId,{log:logEntry(c,t)},true)}
+}
+
+/* ---------- email drafting ---------- */
+function tmpl(c){
+  const f=c.first||'there',co=c.company?` at ${c.company}`:'';
+  const last=[...D.values()].filter(d=>d.contactId&&C.get(d.contactId)===c).sort((a,b)=>(b.created||'')>(a.created||'')?1:-1)[0];
+  if(c.type==='Client')return{s:`Checking in from Audion`,b:`Hi ${f},\n\nHope things are going well${co}. ${last?`It was great working with you on ${last.title}. `:''}I wanted to check in and see what's coming up for you over the next few months. If there are any events, campaigns, or stories you're planning to tell on video, I'd love to help you get ahead of them.\n\nWould you have 15 minutes for a quick call in the next couple of weeks?\n\nBest,\nTrae`};
+  if(c.type==='Prospect'||c.type==='Lead')return{s:`Following up: video for ${c.company||'your team'}`,b:`Hi ${f},\n\nFollowing up on our last conversation. I'd love to learn more about what you have coming up and share a few examples of similar work we've done at Audion.\n\nDo you have time for a short call this week or next?\n\nBest,\nTrae`};
+  return{s:`Quick hello from Audion`,b:`Hi ${f},\n\nHope you're doing well! I wanted to reach out and see how things are going.\n\nBest,\nTrae`};
+}
+function emailForm(id){
+  const c=C.get(id);if(!c)return;
+  if(!c.email){toast('Add an email address first.');contactForm(id);return}
+  const t=tmpl(c);
+  openM(`<h2>Draft email to ${esc(name(c))}</h2><form id="ef">
+  <label>To<input name="to" type="email" value="${esc(c.email)}"></label><label>Subject<input name="s" value="${esc(t.s)}"></label>
+  <label>Message<textarea name="b" style="min-height:240px">${esc(t.b)}</textarea></label>
+  <p class="note">This saves a draft in your Gmail with your signature. Nothing is sent until you send it from Gmail.</p>
+  <div class="mfoot"><span id="eMsg" class="note"></span><div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm" id="eGo">Save to Gmail drafts</button></div></div></form>`);
+  $('#cancel').onclick=closeM;
+  $('#ef').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+    if(!mcp){$('#eMsg').textContent='Gmail is not connected in this view. Open this page on claude.ai.';return}
+    $('#eGo').disabled=true;$('#eMsg').textContent='Saving…';
+    try{const r=await mcp.callTool('Gmail','create_draft',{to:[f.to.trim()],subject:f.s,body:f.b,includeSignature:true});
+      const url=r?.payload?.viewUrl;
+      put('contacts',id,{log:logEntry(c,'Drafted email: '+f.s),next:plus(2),nextNote:'Send the drafted email'},true);
+      $('#modal').innerHTML=`<h2>Draft saved</h2><p>It's in your Gmail drafts, ready to review and send. It will show on your call sheet in 2 days in case it's still sitting there.</p><div class="acts" style="justify-content:flex-start">${typeof url==='string'&&url.startsWith('https://')?`<a href="${esc(url)}" target="_blank" rel="noopener"><button class="pri sm">Open in Gmail</button></a>`:''}<button class="sm" id="cancel">Close</button></div>`;$('#cancel').onclick=closeM;
+    }catch(err){$('#eGo').disabled=false;$('#eMsg').textContent=gErr(err)}};
+}
+function gErr(e){const c=e?.code;return c==='needs_reauth'?'Reconnect Gmail in claude.ai Settings → Connectors.':c==='server_not_connected'?'Add the Gmail connector in claude.ai Settings → Connectors.':c==='not_in_manifest'||c==='approval_required'?'Gmail access was not allowed for this page. Click again to allow it.':c==='server_unavailable'?'Gmail did not answer. Try again in a moment.':'Gmail error: '+(e?.message||c||'unknown')}
+
+/* ---------- Gmail sync ---------- */
+async function sync(){
+  if(!mcp){toast('Gmail is not connected in this view.');return}
+  const L=[...C].filter(([,c])=>c.email&&!c.archived);if(!L.length){toast('No contacts with email yet.');return}
+  const btn=$('#syncBtn');btn.disabled=true;$('#syncBar').style.display='';let done=0,changed=0,fail=0;
+  const step=()=>{$('#syncTxt').textContent=`Checking Gmail… ${done} of ${L.length}${changed?` · ${changed} updated`:''}`;$('#syncFill').style.width=(done/L.length*100)+'%'};step();
+  let i=0;
+  const worker=async()=>{while(i<L.length){const[id,c]=L[i++];
+    try{const r=await mcp.callTool('Gmail','search_threads',{query:`from:${c.email} OR to:${c.email} OR cc:${c.email}`,pageSize:1,view:'THREAD_VIEW_SUMMARY'});
+      const m=r?.payload?.threads?.[0]?.messages?.[0];
+      if(m&&m.date){const dt=ymd(new Date(m.date));const by=String(m.sender||'').toLowerCase().includes(ME)?'me':'them';
+        if(!c.last||dt>c.last||(dt===c.last&&by!==c.lastBy)){const p={last:dt,lastBy:by};
+          if(by==='me'&&c.next&&c.next<=today()&&c.nextNote==='Send the drafted email'){p.next=cad(c)?plus(cad(c)):'';p.nextNote=''}
+          await put('contacts',id,p,true);changed++}}
+    }catch(e){fail++;if(['needs_reauth','server_not_connected','not_in_manifest','approval_required'].includes(e?.code)){i=L.length;toast(gErr(e))}}
+    done++;step()}};
+  await Promise.all([worker(),worker(),worker()]);
+  $('#syncTxt').textContent=`Gmail sync done: ${changed} contact${changed===1?'':'s'} updated${fail?`, ${fail} could not be checked`:''}.`;
+  btn.disabled=false;setTimeout(()=>$('#syncBar').style.display='none',6000);
+  put('meta','sync',{at:new Date().toISOString(),changed});
+}
+
+/* ---------- Find new ---------- */
+async function scan(){
+  if(!mcp){$('#scanTxt').textContent='Gmail is not connected in this view.';return}
+  $('#scanBtn').disabled=true;$('#scanTxt').textContent='Reading recent mail…';
+  const have=new Set([...C.values()].map(c=>(c.email||'').toLowerCase()));
+  const found=new Map();
+  const add=(email,nm,how,date,subj)=>{email=String(email||'').toLowerCase().trim();if(!email||!email.includes('@')||have.has(email)||email.endsWith(ME)||/no-?reply|notifications?@|mailer|calendar|invite|bounce|support@|info@|billing|receipts?@|news(letter)?@|marketing@|hello@|team@/.test(email))return;
+    const f=found.get(email)||{email,name:'',n:0,how:new Set(),date:'',subj:''};f.n++;f.how.add(how);if(nm&&!f.name)f.name=nm;if(date>f.date){f.date=date;f.subj=subj||f.subj}found.set(email,f)};
+  try{
+    for(const[q,how]of[['in:sent newer_than:120d','you emailed'],['in:inbox category:primary newer_than:60d -in:sent','emailed you']]){
+      let tok='';for(let p=0;p<3;p++){
+        const r=await mcp.callTool('Gmail','search_threads',{query:q,pageSize:50,view:'THREAD_VIEW_MINIMAL',...(tok?{pageToken:tok}:{})});
+        const P=r?.payload||{};for(const t of P.threads||[])for(const m of t.messages||[]){
+          const names={};for(const a of m.addressDisplayNames||[])names[String(a.emailAddress||'').toLowerCase()]=a.displayName;
+          const dt=m.date?ymd(new Date(m.date)):'';
+          if(how==='you emailed')[...(m.toRecipients||[]),...(m.ccRecipients||[])].forEach(e=>add(e,names[String(e).toLowerCase()],how,dt,m.subject));
+          else add(m.sender,names[String(m.sender||'').toLowerCase()],how,dt,m.subject)}
+        tok=P.nextPageToken;if(!tok)break;$('#scanTxt').textContent=`Reading recent mail… ${found.size} found so far`}}
+  }catch(e){$('#scanTxt').textContent=gErr(e);$('#scanBtn').disabled=false;if(!found.size)return}
+  $('#scanBtn').disabled=false;
+  const L=[...found.values()].sort((a,b)=>b.n-a.n||(b.date>a.date?1:-1)).slice(0,80);
+  $('#scanTxt').textContent=L.length?`${L.length} people not in your CRM. Most frequent first.`:'Everyone you email is already in the CRM.';
+  scan.L=L;
+  const coGuess=e=>{const d=e.split('@')[1]||'';if(/gmail|yahoo|hotmail|outlook|icloud|aol|comcast|me\.com/.test(d))return'';const m=[...C.values()].find(c=>(c.email||'').endsWith('@'+d)&&c.company);return m?m.company:d.split('.').slice(-2,-1)[0]?.replace(/^./,x=>x.toUpperCase())||''};
+  $('#found').innerHTML=L.map((f,i)=>{f.co=coGuess(f.email);return `<div class="row"><div><b>${esc(f.name||f.email)}</b> ${f.co?`<span class="chip">${esc(f.co)}</span>`:''}<div class="meta">${esc(f.email)} · ${esc([...f.how].join(', '))} · ${f.n} message${f.n>1?'s':''}, last ${esc(nice(f.date))}${f.subj?` · “${esc(f.subj)}”`:''}</div></div>
+    <div class="acts" data-i="${i}"><button class="sm" data-add="Client">Client</button><button class="sm" data-add="Prospect">Prospect</button><button class="sm" data-add="Crew">Crew</button><button class="sm ghost" data-add="skip">Hide</button></div></div>`}).join('');
+}
+$('#found').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;const box=b.closest('[data-i]');const f=scan.L[+box.dataset.i];if(!f)return;
+  const row=box.closest('.row');if(b.dataset.add==='skip'){row.remove();return}
+  const parts=(f.name||'').replace(/["']/g,'').split(/\s+/);
+  put('contacts',uid(),{first:parts[0]||'',lastName:parts.slice(1).join(' '),email:f.email,company:f.co||'',type:b.dataset.add,created:today(),last:f.date||'',lastBy:[...f.how][0]==='emailed you'?'them':'me',source:'Gmail scan',log:[{d:today(),t:'Added from Gmail scan'}]});
+  row.remove();toast('Added '+(f.name||f.email)+' as '+b.dataset.add)});
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-open],[data-done],[data-snooze],[data-email],[data-deal],[data-deal-open],[data-f]');if(!t)return;
+  if(t.dataset.open)contactForm(t.dataset.open);
+  else if(t.dataset.done){const c=C.get(t.dataset.done);touch(t.dataset.done,'Reached out'+(c?.nextNote?': '+c.nextNote:''),{nextNote:''});toast('Nice. Next check-in set'+(cad(c)?` for ${cad(c)} days out.`:'.'))}
+  else if(t.dataset.snooze){put('contacts',t.dataset.snooze,{next:plus(7)},true);toast('Snoozed one week')}
+  else if(t.dataset.email)emailForm(t.dataset.email);
+  else if(t.dataset.deal)dealForm(t.dataset.deal);
+  else if(t.dataset.dealOpen)dealForm(t.dataset.dealOpen);
+  else if(t.dataset.f){ftype=t.dataset.f;renderContacts()}
+});
+$('#q').addEventListener('input',renderContacts);
+$('#addBtn').onclick=()=>contactForm(null);
+$('#addDeal').onclick=()=>dealForm(null);
+$('#syncBtn').onclick=sync;
+$('#scanBtn').onclick=scan;
+const board=$('#board');
+board.addEventListener('dragstart',e=>{const d=e.target.closest('[data-deal]');if(d)e.dataTransfer.setData('text/plain',d.dataset.deal)});
+board.addEventListener('dragover',e=>{const c=e.target.closest('.col');if(c){e.preventDefault();c.classList.add('over')}});
+board.addEventListener('dragleave',e=>{const c=e.target.closest('.col');if(c)c.classList.remove('over')});
+board.addEventListener('drop',e=>{const c=e.target.closest('.col');if(!c)return;e.preventDefault();c.classList.remove('over');const id=e.dataTransfer.getData('text/plain');if(id&&D.get(id)?.stage!==c.dataset.stage)setStage(id,c.dataset.stage)});
+
+/* ---------- boot ---------- */
+renderBoard();
+const tm=setTimeout(()=>{if(!loaded)$('#dueH').textContent="Can't reach your data yet. Check your connection."},10000);
+use('db').then(x=>{db=x;
+  if(!db){clearTimeout(tm);$('#dueH').textContent='Open this page on claude.ai, signed in, to load your contacts.';return}
+  let got=0;const ready=()=>{if(++got>=2){loaded=true;clearTimeout(tm)}};
+  const sub=(col,M)=>{let first=true;db.collection(col).onSnapshot(s=>{M.clear();s.docs.forEach(d=>M.set(d.id,d.data()));if(first&&!s.metadata.fromCache){first=false;ready()}else if(first&&s.size){first=false;ready()}renderAll()},e=>{clearTimeout(tm);toast('Could not load '+col+': '+(e?.code||'error'))})};
+  sub('contacts',C);sub('deals',D);
+});
+use('mcp').then(x=>{mcp=x;if(!mcp){$('#syncBtn').disabled=true;$('#syncBtn').title='Gmail is not available in this view';$('#scanBtn').disabled=true}});
+}
+</script>
+</body>
+</html>
