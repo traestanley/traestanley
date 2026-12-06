@@ -2,17 +2,17 @@
 
 ## Setup choices
 
-- **Business name:** Audion (the name on your Houston signage, lease and invoices; no city or keywords in the name)
-- **Account:** create it in your own Google account (your @audionllc.com login). Houston runs independently, so it should not sit under the Austin listing's account. Its own address and phone number keep Google from treating it as a duplicate of Austin.
+- **Business name:** Audion LLC (match the Austin listing exactly; no city or keywords in the name)
+- **Account:** add Houston as a second location in the same Business Profile account as the Austin listing, and have the account owner make you the owner or manager of the Houston location. The company keeps both listings under one roof, and you run Houston's day to day. Its own address and phone number keep Google from treating it as a duplicate of Austin.
 - **Main category:** Video production service
 - **More categories:** Video editing service; Recording studio (only if clients can visit the Houston podcast studio)
 - **Phone:** a local Houston number (713/832). Don't use the (877) number: the Austin listing uses it too.
 - **Website:** https://www.audion.energy
 - **Address:** 6128 Westline Dr, Houston, TX 77036 (add a suite number if you have one). Show the address if clients can visit; if not, hide it and list a service area: Houston, Katy, Sugar Land, The Woodlands, Pasadena, Baytown, Pearland, Conroe
 
-## Business description (648 of 750 characters)
+## Business description (617 of 750 characters)
 
-Audion is a Houston video production company for energy, industrial and corporate teams, based on Westline Drive in southwest Houston. We film on site at plants, rigs, pipelines and offices with safety-trained crews, and produce brand and marketing videos, recruiting campaigns, safety and training video series, conference and event coverage, live and hybrid broadcasts, and video podcasts. We also make gala, donor and impact films for nonprofits. Packages range from single-day shoots to year-round content plans. Clients include Halliburton Labs, Emerson, Endress+Hauser and DXP. Call or book a discovery call to talk through your next project.
+Audion is a Houston video production company for energy, industrial and corporate teams, part of Audion LLC, producing video in Texas since 2006. We film on site at plants, rigs, pipelines and offices with safety-trained crews, with Audion's Austin team behind us for bigger crews and more gear on large productions. We produce brand videos, recruiting campaigns, safety and training series, event coverage, live broadcasts and video podcasts, plus gala and donor films for nonprofits. Clients include Halliburton Labs, Emerson, Endress+Hauser and DXP. Call or book a discovery call to talk through your next project.
 
 ## Services
 
