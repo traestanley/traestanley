@@ -81,18 +81,18 @@ function simGame(L, home, away, playoff) {
     const pass = rng() < (togo >= 7 ? 0.68 : togo <= 2 ? 0.35 : 0.52);
     const guessed = rng() < 0.125;
     let gain = 0, stop = false, td = false, carrier = null;
-    const tackler = () => pickW([Ld.LB[0], Ld.LB[1], Ld.S[0], Ld.CB[0], Ld.CB[1], Ld.DL[0], Ld.DL[1]], [5, 4, 3, 2.5, 2.5, 2, 2]);
+    const tackler = () => pickW([Ld.LB[0], Ld.LB[1], Ld.LB[2], Ld.S[0], Ld.S[1], Ld.CB[0], Ld.CB[1], Ld.DL[0], Ld.DL[1], Ld.DL[2], Ld.DL[3]], [5, 5, 4, 3, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5, 1.5]);
     if (pass) {
       const qb = Lo.QB[0]; const sackP = 0.05 + (Rd.rush - Ro.pass) * 0.003 + (guessed ? 0.45 : 0);
-      if (rng() < sackP) { gain = -rng.int(3, 9); const t = pickW([Ld.DL[0], Ld.DL[1], Ld.LB[0]], [4, 4, 2]); st(t, 'sk', 1); st(t, 'tk', 1); }
+      if (rng() < sackP) { gain = -rng.int(3, 9); const t = pickW([Ld.DL[0], Ld.DL[1], Ld.DL[2], Ld.DL[3], Ld.LB[0], Ld.LB[1]], [4, 3, 3, 4, 1.5, 1.5]); st(t, 'sk', 1); st(t, 'tk', 1); }
       else {
         st(qb, 'pa', 1);
-        const r = pickW([Lo.WR[0], Lo.WR[1], Lo.TE[0], Lo.RB[0]], [ovr(Lo.WR[0]) * 1.3, ovr(Lo.WR[1]), ovr(Lo.TE[0]) * 0.8, ovr(Lo.RB[0]) * 0.5]);
+        const r = pickW([Lo.WR[0], Lo.WR[1], Lo.WR[2], Lo.TE[0], Lo.RB[0]], [ovr(Lo.WR[0]) * 1.3, ovr(Lo.WR[1]), ovr(Lo.WR[2]) * 0.6, ovr(Lo.TE[0]) * 0.8, ovr(Lo.RB[0]) * 0.5]);
         const compP = clamp(0.68 + (qb.thr - 70) * 0.004 + (r.hnd - Rd.cover) * 0.003 - (guessed ? 0.15 : 0), 0.35, 0.85);
         const intP = clamp(0.03 + (Rd.cover - qb.thr) * 0.0012, 0.01, 0.07);
         const u = rng();
         if (u < intP) {
-          const df = pickW([Ld.CB[0], Ld.CB[1], Ld.S[0], Ld.LB[1]], [3, 3, 3, 1]); st(qb, 'pint', 1); st(df, 'int', 1);
+          const df = pickW([Ld.CB[0], Ld.CB[1], Ld.S[0], Ld.S[1], Ld.LB[1]], [3, 3, 2.5, 2.5, 1]); st(qb, 'pint', 1); st(df, 'int', 1);
           const spot = clamp(x + rng.int(5, 25), 1, 99); clock -= 7;
           if (rng() < 0.04) { st(df, 'dtd', 1); poss = d; scoreTD(); if (ot) break; continue; }
           turnover(100 - spot); continue;
@@ -251,5 +251,5 @@ function finishOffseason(L) {
 
 // ---- save / load ----
 function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(SAVE_KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
-function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; return L; } catch (e) { return null; } }
+function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }

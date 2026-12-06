@@ -11,6 +11,8 @@ An original 8-bit football game for phones and desktop browsers. You call the pl
 - **League-wide stats.** Every player in the league has stats tracked, whether a game is played or simulated: passing, rushing, receiving, tackles, sacks, interceptions and field goals. You get league leaders for the season and for careers.
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
 - **Sound:** original chiptune music for the menus and for games, crowd noise that swells on big plays, sacks, picks and touchdowns, a referee's whistle after every play, kick sounds, an end-of-quarter buzzer, and arcade sound effects. Everything is synthesized live, with no audio files. Music and effects can be turned off separately from the pause menu.
+- **Real 11-on-11 football.** Five offensive linemen and a 4-3 defense. On runs, linemen block down, the tight end and fullback climb to the linebackers, and receivers block their corners, so holes open where the play is designed to go.
+- **Teams switch ends every quarter**, like a real game. Each team drives toward the opposite end zone in the 2nd and 4th quarters, and the controls follow the screen.
 - Rain and snow, three difficulty levels, four quarter lengths, touch controls and keyboard controls.
 
 ## Play it
@@ -36,6 +38,7 @@ The server prints an address like `http://192.168.1.20:8080`. Open that address 
 | Move | Arrows / WASD | Drag on the left side of the screen |
 | A: pass, dive, break tackles (mash) | Z / Space | A button |
 | B: move the yellow ring to the next receiver (before or after the snap), switch defender | X | B button |
+| Receivers are numbered 1–5 | | |
 | Throw to a specific receiver | – | Tap them |
 | Call play 1–8 | 1–8 | Tap a card |
 

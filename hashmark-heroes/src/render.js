@@ -1,7 +1,7 @@
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
 const VW = 480, VH = 270, HUD = 18, S = 8, PSCALE = 1.5;
 const FONT = '"Press Start 2P", ui-monospace, monospace';
-const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S'];
+const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S', 'WR3', 'OL3', 'OL4', 'OL5', 'DL3', 'DL4', 'LB3', 'S2'];
 class Renderer {
   constructor(canvas) {
     this.c = canvas; this.g = canvas.getContext('2d'); canvas.width = VW * 2; canvas.height = VH * 2;
@@ -11,12 +11,12 @@ class Renderer {
   toScreen(x, y) { return [Math.round((x - this.cam.x) * S + VW / 2), Math.round((y - this.cam.y) * S + HUD + (VH - HUD) / 2)]; }
   toWorld(px, py) { return [(px - VW / 2) / S + this.cam.x, (py - HUD - (VH - HUD) / 2) / S + this.cam.y]; }
   buildField(snap) { // pre-render the static field for the current possession
-    const key = snap.pos + '|' + snap.tm[0].ab + snap.tm[1].ab; if (this.fieldKey === key) return; this.fieldKey = key;
+    const key = snap.tm[0].ab + '|' + snap.tm[1].ab; if (this.fieldKey === key) return; this.fieldKey = key;
     const W = 140 * S, H = Math.ceil((FW + 8) * S), f = document.createElement('canvas'); f.width = W; f.height = H;
     const g = f.getContext('2d'), X = x => (x + 20) * S, Y = y => (y + 4) * S;
     g.fillStyle = '#2d6a2b'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#3b8b37' : '#367f33'; g.fillRect(X(i * 5), Y(0), 5 * S, FW * S); }
-    const ends = [[snap.tm[snap.pos], -10], [snap.tm[1 - snap.pos], 100]];
+    const ends = [[snap.tm[0], -10], [snap.tm[1], 100]];
     for (const [t, x] of ends) {
       g.fillStyle = t.c1; g.fillRect(X(x), Y(0), 10 * S, FW * S);
       g.save(); g.translate(X(x + 5), Y(CY)); g.rotate(x < 0 ? -Math.PI / 2 : Math.PI / 2);
@@ -36,15 +36,16 @@ class Renderer {
     this.buildField(snap);
     // camera follows the ball
     const bx = snap.b[0], by = snap.b[1];
-    const tx = clamp(bx + 6, -10 + VW / 2 / S - 2, 110 - VW / 2 / S + 2), ty = clamp(by, (VH - HUD) / 2 / S - 4, FW - (VH - HUD) / 2 / S + 4);
+    const dir = snap.dir || 1, tx = clamp(bx + 6 * dir, -10 + VW / 2 / S - 2, 110 - VW / 2 / S + 2), ty = clamp(by, (VH - HUD) / 2 / S - 4, FW - (VH - HUD) / 2 / S + 4);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     g.fillStyle = '#245a23'; g.fillRect(0, 0, VW, VH);
     const [fx, fy] = this.toScreen(-20, -4); g.drawImage(this.field, fx, fy);
     // line of scrimmage + first down
     if (snap.ph !== 'over') {
-      const [lx] = this.toScreen(snap.x, 0), [ly0] = [this.toScreen(0, 0)[1]], ly1 = this.toScreen(0, FW)[1];
+      const DX = v => dir > 0 ? v : 100 - v;
+      const [lx] = this.toScreen(DX(snap.x), 0), [ly0] = [this.toScreen(0, 0)[1]], ly1 = this.toScreen(0, FW)[1];
       g.fillStyle = 'rgba(80,150,255,.85)'; g.fillRect(lx, ly0, 2, ly1 - ly0);
-      if (snap.fdx < 100) { const [fdx] = this.toScreen(snap.fdx, 0); g.fillStyle = 'rgba(255,220,40,.9)'; g.fillRect(fdx, ly0, 2, ly1 - ly0); }
+      if (snap.fdx < 100) { const [fdx] = this.toScreen(DX(snap.fdx), 0); g.fillStyle = 'rgba(255,220,40,.9)'; g.fillRect(fdx, ly0, 2, ly1 - ly0); }
     }
     // players, back to front
     const A = snap.a.slice().sort((a, b) => a[1] - b[1]);
@@ -92,7 +93,7 @@ class Renderer {
     if (mine) { g.fillStyle = '#ffe14d'; g.fillRect(sx - 2, top - 6, 5, 2); g.fillRect(sx - 1, top - 4, 3, 1); g.fillRect(sx, top - 3, 1, 1); }
     else if (other) { g.fillStyle = '#ff5a8a'; g.fillRect(sx - 2, top - 6, 5, 2); g.fillRect(sx, top - 4, 1, 1); }
     if ((f & 64) && (me === undefined || me < 0 || snap.pos === me)) {
-      const idx = ['RB', 'WR1', 'WR2', 'TE'].indexOf(POSNAMES[pc]);
+      const idx = ['RB', 'WR1', 'WR2', 'TE', 'WR3'].indexOf(POSNAMES[pc]);
       const lab = String(idx + 1);
       g.fillStyle = f & 16 ? '#ffe14d' : 'rgba(0,0,0,.65)'; g.fillRect(sx - 4, top - 13, 9, 9);
       g.fillStyle = f & 16 ? '#111' : '#fff'; g.font = '7px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lab, sx + 1, top - 8);
@@ -145,7 +146,7 @@ function drawPlayDiagram(cv, play) {
     const ang = Math.atan2(Y(last[1]) - Y(prev[1]), X(last[0]) - X(prev[0])); g.fillStyle = color; g.beginPath();
     g.moveTo(X(last[0]) + Math.cos(ang) * 4, Y(last[1]) + Math.sin(ang) * 4); g.lineTo(X(last[0]) + Math.cos(ang + 2.4) * 4, Y(last[1]) + Math.sin(ang + 2.4) * 4); g.lineTo(X(last[0]) + Math.cos(ang - 2.4) * 4, Y(last[1]) + Math.sin(ang - 2.4) * 4); g.fill();
   };
-  for (const k of ['WR1', 'WR2', 'TE', 'RB']) {
+  for (const k of ['WR1', 'WR2', 'WR3', 'TE', 'RB']) {
     const p = F[k], sgn = p[1] >= 0 ? 1 : -1;
     if (play.kind === 'pass') { const r = ROUTES[play.routes[k]]; path(p, r.w.map(w => [w[0] * 0.55, w[1] * 0.75]), play.primary === k ? '#ffe14d' : '#ffffff', sgn); }
     dot(p, '#ffffff');

@@ -177,7 +177,7 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <h3>Offense</h3>
   <ul><li>After you call the play your team lines up. Nothing happens until you press <b>A</b> (Z or Space) to snap.</li>
   <li>Move: arrow keys / WASD, or the joystick (touch the left side of the screen and drag).</li>
-  <li>Pass plays: your receivers show numbers 1–4 and the one you'll throw to has a <b>yellow ring</b>. Press <b>B</b> (X key) to move the ring to the next receiver, before or after the snap. Press <b>A</b> to throw to him. On a phone you can also tap a receiver directly.</li>
+  <li>Pass plays: your receivers show numbers 1–5 and the one you'll throw to has a <b>yellow ring</b>. Press <b>B</b> (X key) to move the ring to the next receiver, before or after the snap. Press <b>A</b> to throw to him. On a phone you can also tap a receiver directly.</li>
   <li>Run plays: the QB hands off by himself, then the runner is all yours. He only moves when you move him.</li>
   <li>Cross the line of scrimmage with the QB and he becomes a runner. While carrying the ball, mash <b>A</b> to break tackles.</li></ul>
   <h3>Defense</h3>

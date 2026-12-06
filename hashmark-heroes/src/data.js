@@ -51,10 +51,11 @@ const TEAM_DEFS = [
 ];
 
 const POS_LIST = ['QB','RB','WR','TE','OL','DL','LB','CB','S','K'];
-const ROSTER_TEMPLATE = { QB: 2, RB: 2, WR: 4, TE: 2, OL: 3, DL: 3, LB: 3, CB: 3, S: 2, K: 1 };
-const ROSTER_MAX = 28;
-const SALARY_CAP = 165;
-const STARTERS = { QB: 1, RB: 1, WR: 2, TE: 1, OL: 2, DL: 2, LB: 2, CB: 2, S: 1, K: 1 };
+const ROSTER_TEMPLATE = { QB: 2, RB: 3, WR: 5, TE: 2, OL: 7, DL: 6, LB: 5, CB: 4, S: 3, K: 1 };
+const ROSTER_MAX = 46;
+const SALARY_CAP = 260;
+// 11 on the field: QB, RB, 3 WR, TE, 5 OL  vs  4 DL, 3 LB, 2 CB, 2 S
+const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, K: 1 };
 // main attributes each position cares about
 const POS_ATTR = {
   QB: { thr: .65, spd: .2, str: .15 }, RB: { spd: .45, str: .3, hnd: .25 }, WR: { spd: .5, hnd: .5 },
@@ -104,6 +105,10 @@ function fixDepth(t) { // keep existing order, drop missing, append new
     t.depth[pos] = cur;
   }
 }
+function fillRoster(t, q) {
+  for (const pos of POS_LIST) { let n = t.players.filter(p => p.pos === pos).length; while (n++ < ROSTER_TEMPLATE[pos]) { const p = makePlayer(pos, q || 58); assignNumber(t, p); t.players.push(p); } }
+  fixDepth(t);
+}
 function pById(t, id) { return t.players.find(p => p.id === id); }
 // Starting lineup with fallbacks so a thin roster can still take the field
 function lineup(t) {
@@ -116,20 +121,21 @@ function lineup(t) {
     while (out.length < n) { const p = makePlayer(pos, 45, 30); p.first = 'Walk-on'; p.temp = true; out.push(p); }
     return out;
   };
-  L.QB = take('QB', 1, ['RB', 'WR']); L.RB = take('RB', 1, ['WR', 'TE']); L.WR = take('WR', 2, ['TE', 'RB', 'CB']); L.TE = take('TE', 1, ['WR', 'OL']);
-  L.OL = take('OL', 2, ['DL', 'TE']); L.DL = take('DL', 2, ['LB', 'OL']); L.LB = take('LB', 2, ['S', 'DL']); L.CB = take('CB', 2, ['S', 'WR']);
-  L.S = take('S', 1, ['CB', 'LB']); L.K = take('K', 1, ['QB', 'WR']);
+  L.QB = take('QB', 1, ['RB', 'WR']); L.RB = take('RB', 1, ['WR', 'TE']); L.WR = take('WR', 3, ['TE', 'RB', 'CB']); L.TE = take('TE', 1, ['WR', 'OL']);
+  L.OL = take('OL', 5, ['DL', 'TE']); L.DL = take('DL', 4, ['LB', 'OL']); L.LB = take('LB', 3, ['S', 'DL']); L.CB = take('CB', 2, ['S', 'WR']);
+  L.S = take('S', 2, ['CB', 'LB']); L.K = take('K', 1, ['QB', 'WR']);
   return L;
 }
 function teamRatings(t) {
   const L = lineup(t);
   const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const ol = avg(L.OL.map(ovr)), dl = avg(L.DL.map(ovr)), lb = avg(L.LB.map(ovr));
   return {
-    pass: avg([L.QB[0].thr, L.QB[0].thr, ovr(L.WR[0]), ovr(L.WR[1]), ovr(L.TE[0]), ovr(L.OL[0]), ovr(L.OL[1])]),
-    run: avg([ovr(L.RB[0]), ovr(L.RB[0]), ovr(L.OL[0]), ovr(L.OL[1]), L.TE[0].blk]),
-    rush: avg([ovr(L.DL[0]), ovr(L.DL[1]), ovr(L.LB[0])]),
-    cover: avg([ovr(L.CB[0]), ovr(L.CB[1]), ovr(L.S[0]), L.LB[1].cov]),
-    runD: avg([ovr(L.DL[0]), ovr(L.DL[1]), ovr(L.LB[0]), ovr(L.LB[1]), L.S[0].tkl]),
+    pass: avg([L.QB[0].thr, L.QB[0].thr, ovr(L.WR[0]), ovr(L.WR[1]), ovr(L.WR[2]), ovr(L.TE[0]), ol, ol]),
+    run: avg([ovr(L.RB[0]), ovr(L.RB[0]), ol, ol, L.TE[0].blk]),
+    rush: avg([dl, dl, lb]),
+    cover: avg([ovr(L.CB[0]), ovr(L.CB[1]), ovr(L.S[0]), ovr(L.S[1]), L.LB[1].cov]),
+    runD: avg([dl, dl, lb, lb, L.S[0].tkl]),
     k: L.K[0].kck, L,
   };
 }
@@ -138,13 +144,14 @@ function teamOvr(t) { const r = teamRatings(t); return Math.round((r.pass + r.ru
 // ---------------- Play library: 36 pass + 24 run = 60 plays ----------------
 // Formation offsets: [dx behind LOS (negative), dy from field center (+ = bottom)]
 const FORMS = {
-  'Shotgun':    { QB: [-5, 0], RB: [-5, 2], TE: [-1, 5], WR1: [-0.6, -17], WR2: [-0.6, 17] },
-  'Trips':      { QB: [-5, 0], RB: [-5, -2], TE: [-1, 11], WR1: [-1, 6.5], WR2: [-0.6, 18] },
-  'Singleback': { QB: [-1.4, 0], RB: [-6, 0], TE: [-0.8, 4], WR1: [-0.6, -17], WR2: [-0.6, 15] },
-  'I-Form':     { QB: [-1.4, 0], RB: [-7, 0], TE: [-0.8, 4], WR1: [-0.6, -16], WR2: [-0.6, 16] },
-  'Pistol':     { QB: [-4, 0], RB: [-7, 0], TE: [-0.8, -4], WR1: [-0.6, -17], WR2: [-0.6, 17] },
+  'Shotgun':    { QB: [-5, 0], RB: [-5, 2], TE: [-1, 6.6], WR1: [-0.6, -19], WR2: [-0.6, 19], WR3: [-1, -12] },
+  'Trips':      { QB: [-5, 0], RB: [-5, -2], TE: [-1, 6.6], WR1: [-1, 12], WR2: [-0.6, 19], WR3: [-0.6, -19] },
+  'Singleback': { QB: [-1.4, 0], RB: [-6, 0], TE: [-0.8, 6.6], WR1: [-0.6, -18], WR2: [-0.6, 17], WR3: [-1, -11] },
+  'I-Form':     { QB: [-1.4, 0], RB: [-7, 0], TE: [-0.8, 6.6], WR1: [-0.6, -17], WR2: [-0.6, 17], WR3: [-4.2, 0] },
+  'Pistol':     { QB: [-4, 0], RB: [-7, 0], TE: [-0.8, -6.6], WR1: [-0.6, -18], WR2: [-0.6, 18], WR3: [-1, 11] },
 };
-const OL_POS = [[-0.6, -1.6], [-0.6, 1.6]];
+// five linemen: LT, LG, C, RG, RT
+const OL_POS = [[-0.6, -4.4], [-0.6, -2.2], [-0.6, 0], [-0.6, 2.2], [-0.6, 4.4]];
 // Routes: waypoints [downfield, toward-sideline]; "cont" = keep running after last point
 const ROUTES = {
   go: { w: [[32, 0]], cont: 1 }, slant: { w: [[3, 0], [14, -9]], cont: 1 }, out: { w: [[8, 0], [8, 10]], cont: 0 },
@@ -161,6 +168,7 @@ const PASS_CONCEPTS = [
   ['Outs', 'out', 'out', 'seam', 'flat', 'WR1'], ['RB Screen', 'go', 'go', 'block', 'screen', 'RB'],
   ['PA Boot', 'corner', 'drag', 'flat', 'block', 'TE', 1], ['Sluggo', 'corner', 'post', 'curl', 'block', 'WR1'],
 ];
+const WR3_ROUTE = { 'Four Verts': 'seam', 'Slants': 'slant', 'Smash': 'hitch', 'Mesh': 'out', 'Post Wheel': 'in', 'Flood': 'go', 'Curl Flat': 'hitch', 'Max Post': 'block', 'Outs': 'hitch', 'RB Screen': 'go', 'PA Boot': 'go', 'Sluggo': 'slant' };
 const PASS_FORMS = ['Shotgun', 'Trips', 'Singleback'];
 const RUN_TYPES = [
   ['Dive', 'RB', [[0, 1], [14, 1]], 0], ['Sweep R', 'RB', [[-3, 8], [1, 15], [22, 16]], 0],
@@ -170,7 +178,7 @@ const RUN_TYPES = [
 const RUN_FORMS = ['I-Form', 'Singleback', 'Pistol', 'Shotgun'];
 const PLAYS = [];
 for (const f of PASS_FORMS) for (const c of PASS_CONCEPTS)
-  PLAYS.push({ id: PLAYS.length, name: c[0], form: f, kind: 'pass', routes: { WR1: c[1], WR2: c[2], TE: c[3], RB: c[4] }, primary: c[5], pa: !!c[6] });
+  PLAYS.push({ id: PLAYS.length, name: c[0], form: f, kind: 'pass', routes: { WR1: c[1], WR2: c[2], TE: c[3], RB: c[4], WR3: WR3_ROUTE[c[0]] }, primary: c[5], pa: !!c[6] });
 for (const f of RUN_FORMS) for (const r of RUN_TYPES)
   PLAYS.push({ id: PLAYS.length, name: r[0], form: f, kind: 'run', who: r[1], path: r[2], delay: r[3] });
 function defaultPlaybook(i) {
