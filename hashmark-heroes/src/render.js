@@ -36,30 +36,74 @@ class Renderer {
     this.buildField(snap);
     // camera follows the ball
     const bx = snap.b[0], by = snap.b[1];
-    const dir = snap.dir || 1, tx = clamp(bx + 6 * dir, -10 + VW / 2 / S - 2, 110 - VW / 2 / S + 2), ty = clamp(by, (VH - HUD) / 2 / S - 4, FW - (VH - HUD) / 2 / S + 4);
+    const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2, tx = clamp(bx + 6 * dir, -10 + VW / 2 / S - ex, 110 - VW / 2 / S + ex), ty = clamp(by, (VH - HUD) / 2 / S - 4, FW - (VH - HUD) / 2 / S + 4);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     g.fillStyle = '#245a23'; g.fillRect(0, 0, VW, VH);
     const [fx, fy] = this.toScreen(-20, -4); g.drawImage(this.field, fx, fy);
     // line of scrimmage + first down
-    if (snap.ph !== 'over') {
+    if (snap.ph !== 'over' && snap.ph !== 'kick' && !(snap.pk === 'ret')) {
       const DX = v => dir > 0 ? v : 100 - v;
       const [lx] = this.toScreen(DX(snap.x), 0), [ly0] = [this.toScreen(0, 0)[1]], ly1 = this.toScreen(0, FW)[1];
       g.fillStyle = 'rgba(80,150,255,.85)'; g.fillRect(lx, ly0, 2, ly1 - ly0);
-      if (snap.fdx < 100) { const [fdx] = this.toScreen(DX(snap.fdx), 0); g.fillStyle = 'rgba(255,220,40,.9)'; g.fillRect(fdx, ly0, 2, ly1 - ly0); }
+      if (snap.fdx < 100 && !snap.conv) { const [fdx] = this.toScreen(DX(snap.fdx), 0); g.fillStyle = 'rgba(255,220,40,.9)'; g.fillRect(fdx, ly0, 2, ly1 - ly0); }
     }
     // players, back to front
     const A = snap.a.slice().sort((a, b) => a[1] - b[1]);
     for (const a of A) this.drawPlayer(a, snap, me);
+    this.drawPosts();
     // ball
     const [b0, b1, bz, bs] = snap.b;
     if (bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) {
       const [sx, sy] = this.toScreen(b0, b1);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(sx - 1, sy + 1, 3, 1);
-      g.fillStyle = '#8a4b1f'; g.fillRect(sx - 2, sy - Math.round(bz * S * 0.7) - 1, 4, 3); g.fillStyle = '#fff'; g.fillRect(sx - 1, sy - Math.round(bz * S * 0.7), 2, 1);
+      const bk = 1 + Math.min(1.5, bz / 7), by = sy - Math.round(bz * S * 0.7); // a high kick looks closer
+      g.fillStyle = '#111'; g.fillRect(Math.round(sx - 2.5 * bk), Math.round(by - 2 * bk), Math.round(5 * bk), Math.round(4 * bk));
+      g.fillStyle = '#8a4b1f'; g.fillRect(Math.round(sx - 2 * bk), Math.round(by - 1.5 * bk), Math.round(4 * bk), Math.round(3 * bk)); g.fillStyle = '#fff'; g.fillRect(sx - 1, by, 2, 1);
     }
     this.drawWeather(dt);
     this.drawHUD(snap);
-    if (snap.msg) this.banner(snap.msg.t, snap.msg.s);
+    if (snap.km) this.drawMeter(snap.km);
+    let cutOn = false;
+    if (snap.cut) { if (this.cutId !== snap.cut.id) { this.cutId = snap.cut.id; this.cutT = 0; } this.cutT += dt; cutOn = this.drawCut(snap.cut, snap, this.cutT); }
+    if (snap.msg && !cutOn) this.banner(snap.msg.t, snap.msg.s);
+  }
+  drawPosts() { // goalposts at the back of each end zone, drawn with a little depth so the H reads
+    const g = this.g;
+    for (const x of [-10, 110]) {
+      const [bx, by] = this.toScreen(x, CY); if (bx < -60 || bx > VW + 60) continue;
+      const [, yf] = this.toScreen(x, CY - 3.08), [, yn] = this.toScreen(x, CY + 3.08), bar = 20, up = 52, sk = 7;
+      const fx = bx - sk, nx = bx + sk, fy = yf - bar, ny = yn - bar;
+      g.lineCap = 'round';
+      for (const [w, c] of [[4, 'rgba(0,0,0,.6)'], [2, '#ffd23f']]) {
+        g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+        g.moveTo(bx, by); g.lineTo(bx, (fy + ny) / 2); // post
+        g.moveTo(fx, fy); g.lineTo(nx, ny); // crossbar
+        g.moveTo(fx, fy); g.lineTo(fx, fy - up); g.moveTo(nx, ny); g.lineTo(nx, ny - up); // uprights
+        g.stroke();
+      }
+    }
+  }
+  drawMeter(m) {
+    if (!['meter', 'aim', 'go'].includes(m.st) || m.ons) return;
+    const g = this.g, place = m.ty === 'fg' || m.ty === 'pat', w = 150, h = place ? 44 : 28, x = (VW - w) / 2 - 20, y = VH - h - 26;
+    g.fillStyle = 'rgba(10,12,20,.85)'; g.fillRect(x - 6, y - 4, w + 52, h + 6); g.fillStyle = '#ffe14d'; g.fillRect(x - 6, y - 4, w + 52, 1);
+    g.font = '7px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    g.fillText('POWER', x, y + 6);
+    const bx = x + 44, bw = w - 4, by = y + 2;
+    g.fillStyle = '#222'; g.fillRect(bx, by, bw, 9);
+    const fill = Math.round(bw * m.pw);
+    g.fillStyle = '#3ec46d'; g.fillRect(bx, by, Math.min(fill, bw * 0.7), 9);
+    if (fill > bw * 0.7) { g.fillStyle = '#ffe14d'; g.fillRect(bx + bw * 0.7, by, Math.min(fill, bw * 0.95) - bw * 0.7, 9); }
+    if (fill > bw * 0.95) { g.fillStyle = '#ff4d4d'; g.fillRect(bx + bw * 0.95, by, fill - bw * 0.95, 9); }
+    g.fillStyle = 'rgba(255,77,77,.5)'; g.fillRect(bx + bw * 0.95, by - 2, 1, 13);
+    if (m.set) { g.fillStyle = '#fff'; g.fillRect(bx + fill - 1, by - 2, 2, 13); }
+    if (place) {
+      const ay = y + 22; g.fillStyle = '#fff'; g.fillText('AIM', x, ay + 6);
+      g.fillStyle = '#222'; g.fillRect(bx, ay + 2, bw, 9);
+      g.fillStyle = '#3ec46d'; g.fillRect(bx + bw / 2 - bw * 0.13, ay + 2, bw * 0.26, 9);
+      g.fillStyle = '#ffd23f'; g.fillRect(bx + bw / 2, ay, 1, 13);
+      if (m.st !== 'meter') { const nx = bx + bw / 2 + m.aim * bw / 2; g.fillStyle = m.aset ? '#fff' : '#ff8a3d'; g.fillRect(Math.round(nx) - 1, ay - 1, 3, 15); }
+    }
   }
   drawPlayer(a, snap, me) { // players are drawn 1.5x bigger than the field scale
     const [px, py] = this.toScreen(a[0], a[1]);
@@ -123,7 +167,8 @@ class Renderer {
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(q + ' ' + m + ':' + sec, 240, HUD / 2 + 1);
     const ord = ['', '1st', '2nd', '3rd', '4th'][s.dn] || '';
     const ytxt = s.x === 50 ? '50' : s.x < 50 ? 'OWN ' + Math.round(s.x) : 'OPP ' + Math.round(100 - s.x);
-    g.fillStyle = '#ffe14d'; g.textAlign = 'right'; g.fillText(ord + ' & ' + (s.fdx >= 100 ? 'GOAL' : s.tg) + '  ' + ytxt, VW - 30, HUD / 2 + 1);
+    const sp = s.km ? { ko: 'KICKOFF', punt: 'PUNT', fg: 'FIELD GOAL ' + s.km.d, pat: 'EXTRA POINT' }[s.km.ty] : s.pk === 'ret' ? 'RETURN' : s.conv ? 'TRY FOR 1 OR 2' : null;
+    g.fillStyle = '#ffe14d'; g.textAlign = 'right'; g.fillText(sp || ord + ' & ' + (s.fdx >= 100 ? 'GOAL' : s.tg) + '  ' + ytxt, VW - 30, HUD / 2 + 1);
   }
   banner(t, s) {
     const g = this.g, w = Math.max(200, t.length * 14 + 40), h = s ? 48 : 34, x = (VW - w) / 2, y = 64;

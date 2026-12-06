@@ -121,6 +121,7 @@ const Sound = {
       case 'kick': this.tone(160, 0.14, 'sine', 0.2, 0, 50); this.noise(0.06, 0.18, 2500); this.swell(0.1, 1.6); break;
       case 'buzzer': this.tone(220, 0.9, 'sawtooth', 0.05); this.tone(233, 0.9, 'square', 0.035); break;
       case 'tick': this.tone(1200, 0.03, 'square', 0.02); break;
+      case 'cut': this.noise(0.22, 0.1, 2600); [392, 523, 659].forEach((f, i) => this.tone(f, 0.09, 'square', 0.035, 0.05 + i * 0.06)); break;
     }
   },
 };
@@ -569,7 +570,7 @@ function frame(now) {
     for (; local.bp > 0; local.bp--) net && net.send({ t: 'btn', b: 'b' });
     if (local.tap >= 0) { net && net.send({ t: 'tap', i: local.tap }); local.tap = -1; }
   }
-  Sound.setLevel(snap && snap.ph === 'live' ? 0.3 : 1);
+  Sound.setLevel(snap && (snap.ph === 'live' || snap.ph === 'kick') ? 0.3 : 1);
   R.draw(snap, myIdx, dt);
   updateCallUI(snap); updateButtons(snap);
   requestAnimationFrame(frame);
@@ -586,14 +587,16 @@ function guestSnap(now) {
 function updateCallUI(s) {
   if (!s || s.ph !== 'call' || !s.call) { if (!callEl.hidden) { callEl.hidden = true; callEl.dataset.key = ''; } return; }
   const offense = s.pos === myIdx, picked = s.call.picks[myIdx];
-  const key = [s.sc, s.q, s.clk, s.dn, s.x, s.pos, picked ? 'p' : 'n'].join('|');
+  const key = [s.sc, s.q, s.clk, s.dn, s.x, s.pos, s.conv, picked ? 'p' : 'n'].join('|');
   if (callEl.dataset.key === key) return;
   callEl.dataset.key = key; callEl.hidden = false;
   if (picked) { callEl.innerHTML = `<div class="waiting">Waiting for ${guestMode || (matchOpts && matchOpts.net) ? 'your friend' : 'the other sideline'}…</div>`; return; }
   const ord = ['', '1st', '2nd', '3rd', '4th'][s.dn], yt = s.x === 50 ? '50' : s.x < 50 ? 'own ' + Math.round(s.x) : 'opp ' + Math.round(100 - s.x);
-  const head = offense ? `<b>Call your play</b><span>${ord} & ${s.fdx >= 100 ? 'goal' : s.tg} on the ${yt}</span>`
+  const head = s.call.conv ? (offense ? `<b>Extra point</b><span>Kick it for 1 point, or run any play from the 2 for 2 points</span>`
+    : `<b>Stop the try</b><span>If ${esc(s.tm[s.pos].ab)} goes for 2, guess the play. Call it right and your blitz gets home.</span>`)
+    : offense ? `<b>Call your play</b><span>${ord} & ${s.fdx >= 100 ? 'goal' : s.tg} on the ${yt}</span>`
     : `<b>Guess their play</b><span>Pick the play you think ${esc(s.tm[s.pos].ab)} is running. Call it right and your blitz gets home.</span>`;
-  const sp = offense && s.call.fourth ? `<div class="row">${btn('callSp', 'Punt', 'punt', 'ghost')}${s.call.fgd <= 60 ? btn('callSp', 'Field goal · ' + s.call.fgd + ' yds', 'fg', 'ghost') : ''}<span class="muted small">or go for it:</span></div>` : '';
+  const sp = offense && s.call.conv ? `<div class="row">${btn('callSp', 'Kick the extra point', 'pat', 'go')}<span class="muted small">or go for 2:</span></div>` : offense && s.call.fourth ? `<div class="row">${btn('callSp', 'Punt', 'punt', 'ghost')}${s.call.fgd <= 60 ? btn('callSp', 'Field goal · ' + s.call.fgd + ' yds', 'fg', 'ghost') : ''}<span class="muted small">or go for it:</span></div>` : '';
   callEl.innerHTML = `<div class="callbox ${offense ? 'off' : 'def'}"><div class="callhead">${head}</div>${sp}<div class="grid8">${s.call.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'callPlay', i)).join('')}</div></div>`;
   for (const c of callEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play]);
 }
@@ -627,6 +630,7 @@ const joy = $('#joy'), knob = $('#knob'); let joyId = null, joyO = null;
 stageEl.addEventListener('pointerdown', e => {
   Sound.init();
   if (!stageEl.classList.contains('live') || e.target.closest('#callui,#pause,.pbtn,#pauseBtn')) return;
+  if (snap && snap.cut) { local.ap++; e.preventDefault(); return; } // tap skips a cut scene
   const r = stageEl.getBoundingClientRect();
   if (e.clientX - r.left < r.width * 0.42 && joyId === null) {
     joyId = e.pointerId; joyO = [e.clientX, e.clientY]; joy.hidden = false;
@@ -654,7 +658,9 @@ function updateButtons(s) {
   if (!s) return; const offense = s.pos === myIdx;
   const passing = s.a.some(a => a[4] & 64);
   const mineHasBall = s.a.some(a => (a[4] & 1) && a[2] === myIdx);
-  const la = offense ? (s.ph === 'pre' || s.ph === 'call' ? 'SNAP' : passing ? 'THROW' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE', lb = offense ? 'NEXT' : 'SWITCH';
+  let la = offense ? (s.ph === 'pre' || s.ph === 'call' ? 'SNAP' : passing ? 'THROW' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE', lb = offense ? 'NEXT' : 'SWITCH';
+  if (s.km) { const place = s.km.ty === 'fg' || s.km.ty === 'pat'; la = offense ? 'KICK' : place ? 'BLOCK' : '–'; lb = offense ? (s.km.ty === 'ko' ? 'ONSIDE' : '–') : s.km.ty === 'punt' ? 'FAIR' : '–'; }
+  if (s.cut) la = 'SKIP';
   updateHint(s, offense, passing, mineHasBall);
   if ($('#btnA').dataset.l !== la) { $('#btnA').dataset.l = la; $('#btnA').querySelector('small').textContent = la; }
   if ($('#btnB').dataset.l !== lb) { $('#btnB').dataset.l = lb; $('#btnB').querySelector('small').textContent = lb; }
@@ -662,7 +668,11 @@ function updateButtons(s) {
 function updateHint(s, offense, passing, mineHasBall) {
   const touch = document.body.classList.contains('touch'), A = touch ? 'A' : 'Z', B = touch ? 'B' : 'X', stick = touch ? 'the stick' : 'the arrows';
   let h = '';
-  if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
+  const km = s.km;
+  if (s.cut) h = `<b>${A}</b> or tap to skip the replay`;
+  else if (km && offense) h = km.st === 'meter' ? `<b>${A}</b> sets the power${km.ty === 'ko' ? ` · <b>${B}</b> onside kick` : km.ty === 'punt' ? ' · stay out of the red' : ''}` : km.st === 'aim' ? `<b>${A}</b> stops the needle · the green zone is straight through` : '';
+  else if (km) h = km.ty === 'fg' || km.ty === 'pat' ? `Mash <b>${A}</b> to block the kick` : km.ty === 'punt' ? (km.fc ? 'Fair catch called' : `<b>${B}</b> calls a fair catch`) : 'Get ready to return the kick';
+  else if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
   else if (s.ph === 'pre') h = 'Get set…';
   else if (s.ph === 'live' && offense && passing) h = `<b>${B}</b> next receiver · <b>${A}</b> throw to the yellow ring${touch ? ' · or tap a receiver' : ''}`;
   else if (s.ph === 'live' && mineHasBall) h = `Steer with ${stick} · mash <b>${A}</b> to break tackles`;

@@ -12,6 +12,8 @@ An original 8-bit football game for phones and desktop browsers. You call the pl
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
 - **Sound:** original chiptune music for the menus and for games, crowd noise that swells on big plays, sacks, picks and touchdowns, a referee's whistle after every play, kick sounds, an end-of-quarter buzzer, and arcade sound effects. Everything is synthesized live, with no audio files. Music and effects can be turned off separately from the pause menu.
 - **Real 11-on-11 football.** Five offensive linemen and a 4-3 defense. On runs, linemen block down, the tight end and fullback climb to the linebackers, and receivers block their corners, so holes open where the play is designed to go.
+- **Real kicking game.** Kickoffs, punts, field goals and extra points all happen on the field. A kick meter sets the power, and for field goals the aim too. You run back kickoffs and punts yourself, call a fair catch, or try an onside kick when you're behind late. After a touchdown you can kick for 1 or run any play from the 2 for 2. On defense, mash A to try to block a kick.
+- **Cut scenes for big moments.** Touchdowns, interceptions, sacks, safeties, long field goals, blocked kicks and big plays each get a quick pixel-art close-up with comic-book speed lines and a burst of text. The player's name and number are shown, and A or a tap skips it.
 - **Teams switch ends every quarter**, like a real game. Each team drives toward the opposite end zone in the 2nd and 4th quarters, and the controls follow the screen.
 - Rain and snow, three difficulty levels, four quarter lengths, touch controls and keyboard controls.
 
@@ -41,6 +43,9 @@ The server prints an address like `http://192.168.1.20:8080`. Open that address 
 | Receivers are numbered 1–5 | | |
 | Throw to a specific receiver | – | Tap them |
 | Call play 1–8 | 1–8 | Tap a card |
+| Kick: set power, then aim | Z / Space | A button |
+| Onside kick (on the kick meter) / fair catch (on a punt) | X | B button |
+| Skip a cut scene | Z / Space | A button or tap |
 
 Nothing moves on its own. The play waits for you to snap, and your ball carrier only runs where you steer him. The defender you control plays on his own until you first move him.
 
@@ -51,6 +56,7 @@ The source lives in `src/`. `node build.js` combines it into the single-file `in
 - `data.js`: teams, player generation, ratings, and the 60-play library
 - `engine.js`: the on-field simulation (blocking, routes, coverage, tackling, the blitz rule)
 - `league.js`: schedule, play-by-play simulator for other games, stats, playoffs, off-season and the 20-season cap
-- `render.js`: the pixel-art field and players
+- `render.js`: the pixel-art field, players, goalposts and kick meter
+- `cut.js`: the big-moment cut scenes
 - `ui.js`: menus, franchise hub, play calling and controls
 - `net.js` and `server.js`: Wi-Fi play (the host's browser runs the game, the guest streams inputs)
