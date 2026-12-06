@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Edit Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a working tool, quiet and exact, like an edit suite at night
+   IDEA a storyboard wall: index cards pinned in story sections, a bin of unused shots beside it
+   PICTURE the board itself, cards with frames, durations and A/B-roll marks, running time per section
+   COLOUR slate wall, paper-white cards, record red for actions and the playhead, blue A-roll, green B-roll
+   TYPE Archivo 800 titles + Inter text + JetBrains Mono for timecode
+   LAYOUT desk: board left, sticky viewer + bin right; phone: header, viewer when a clip is open, sections, bin */
+:root{color-scheme:dark;--bg:#16181d;--wall:#1e2128;--lane:#252932;--card:#f4f2ec;--cink:#16181d;--ink:#eceef2;--mute:#9ba1ad;--line:#343944;--rec:#e5322d;--a:#4c8dff;--b:#3fbf7f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.tc{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:#262a33;color:var(--ink);cursor:pointer}
+button:hover{background:#2e333d}
+button.go{background:var(--rec);border-color:var(--rec);color:#fff}
+button.ghost{background:none}
+button[disabled]{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+input,textarea{font:16px Inter,sans-serif;width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#1b1e24;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+header{padding:14px max(16px,3vw);border-bottom:1px solid var(--line);display:grid;gap:12px}
+.hrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hrow .name{flex:1 1 260px;font:800 clamp(24px,4vw,34px)/1.1 Archivo,sans-serif;letter-spacing:-.02em;background:none;border:1px solid transparent;padding:4px 6px;margin-left:-6px}
+.hrow .name:hover{border-color:var(--line)}
+.meta{color:var(--mute);font-size:14px;display:flex;gap:16px;flex-wrap:wrap}
+.meta b{color:var(--ink);font-weight:600}
+.banner{background:#2a2410;border:1px solid #5a4a14;color:#f0dc9a;border-radius:9px;padding:8px 12px;font-size:14px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;padding:18px max(16px,3vw) 60px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.side{display:contents!important}#insp{order:-1}#binp{order:1}#insp.idle{display:none}.hrow .name{font-size:24px}}
+.side{position:sticky;top:12px;display:grid;gap:14px}
+@media(max-width:900px){.side{position:static}}
+.lane{background:var(--wall);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+.lhead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.lhead input.ln{font:700 18px Archivo,sans-serif;background:none;border-color:transparent;padding:4px 6px}
+.lhead input.ln:hover{border-color:var(--line)}
+.lane .say{margin:6px 0 10px;font-size:15px;background:none;border-color:transparent;color:var(--mute);padding:4px 6px;min-height:0}
+.lane .say:hover,.lane .say:focus{border-color:var(--line);color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;min-height:96px;border-radius:10px;padding:2px}
+.cards:empty::after{content:"Drag clips here";display:grid;place-items:center;border:2px dashed var(--line);border-radius:10px;color:var(--mute);font-size:14px;min-height:92px}
+.c{background:var(--card);color:var(--cink);border-radius:9px;overflow:hidden;cursor:grab;position:relative;box-shadow:0 1px 0 #0006;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.c.sel{outline:3px solid var(--rec);outline-offset:1px}
+.c .th{aspect-ratio:16/9;background:#3a3f4a center/cover no-repeat;position:relative}
+.c .dur{position:absolute;right:5px;bottom:5px;background:#000b;color:#fff;border-radius:5px;padding:1px 5px;font-size:12px}
+.c .k{position:absolute;left:5px;top:5px;border-radius:5px;padding:1px 6px;font:700 12px Inter;color:#fff}
+.c .k.A{background:var(--a)}.c .k.B{background:var(--b);color:#08210f}
+.c .off{position:absolute;right:5px;top:5px;background:#000b;color:#ffb3b0;border-radius:5px;padding:1px 6px;font-size:12px}
+.c .tx{padding:6px 8px 8px;font-size:13px;line-height:1.3}
+.c .tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c .tx span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#4a4f5a}
+.ghostc{opacity:.35}
+.panel{background:var(--wall);border:1px solid var(--line);border-radius:14px;padding:14px}
+.panel h2{font-size:18px;margin-bottom:8px}
+.vbox{aspect-ratio:16/9;background:#000 center/contain no-repeat;border-radius:9px;overflow:hidden;position:relative}
+.vbox video{width:100%;height:100%;display:block}
+.vbox .msg{position:absolute;inset:auto 0 0 0;background:#000c;padding:6px 10px;font-size:13px;color:#ddd}
+.io{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.io label{font-size:13px;color:var(--mute)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1}
+.seg button.on{background:#384054;border-color:#5a6680}
+.lbl{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.empty{color:var(--mute);font-size:14px}
+dialog{background:#1f2229;color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:min(640px,94vw);width:100%;padding:18px}
+dialog::backdrop{background:#000a}
+dialog textarea{min-height:200px;font:13px/1.45 "JetBrains Mono",monospace}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow"><input class="name" id="bname" aria-label="Board name" value="Paper Edit Board">
+    <select id="bsel" aria-label="Choose board"></select><button id="bnew">New board</button></div>
+  <div class="hrow">
+    <button class="go" id="add">Add footage</button>
+    <button id="ai" hidden>Assemble with Claude</button>
+    <button id="addsec">Add section</button>
+    <button id="exp">Export</button>
+    <button id="imp">Import from a chat</button>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div class="banner" id="banner" hidden></div>
+</header>
+<div class="wrap">
+  <main id="board" aria-label="Story sections"></main>
+  <aside class="side">
+    <div class="panel idle" id="insp"><h2>Viewer</h2><p class="empty">Tap a card to watch it, set in and out points, and write notes.</p></div>
+    <div class="panel" id="binp"><h2>Bin</h2><p class="empty" style="margin:0 0 8px">Unused clips. Drag them into a section.</p><div class="cards" data-list="bin" id="bin"></div></div>
+  </aside>
+</div>
+<input type="file" id="file" accept="video/*" multiple hidden>
+<dialog id="dlg"><h2 id="dt" style="font-size:20px">Export</h2><p id="dd" class="empty"></p><textarea id="dx" spellcheck="false"></textarea><div class="row" id="db"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const fmt=s=>{s=Math.max(0,+s||0);const m=Math.floor(s/60),r=s-m*60;return m+':'+(r<10?'0':'')+r.toFixed(1)};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)};
+let db=null,sample=null,downloads=null,B=null,C={},LIST=[],sel=null;
+const URLS={};            // file name -> blob url, this visit only
+const sorts=[];
+
+/* ---------- sample board (shown until you make your own) ---------- */
+function art(h1,h2,shape,hue){const g=`<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${h1}"/><stop offset="1" stop-color="${h2}"/></linearGradient>`;
+ const s={pour:`<rect x="140" y="0" width="22" height="120" fill="#3b2416"/><ellipse cx="150" cy="150" rx="90" ry="22" fill="#2a1a10"/><circle cx="150" cy="128" r="26" fill="${hue}"/>`,
+ drum:`<circle cx="160" cy="92" r="70" fill="#5b616c"/><circle cx="160" cy="92" r="52" fill="#2b2f36"/><circle cx="160" cy="92" r="14" fill="${hue}"/>`,
+ face:`<circle cx="150" cy="78" r="34" fill="#c99a78"/><rect x="100" y="112" width="100" height="70" rx="30" fill="${hue}"/>`,
+ cup:`<rect x="120" y="80" width="80" height="70" rx="10" fill="#f2efe8"/><ellipse cx="160" cy="82" rx="40" ry="9" fill="#4a2c18"/><path d="M200 95q28 4 0 34" stroke="#f2efe8" stroke-width="8" fill="none"/>`,
+ hills:`<path d="M0 120 Q80 60 160 110 T320 90 V180 H0Z" fill="${hue}"/><path d="M0 150 Q100 110 200 140 T320 130 V180 H0Z" fill="#1f3b24"/>`,
+ sign:`<rect x="90" y="60" width="140" height="56" rx="6" fill="${hue}"/><rect x="155" y="116" width="10" height="64" fill="#333"/>`};
+ return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs>${g}</defs><rect width="320" height="180" fill="url(#g)"/>${s[shape]}</svg>`)}
+function sampleBoard(){
+ const mk=(file,dur,kind,desc,th)=>({id:uid(),file,dur,in:0,out:dur,kind,desc,note:'',thumb:th});
+ const cl=[mk('A001_interview_owner.mp4',184,'A','Maria on why she started roasting in her garage',art('#3a3530','#1d1a17','face','#7a3b2e')),
+ mk('B014_bean_pour_slowmo.mp4',12,'B','Green beans pouring into the hopper, 120fps',art('#6b4a2f','#2b1c12','pour','#5f7a3a')),
+ mk('B022_roaster_drum.mp4',9,'B','Drum spinning, flame visible underneath',art('#26292f','#101114','drum','#ff7a2e')),
+ mk('B031_farm_hills.mp4',15,'B','Drone over the partner farm in Huila',art('#9fc6e8','#e6f0f7','hills','#4f8a4a')),
+ mk('A002_interview_owner_b.mp4',96,'A','Maria explains the light roast profile',art('#3a3530','#1d1a17','face','#2e4f7a')),
+ mk('B040_pour_over.mp4',18,'B','Pour-over bloom, top-down',art('#d9d2c5','#a89a85','cup','#000')),
+ mk('B044_storefront.mp4',8,'B','Shop sign at golden hour',art('#f2a65a','#5b2a3a','sign','#1f2a44')),
+ mk('B050_customer_sip.mp4',7,'B','Customer first sip, smiles',art('#d9d2c5','#8f7f6a','cup','#000')),
+ mk('B051_bag_label.mp4',6,'B','Close-up of bag label being stamped',art('#efe9dd','#c9bfae','sign','#a23a2e'))];
+ cl[0].in=12;cl[0].out=41;cl[4].in=30;cl[4].out=58;cl[1].in=2;cl[1].out=7;cl[3].out=8;
+ const id=Object.fromEntries(cl.map(c=>[c.file.slice(0,4),c.id]));
+ return {board:{id:'sample',name:'Sample: coffee roaster brand film',brief:'60-second brand film for a small coffee roaster. Warm, personal, ends on the shop.',fps:24,
+  sections:[{id:uid(),name:'Hook',say:'"I never planned to sell coffee."',clips:[id.B014,id.A001]},
+   {id:uid(),name:'Origin',say:'Farm partnership, what makes the beans different',clips:[id.B031,id.B022,id.A002]},
+   {id:uid(),name:'Close',say:'Come say hi. End on the sign.',clips:[id.B050,id.B044]}],bin:[id.B040,id.B051]},clips:Object.fromEntries(cl.map(c=>[c.id,c]))}}
+
+/* ---------- storage ---------- */
+const q={};const write=(path,fn)=>{q[path]=(q[path]||Promise.resolve()).then(fn).catch(e=>{console.warn(e);if(e&&e.code==='quota_exceeded')toast('Storage is full. Delete an old board.')});return q[path]};
+const bodyOf=()=>({name:B.name,brief:B.brief||'',fps:B.fps||24,sections:B.sections,bin:B.bin,updated:Date.now()});
+function localSave(){try{localStorage.setItem('pe:'+B.id,JSON.stringify({board:B,clips:C}))}catch(e){}}
+let bt=null;function saveBoard(){if(B.id==='sample')return;clearTimeout(bt);bt=setTimeout(()=>{localSave();if(db)write('b',()=>db.doc('boards/'+B.id).set(bodyOf()))},500)}
+const ct={};function saveClip(id){if(B.id==='sample')return;clearTimeout(ct[id]);ct[id]=setTimeout(()=>{localSave();const c=C[id];if(db&&c)write('c'+id,()=>db.doc('boards/'+B.id+'/clips/'+id).set(c))},500)}
+function dropClip(id){delete C[id];if(B.id!=='sample'&&db)write('c'+id,()=>db.doc('boards/'+B.id+'/clips/'+id).delete());localSave()}
+async function listBoards(){if(!db){LIST=Object.keys(localStorage).filter(k=>k.startsWith('pe:')).map(k=>{try{const b=JSON.parse(localStorage.getItem(k)).board;return{id:b.id,name:b.name}}catch(e){return null}}).filter(Boolean);return}
+ try{const s=await db.collection('boards').orderBy('updated','desc').limit(200).get();LIST=s.docs.map(d=>({id:d.id,name:d.data().name||'Untitled'}))}catch(e){LIST=[]}}
+async function openBoard(id){
+ if(id==='sample'){const s=sampleBoard();B=s.board;C=s.clips}
+ else if(db){const [b,cs]=await Promise.all([db.doc('boards/'+id).get(),db.collection('boards/'+id+'/clips').get()]);if(!b.exists){toast('Board not found');return openBoard('sample')}
+  B={id,...structuredClone(b.data())};C={};cs.docs.forEach(d=>C[d.id]={...structuredClone(d.data()),id:d.id});
+  const known=new Set([...B.bin,...B.sections.flatMap(s=>s.clips)]);Object.keys(C).forEach(k=>{if(!known.has(k))B.bin.push(k)});
+  B.sections.forEach(s=>s.clips=s.clips.filter(k=>C[k]));B.bin=B.bin.filter(k=>C[k])}
+ else{try{const s=JSON.parse(localStorage.getItem('pe:'+id));B=s.board;C=s.clips}catch(e){return openBoard('sample')}}
+ sel=null;try{localStorage.setItem('pe:last',B.id)}catch(e){}render();renderInsp()}
+function fillSel(){$('#bsel').innerHTML=LIST.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')+`<option value="sample">Sample board</option>`;$('#bsel').value=B?B.id:'sample'}
+async function newBoard(name){const id=uid();B={id,name:name||'Untitled edit',brief:'',fps:24,sections:[{id:uid(),name:'Opening',say:'',clips:[]},{id:uid(),name:'Middle',say:'',clips:[]},{id:uid(),name:'Ending',say:'',clips:[]}],bin:[]};C={};
+ LIST.unshift({id,name:B.name});localSave();if(db)await write('b',()=>db.doc('boards/'+id).set(bodyOf()));fillSel();sel=null;render();renderInsp();try{localStorage.setItem('pe:last',id)}catch(e){}}
+async function ensureReal(){if(B.id!=='sample')return;await newBoard('My edit');}
+
+/* ---------- render ---------- */
+const len=c=>Math.max(0,(c.out??c.dur)-(c.in||0));
+const card=id=>{const c=C[id];if(!c)return'';const off=c.file&&!URLS[c.file]&&B.id!=='sample';
+ return `<div class="c ${sel===id?'sel':''}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(c.desc||c.file)}"><div class="th" style="background-image:url('${c.thumb&&/^data:image\//.test(c.thumb)?c.thumb.replace(/'/g,'%27'):''}')"><span class="k ${c.kind==='A'?'A':'B'}">${c.kind==='A'?'A-roll':'B-roll'}</span>${off?'<span class="off">offline</span>':''}<span class="dur tc">${fmt(len(c))}</span></div><div class="tx"><b>${esc(c.file)}</b><span>${esc(c.desc||'No description yet')}</span></div></div>`};
+function render(){
+ $('#bname').value=B.name;fillSel();
+ $('#banner').hidden=B.id!=='sample';$('#banner').textContent='This is a sample board with drawn stand-in frames. Add footage or tap New board to start your own; your boards save automatically.';
+ $('#board').innerHTML=B.sections.map(s=>{const t=s.clips.reduce((a,k)=>a+(C[k]?len(C[k]):0),0);
+  return `<section class="lane" data-sec="${esc(s.id)}"><div class="lhead"><input class="ln" value="${esc(s.name)}" aria-label="Section name"><span class="tc" style="color:var(--mute)">${fmt(t)}</span><button class="ghost" data-delsec aria-label="Remove section">Remove</button></div>
+  <textarea class="say" rows="1" placeholder="What is said or shown here (script line, VO, beat)" aria-label="Section notes">${esc(s.say||'')}</textarea><div class="cards" data-list="${esc(s.id)}">${s.clips.map(card).join('')}</div></section>`}).join('')||'<p class="empty">No sections. Add one to start arranging.</p>';
+ $('#bin').innerHTML=B.bin.map(card).join('');meta();bind()}
+function meta(){const used=B.sections.flatMap(s=>s.clips),t=used.reduce((a,k)=>a+(C[k]?len(C[k]):0),0),off=Object.values(C).filter(c=>!URLS[c.file]).length;
+ $('#meta').innerHTML=`<span>Running time <b class="tc">${fmt(t)}</b></span><span><b>${used.length}</b> clips in the cut</span><span><b>${B.bin.length}</b> in the bin</span>`+(B.id!=='sample'&&off?`<span>${off} offline (add the files again to play them)</span>`:'');
+ $$('.lane').forEach(l=>{const s=B.sections.find(x=>x.id===l.dataset.sec);if(s)l.querySelector('.tc').textContent=fmt(s.clips.reduce((a,k)=>a+(C[k]?len(C[k]):0),0))})}
+function readOrder(){$$('[data-list]').forEach(el=>{const ids=[...el.querySelectorAll('.c')].map(c=>c.dataset.id);if(el.dataset.list==='bin')B.bin=ids;else{const s=B.sections.find(x=>x.id===el.dataset.list);if(s)s.clips=ids}});meta();saveBoard()}
+function bind(){
+ sorts.splice(0).forEach(s=>s.destroy());
+ if(window.Sortable)$$('[data-list]').forEach(el=>sorts.push(Sortable.create(el,{group:'clips',animation:150,ghostClass:'ghostc',delay:180,delayOnTouchOnly:true,onEnd:readOrder})));
+ $$('.c').forEach(el=>{el.onclick=()=>pick(el.dataset.id);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(el.dataset.id)}}});
+ $$('.lane').forEach(l=>{const s=B.sections.find(x=>x.id===l.dataset.sec);
+  l.querySelector('.ln').oninput=e=>{s.name=e.target.value;saveBoard()};
+  l.querySelector('.say').oninput=e=>{s.say=e.target.value;saveBoard()};
+  l.querySelector('[data-delsec]').onclick=()=>{B.bin.push(...s.clips);B.sections=B.sections.filter(x=>x!==s);saveBoard();render()}});
+}
+function pick(id){sel=id;$$('.c').forEach(c=>c.classList.toggle('sel',c.dataset.id===id));renderInsp();if(innerWidth<900)$('#insp').scrollIntoView({behavior:'smooth',block:'start'})}
+function renderInsp(){const c=C[sel],p=$('#insp');
+ p.classList.toggle('idle',!c);if(!c){p.innerHTML='<h2>Viewer</h2><p class="empty">Tap a card to watch it, set in and out points, and write notes. On a phone, press and hold a card to drag it.</p>';return}
+ const url=URLS[c.file];
+ p.innerHTML=`<h2 style="overflow-wrap:anywhere">${esc(c.file)}</h2><div class="vbox" style="background-image:url('${c.thumb&&/^data:image\//.test(c.thumb)?c.thumb.replace(/'/g,'%27'):''}')">${url?`<video id="vid" src="${esc(url)}" controls playsinline preload="metadata"></video>`:`<div class="msg">${B.id==='sample'?'Sample clip, no video attached.':'Footage offline. Use Add footage and pick this file to play it.'}</div>`}</div>
+ <div class="io"><div><label for="iin">In</label><input id="iin" type="number" step="0.1" min="0" value="${(+c.in||0).toFixed(1)}"></div><div><label for="iout">Out</label><input id="iout" type="number" step="0.1" min="0" value="${(+(c.out??c.dur)||0).toFixed(1)}"></div></div>
+ ${url?'<div class="row" style="margin-top:0"><button id="setin">Set in here</button><button id="setout">Set out here</button><button id="playr">Play in to out</button></div>':''}
+ <span class="lbl">Type</span><div class="seg"><button data-k="A" class="${c.kind==='A'?'on':''}">A-roll</button><button data-k="B" class="${c.kind!=='A'?'on':''}">B-roll</button></div>
+ <label class="lbl" for="idesc">What's in the shot</label><textarea id="idesc">${esc(c.desc||'')}</textarea>
+ <label class="lbl" for="inote">Edit note</label><textarea id="inote" placeholder="e.g. use the second take, speed ramp at the end">${esc(c.note||'')}</textarea>
+ <div class="row"><button id="tobin">Move to bin</button><button class="ghost" id="del">Remove from board</button></div>
+ <p class="empty tc" style="margin-top:10px">Clip length ${fmt(c.dur)} · using ${fmt(len(c))}</p>`;
+ const v=$('#vid');if(v){v.addEventListener('loadedmetadata',()=>{v.currentTime=+c.in||0},{once:true});v.addEventListener('timeupdate',()=>{if(v.dataset.r&&v.currentTime>=(c.out??c.dur)){v.pause();v.dataset.r=''}})}
+ const upd=()=>{saveClip(sel);const el=$(`.c[data-id="${CSS.escape(sel)}"]`);if(el)el.outerHTML=card(sel);bind();meta()};
+ $('#iin').onchange=e=>{c.in=Math.min(Math.max(0,+e.target.value||0),c.dur||1e9);upd()};
+ $('#iout').onchange=e=>{c.out=Math.min(Math.max(+e.target.value||0,(+c.in||0)+.1),c.dur||1e9);upd()};
+ if(v){$('#setin').onclick=()=>{c.in=+v.currentTime.toFixed(1);if(c.out<=c.in)c.out=c.dur;renderInsp();upd()};$('#setout').onclick=()=>{c.out=+v.currentTime.toFixed(1);if(c.out<=c.in)c.in=0;renderInsp();upd()};$('#playr').onclick=()=>{v.currentTime=+c.in||0;v.dataset.r=1;v.play().catch(()=>{})}}
+ $$('.seg button').forEach(b=>b.onclick=()=>{c.kind=b.dataset.k;renderInsp();upd()});
+ $('#idesc').oninput=e=>{c.desc=e.target.value;saveClip(sel)};$('#idesc').onchange=upd;
+ $('#inote').oninput=e=>{c.note=e.target.value;saveClip(sel)};
+ $('#tobin').onclick=()=>{B.sections.forEach(s=>s.clips=s.clips.filter(k=>k!==sel));if(!B.bin.includes(sel))B.bin.push(sel);saveBoard();render()};
+ $('#del').onclick=()=>{const id=sel;B.sections.forEach(s=>s.clips=s.clips.filter(k=>k!==id));B.bin=B.bin.filter(k=>k!==id);dropClip(id);sel=null;saveBoard();render();renderInsp()};
+}
+
+/* ---------- footage ---------- */
+function grab(file){return new Promise(res=>{const url=URL.createObjectURL(file),v=document.createElement('video');v.muted=true;v.preload='auto';v.playsInline=true;v.src=url;
+ let done=false;const fin=(r)=>{if(done)return;done=true;res({url,...r})};setTimeout(()=>fin({dur:0,thumb:''}),15000);
+ v.onerror=()=>fin({dur:0,thumb:'',bad:true});
+ v.onloadedmetadata=()=>{const d=v.duration||0;v.currentTime=Math.min(d*.4,Math.max(0,d-.1))};
+ v.onseeked=()=>{try{const cv=document.createElement('canvas');cv.width=256;cv.height=144;const x=cv.getContext('2d'),r=v.videoWidth/v.videoHeight||16/9;let w=256,h=w/r;if(h<144){h=144;w=h*r}x.drawImage(v,(256-w)/2,(144-h)/2,w,h);fin({dur:v.duration||0,thumb:cv.toDataURL('image/jpeg',.6)})}catch(e){fin({dur:v.duration||0,thumb:''})}}})}
+$('#add').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;await ensureReal();let n=0,bad=0,re=0;toast(`Reading ${files.length} file${files.length>1?'s':''}…`);
+ for(const f of files){const g=await grab(f);URLS[f.name]=g.url;if(g.bad)bad++;
+  const ex=Object.values(C).find(c=>c.file===f.name);
+  if(ex){re++;if(!ex.thumb&&g.thumb)ex.thumb=g.thumb;if(!ex.dur&&g.dur){ex.dur=+g.dur.toFixed(2);if(!ex.out)ex.out=ex.dur}saveClip(ex.id);continue}
+  const id=uid();C[id]={id,file:f.name,dur:+g.dur.toFixed(2),in:0,out:+g.dur.toFixed(2),kind:'B',desc:'',note:'',thumb:g.thumb};B.bin.push(id);saveClip(id);n++;render();}
+ saveBoard();render();renderInsp();toast(`${n} added${re?`, ${re} relinked`:''}${bad?`. ${bad} could not be read by the browser (try an H.264 proxy)`:''}`)};
+
+/* ---------- Claude ---------- */
+const toBlob=d=>{const [h,b]=d.split(','),bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:h.slice(5,h.indexOf(';'))})};
+$('#ai').onclick=async()=>{
+ const ids=Object.keys(C).filter(k=>C[k].thumb&&C[k].thumb.startsWith('data:image/jpeg')).slice(0,30);
+ if(!ids.length){toast('Add footage first so Claude can see frames');return}
+ const brief=B.brief||'';
+ dlgOpen('Assemble with Claude','Tell Claude what the video is. It looks at one frame per clip, writes descriptions, marks A-roll and B-roll, and proposes sections and an order. You can rearrange everything after.',brief,[['Assemble','go',async()=>{
+  B.brief=$('#dx').value;saveBoard();$('#dlg').close();const btn=$('#ai');btn.disabled=true;btn.textContent='Claude is looking…';
+  try{let lim={};try{lim=await sample.limits()}catch(e){}const max=Math.min(ids.length,lim.maxImages||lim.images||20);const use=ids.slice(0,max);
+   const list=use.map((k,i)=>`${i}: ${C[k].file} (${fmt(C[k].dur)}${C[k].desc?', note: '+C[k].desc:''})`).join('\n');
+   const r=await sample(`You are an assistant video editor building a paper edit. Brief: ${B.brief||'(none given)'}\n\nThere are ${use.length} clips; image i is a frame from clip i:\n${list}\n\nFor each clip write a short shot description (under 12 words) and mark it "A" (A-roll: interview, presenter, talking to camera, main action carrying the story) or "B" (B-roll: cutaways, details, establishing). Then propose 3 to 6 story sections in order, each with a name, a one-line note of what is said or shown, and the clip indexes in order. Leave weak or redundant clips out (they go to the bin). Reply with JSON only: {"clips":[{"i":0,"desc":"","kind":"A"}],"sections":[{"name":"","say":"","clips":[0]}]}`,{images:use.map(k=>toBlob(C[k].thumb)),modelTier:'default'});
+   const j=JSON.parse((r.text.match(/\{[\s\S]*\}/)||['{}'])[0]);
+   (j.clips||[]).forEach(x=>{const k=use[x.i];if(k&&C[k]){if(x.desc&&!C[k].desc)C[k].desc=String(x.desc).slice(0,200);if(x.kind)C[k].kind=x.kind==='A'?'A':'B';saveClip(k)}});
+   if(Array.isArray(j.sections)&&j.sections.length){const placed=new Set();
+    B.sections=j.sections.map(s=>({id:uid(),name:String(s.name||'Section').slice(0,80),say:String(s.say||'').slice(0,300),clips:(s.clips||[]).map(i=>use[i]).filter(k=>k&&!placed.has(k)&&placed.add(k))}));
+    B.bin=Object.keys(C).filter(k=>!placed.has(k))}
+   saveBoard();render();renderInsp();toast('Rough assembly ready. Drag to adjust.')}
+  catch(e){toast(e&&e.code==='rate_limited'?'Claude is busy, try again in a minute':e&&e.code==='not_granted'?'Claude is not available on this page':'Could not read Claude\'s answer. Try again.');if(e&&e.code==='not_granted')$('#ai').hidden=true}
+  btn.disabled=false;btn.textContent='Assemble with Claude'}]],'e.g. 2-minute YouTube review of a camera bag. Open on the problem, end with a verdict.')};
+
+/* ---------- export / import ---------- */
+function dlgOpen(t,d,x,btns,ph){$('#dt').textContent=t;$('#dd').textContent=d;$('#dx').value=x;$('#dx').placeholder=ph||'';$('#db').innerHTML='';
+ btns.concat([['Close','',()=>$('#dlg').close()]]).forEach(([l,c,f])=>{const b=document.createElement('button');b.textContent=l;if(c)b.className=c;b.onclick=f;$('#db').append(b)});$('#dlg').showModal()}
+const copy=async()=>{try{await navigator.clipboard.writeText($('#dx').value);toast('Copied')}catch(e){$('#dx').select();toast('Select all and copy')}};
+function paper(){let o=`PAPER EDIT: ${B.name}\n${B.brief?B.brief+'\n':''}`,t=0;
+ B.sections.forEach((s,i)=>{o+=`\n${i+1}. ${s.name.toUpperCase()}${s.say?'\n   '+s.say:''}\n`;s.clips.forEach(k=>{const c=C[k];if(!c)return;o+=`   [${fmt(t)}] ${c.kind==='A'?'A':'B'}  ${c.file}  ${fmt(c.in)}–${fmt(c.out??c.dur)} (${fmt(len(c))})${c.desc?'  '+c.desc:''}${c.note?'  NOTE: '+c.note:''}\n`;t+=len(c)})});
+ return o+`\nRunning time ${fmt(t)}`}
+function edl(){const fps=+B.fps||24,tc=s=>{let f=Math.round(s*fps);const p=n=>String(n).padStart(2,'0');const ff=f%fps;f=(f-ff)/fps;return`${p(Math.floor(f/3600))}:${p(Math.floor(f/60)%60)}:${p(f%60)}:${p(ff)}`};
+ let o=`TITLE: ${B.name.replace(/[^\x20-\x7e]/g,'')}\nFCM: NON-DROP FRAME\n\n`,n=1,rec=3600;
+ B.sections.forEach(s=>s.clips.forEach(k=>{const c=C[k];if(!c)return;const d=len(c);o+=`${String(n).padStart(3,'0')}  AX       AA/V  C        ${tc(c.in||0)} ${tc((c.in||0)+d)} ${tc(rec)} ${tc(rec+d)}\n* FROM CLIP NAME: ${c.file}\n${c.note?'* COMMENT: '+c.note.replace(/\n/g,' ')+'\n':''}\n`;n++;rec+=d}));return o}
+const PROMPT=()=>`I'm arranging this edit on a storyboard board. Using the footage we've been going through, reply with ONLY a JSON object in this shape (times in seconds from the start of each file; kind "A" for A-roll, "B" for B-roll; file names exactly as on disk):
+{"name":"${B.name}","brief":"one line about the video","sections":[{"name":"Hook","say":"what is said or shown","clips":[{"file":"A001.mp4","in":12.5,"out":19,"dur":184,"kind":"A","desc":"short shot description","note":""}]}],"bin":[{"file":"B099.mp4","in":0,"out":8,"dur":8,"kind":"B","desc":"unused option"}]}`;
+$('#exp').onclick=async()=>{const dl=downloads;dlgOpen('Export','The paper edit is plain text for notes, clients or a Claude chat. The EDL imports into Premiere Pro, Resolve or Final Cut (via a converter) and links to the files by name; source times assume each file starts at 00:00:00:00.',paper(),[['Copy','go',copy],['Show EDL','',()=>{$('#dx').value=edl()}],['Show JSON','',()=>{$('#dx').value=JSON.stringify(exportJSON(),null,1)}]].concat(dl?[['Download EDL','',async()=>{try{await dl.save({filename:(B.name.replace(/[^\w-]+/g,'_')||'edit')+'.edl',data:edl()});toast('Saved')}catch(e){toast('Download was declined')}}]]:[]))};
+function exportJSON(){const cl=k=>{const c=C[k];return{file:c.file,in:c.in,out:c.out,dur:c.dur,kind:c.kind,desc:c.desc,note:c.note}};return{name:B.name,brief:B.brief,sections:B.sections.map(s=>({name:s.name,say:s.say,clips:s.clips.filter(k=>C[k]).map(cl)})),bin:B.bin.filter(k=>C[k]).map(cl)}}
+$('#imp').onclick=()=>{dlgOpen('Import from a chat','Copy the prompt, paste it into your Work Projects chat where Claude has been going through your footage, then paste Claude\'s reply here. Cards arrive without frames until you add the footage files, which relinks them by name.','',[['Copy prompt for my chat','',async()=>{try{await navigator.clipboard.writeText(PROMPT());toast('Prompt copied')}catch(e){$('#dx').value=PROMPT();toast('Prompt shown below, copy it, then clear the box')}}],['Import','go',async()=>{
+ let j;try{j=JSON.parse(($('#dx').value.match(/\{[\s\S]*\}/)||[''])[0])}catch(e){toast('That does not look like the JSON reply');return}
+ if(!j||!Array.isArray(j.sections)){toast('No sections found in that reply');return}
+ await newBoard(String(j.name||'Imported edit').slice(0,120));B.brief=String(j.brief||'').slice(0,500);
+ const mk=x=>{const id=uid(),num=v=>isFinite(+v)?+v:0;C[id]={id,file:String(x.file||'clip').slice(0,200),dur:num(x.dur)||num(x.out),in:num(x.in),out:num(x.out)||num(x.dur),kind:x.kind==='A'?'A':'B',desc:String(x.desc||'').slice(0,300),note:String(x.note||'').slice(0,300),thumb:''};saveClip(id);return id};
+ B.sections=j.sections.slice(0,20).map(s=>({id:uid(),name:String(s.name||'Section').slice(0,80),say:String(s.say||'').slice(0,300),clips:(Array.isArray(s.clips)?s.clips:[]).slice(0,200).map(mk)}));
+ B.bin=(Array.isArray(j.bin)?j.bin:[]).slice(0,300).map(mk);LIST[0].name=B.name;saveBoard();$('#dlg').close();render();renderInsp();toast('Imported. Add the footage to see frames and play clips.')}]],'Paste Claude\'s JSON reply here')};
+
+/* ---------- header controls ---------- */
+$('#bname').oninput=e=>{if(B.id==='sample')return;B.name=e.target.value;const l=LIST.find(x=>x.id===B.id);if(l)l.name=B.name;saveBoard()};
+$('#bname').onchange=()=>fillSel();
+$('#bsel').onchange=e=>openBoard(e.target.value);
+$('#bnew').onclick=()=>newBoard('Untitled edit').then(()=>{$('#bname').select()});
+$('#addsec').onclick=async()=>{B.sections.push({id:uid(),name:'New section',say:'',clips:[]});saveBoard();render();const l=$$('.lane').pop();l.scrollIntoView({behavior:'smooth'});l.querySelector('.ln').select()};
+
+/* ---------- start ---------- */
+(async()=>{
+ let last='sample';try{last=localStorage.getItem('pe:last')||'sample'}catch(e){}
+ const s=sampleBoard();B=s.board;C=s.clips;render();
+ const [d,sm,dl]=await Promise.all(['db','sample','downloads'].map(n=>(window.claude?.use?.(n)??Promise.resolve(null)).catch(()=>null)));
+ db=d;sample=sm;downloads=dl;$('#ai').hidden=!sample;
+ await listBoards();
+ if(last!=='sample'&&LIST.some(b=>b.id===last))await openBoard(last);else if(LIST.length)await openBoard(LIST[0].id);else{fillSel()}
+ if(!db)toast('Boards are saving on this device only');
+})();
+}
+</script>
+</body>
+</html>
