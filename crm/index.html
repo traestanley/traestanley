@@ -50,7 +50,7 @@ nav a.on{background:var(--mist);color:var(--gink)}
 .who{cursor:pointer}.who b{font-weight:600}.who .meta{font-size:14px;color:var(--mute)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--chip);color:var(--mute);white-space:nowrap;vertical-align:1px}
-.chip.Client{background:var(--mist);color:var(--gink)}
+.chip.Client{background:var(--mist);color:var(--gink)}.chip.Austin{background:#efe9df;color:#6b5a3e}
 .late{color:var(--red);font-weight:600}
 .empty{padding:20px;border:1px dashed var(--line);border-radius:10px;color:var(--mute)}
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px}
@@ -173,8 +173,8 @@ td.d{white-space:nowrap}
 
 <script>
 {
-const TYPES=['Client','Prospect','Lead','Crew','Talent','Other'];
-const CAD={Client:60,Prospect:21,Lead:7,Crew:0,Talent:0,Other:0};
+const TYPES=['Client','Austin client','Prospect','Lead','Crew','Talent','Other'];
+const CAD={Client:60,'Austin client':0,Prospect:21,Lead:7,Crew:0,Talent:0,Other:0};
 const STAGES=['Inquiry','Scoping','Proposal sent','Booked','In production','Delivered','Lost'];
 const OPEN=['Inquiry','Scoping','Proposal sent'];
 const ME='@audionllc.com';
