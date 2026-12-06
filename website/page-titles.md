@@ -81,8 +81,8 @@ Our five-step process: discovery, safety and site planning, on-site filming, edi
 **Title** (50 characters)  
 About Audion | Houston Video Production for Energy
 
-**Description** (138 characters)  
-Audion's Houston office produces video for energy, industrial and corporate teams, filming on site at plants, rigs, pipelines and offices.
+**Description** (135 characters)  
+Audion's Houston office produces video for energy, industrial and corporate teams, with Audion's Austin team behind larger productions.
 
 ## `/contact`
 
