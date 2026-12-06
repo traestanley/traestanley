@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Inventory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a working tool for a busy studio, plain and quick to tap
+   IDEA a pegboard wall with label-maker tape: every shelf and every piece of kit wears its code
+   PICTURE the pegboard band: zones as boards, counts of what is home, out, in repair or missing
+   COLOUR cobalt pegboard band, white ground, black-on-white label tape, red for missing and repair, amber for out
+   TYPE Archivo 800 titles + Inter text + JetBrains Mono for codes
+   LAYOUT title and search over the pegboard band; tabs; lists in one column up to 900px, two columns of zones on desk */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#14161a,#eef0f3);--mute:light-dark(#5b606b,#a1a7b2);--line:light-dark(#e2e4e9,#2c3038);--panel:light-dark(#f4f5f7,#1b1e23);--peg:light-dark(#1f4fd1,#16348c);--pegd:light-dark(#163ea8,#0f2667);--tape:light-dark(#ffffff,#f4f4f2);--red:#d92d20;--amber:light-dark(#b45309,#f59e0b);--ok:light-dark(#15803d,#4ade80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,6vw,44px);font-weight:800}
+h2{font-size:clamp(22px,4vw,28px);font-weight:800}
+h3{font-size:18px}
+.code{font:600 13px "JetBrains Mono",ui-monospace,monospace;background:var(--tape);color:#111;border:1px solid #0003;border-radius:3px;padding:1px 6px;white-space:nowrap;box-shadow:0 1px 0 #0002}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--peg);border-color:var(--peg);color:#fff}
+button.warn{border-color:var(--red);color:var(--red);background:none}
+button[disabled]{opacity:.5}
+:focus-visible{outline:3px solid #ffb020;outline-offset:2px}
+input,textarea,select{font:16px Inter,sans-serif;width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(16px,4vw)}
+.top{padding:18px 0 14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:12px;align-items:end}
+@media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}}
+.peg{background:var(--peg) radial-gradient(circle,var(--pegd) 2.2px,transparent 2.6px) 0 0/22px 22px;color:#fff;padding:18px 0}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tally button{all:unset;cursor:pointer;background:#ffffff;color:#111;border-radius:6px;padding:12px 14px;box-shadow:0 3px 0 #0003;display:block}
+.tally button:focus-visible{outline:3px solid #ffb020}
+.tally button.on{outline:3px solid #ffb020}
+.tally b{display:block;font:800 clamp(26px,5vw,38px)/1 Archivo,sans-serif}
+.tally span{font-size:14px;color:#444}
+.tally .r b{color:var(--red)}.tally .a b{color:#b45309}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:14px 0 6px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border-color:transparent}
+.tabs button.on{background:var(--panel);border-color:var(--line)}
+.banner{background:light-dark(#fff7e0,#2a2410);border:1px solid light-dark(#f2d98a,#5a4a14);border-radius:10px;padding:10px 14px;margin:14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.banner p{margin:0;flex:1 1 300px}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px;margin:16px 0 40px}
+.zone{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.zone>header{background:var(--panel);padding:10px 14px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.loc{padding:8px 14px 10px;border-top:1px solid var(--line)}
+.loc .lh{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:4px 0}
+.loc .lh a{color:inherit;font-weight:600;text-decoration:none}
+.loc .lh a:hover{text-decoration:underline}
+.items{list-style:none;margin:0;padding:0}
+.items li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line)}
+.items a{color:inherit;text-decoration:none}
+.items a:hover{text-decoration:underline}
+.st{font-size:13px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.st.home{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.st.out{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
+.st.repair,.st.missing{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.muted{color:var(--mute)}.small{font-size:14px}
+.card{max-width:640px;margin:18px 0 40px}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.big button{min-height:64px;font-size:16px}
+.big button.on{outline:3px solid var(--peg);outline-offset:1px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:10px 14px;margin:12px 0}
+.form label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.check{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.check input{width:24px;height:24px;accent-color:var(--peg)}
+.prog{height:10px;background:var(--panel);border-radius:5px;overflow:hidden;margin:8px 0 4px}
+.prog i{display:block;height:100%;background:var(--peg);transition:width .3s}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:14px 0 40px}
+.lab{border:1px dashed var(--line);border-radius:8px;padding:8px;display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center;background:#fff;color:#111}
+.lab svg{width:76px;height:76px;display:block}
+.lab b{display:block;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+.lab .c{font:600 15px "JetBrains Mono",monospace}
+.lab small{display:block;color:#555;font-size:12px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);max-width:min(560px,94vw);width:100%}
+dialog::backdrop{background:#0008}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap top"><div><h1>Studio Inventory</h1><p class="muted" style="margin:.3em 0 0">Every shelf and every piece of kit has a code. Scan a label with your phone camera to open it here.</p></div>
+<input id="q" type="search" placeholder="Search gear or type a code, e.g. G-012" aria-label="Search"></div>
+<div class="peg"><div class="wrap tally" id="tally"></div></div>
+<div class="wrap">
+<nav class="tabs" id="tabs"><button data-t="inv" class="on">Inventory</button><button data-t="reset">Reset and audit</button><button data-t="labels">Labels</button><button data-t="add">Add gear or a spot</button></nav>
+<div id="banner"></div>
+<main id="view"></main>
+</div>
+<dialog id="dlg"><form method="dialog" id="df"></form></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const BASE='https://claude.ai/artifact/Vpn75qvHXkqRQ5o4po5kE2';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2000)};
+const ST={home:'In its spot',out:'Out on a shoot',repair:'Needs repair',missing:'Missing'};
+const ago=t=>{if(!t)return'never';const d=Math.floor((Date.now()-t)/864e5);return d<1?'today':d===1?'yesterday':d+' days ago'};
+const RESET0=['Batteries on chargers, dead ones swapped','Cards offloaded, backed up twice, then formatted','Lights dimmed, cooled and back on their stands','Stands collapsed and sandbags back in the corner','Cables coiled over-under and back in their bins','Lens caps on, bodies and lenses in their cases','Surfaces wiped, trash out, floor swept','Anything borrowed or broken marked in the app'];
+
+/* example studio, shown until you start your own */
+function example(){const L=[['Camera shelf','A1','Shelves'],['Lens case','A2','Shelves'],['Audio drawer','A3','Shelves'],['Battery and charging station','B1','Power desk'],['Card and drive box','B2','Power desk'],['Light rack','C1','Lighting corner'],['Stand corner','C2','Lighting corner'],['Cable bin: power','D1','Cable wall'],['Cable bin: video and audio','D2','Cable wall']].map(([name,code,zone])=>({id:uid(),name,code:'L-'+code,zone,note:''}));
+ const at=c=>L.find(l=>l.code==='L-'+c).id;let n=1;
+ const I=[['Sony FX3','Cameras','A1',1],['Sony A7 IV','Cameras','A1',1],['Camera cage and top handle','Cameras','A1',1],['24-70mm f/2.8','Lenses','A2',1],['85mm f/1.8','Lenses','A2',1],['16-35mm f/4','Lenses','A2',1],['Wireless lav kit (2 tx, 1 rx)','Audio','A3',1],['Shotgun mic','Audio','A3',1],['XLR cables 25 ft','Audio','D2',6],['V-mount batteries','Power','B1',4],['NP-FZ100 batteries','Power','B1',8],['CFexpress A cards','Media','B2',4],['2TB SSDs (shoot drives)','Media','B2',3],['Key light 300W COB','Lighting','C1',2],['Fill panel, bi-color','Lighting','C1',1],['Softbox 36in','Lighting','C1',2],['C-stands','Grip','C2',4],['Sandbags','Grip','C2',8],['Stingers 25 ft','Power','D1',6],['HDMI and SDI cables','Video','D2',8]]
+ .map(([name,cat,l,qty])=>({id:uid(),name,cat,loc:at(l),qty,code:'G-'+String(n++).padStart(3,'0'),status:'home',note:'',checked:Date.now()-864e5*((n*7)%40),updated:Date.now()}));
+ I[1].status='out';I[1].note='On the Hernandez shoot';I[13].status='repair';I[13].note='Fan rattles at full power';I[17].status='missing';I[17].qty=8;
+ return{L,I,M:{nextItem:n,nextLoc:10,reset:{tasks:RESET0,done:{},last:Date.now()-864e5*3}}}}
+
+let db=null,sample=true,L=[],I=[],M={},tab='inv',filter='',route='';
+{const e=example();L=e.L;I=e.I;M=e.M}
+
+/* storage */
+const q={};const write=(p,fn)=>{q[p]=(q[p]||Promise.resolve()).then(fn).catch(e=>{console.warn(e);toast(e&&e.code==='quota_exceeded'?'Storage is full':'Could not save, try again')});return q[p]};
+const saveItem=it=>{it.updated=Date.now();if(sample)return render();render();if(db)write('i'+it.id,()=>db.doc('items/'+it.id).set(it));else local()};
+const saveLoc=l=>{if(sample)return render();render();if(db)write('l'+l.id,()=>db.doc('locs/'+l.id).set(l));else local()};
+const saveMeta=()=>{if(sample)return render();render();if(db)write('m',()=>db.doc('meta/state').set(M));else local()};
+const delItem=it=>{I=I.filter(x=>x!==it);render();if(!sample&&db)write('i'+it.id,()=>db.doc('items/'+it.id).delete());else local()};
+const delLoc=l=>{L=L.filter(x=>x!==l);render();if(!sample&&db)write('l'+l.id,()=>db.doc('locs/'+l.id).delete());else local()};
+function local(){if(sample)return;try{localStorage.setItem('inv',JSON.stringify({L,I,M}))}catch(e){}}
+async function start(useExample){sample=false;if(!useExample){L=[];I=[];M={nextItem:1,nextLoc:1,reset:{tasks:RESET0,done:{},last:0}}}else{const e=example();L=e.L;I=e.I;M=e.M;I.forEach(i=>{i.status='home';i.note='';i.checked=0});M.reset.last=0}
+ if(db){await Promise.all([...L.map(l=>write('l'+l.id,()=>db.doc('locs/'+l.id).set(l))),...I.map(i=>write('i'+i.id,()=>db.doc('items/'+i.id).set(i))),write('m',()=>db.doc('meta/state').set(M))])}else local();
+ toast(useExample?'Example list copied. Edit it to match your studio.':'Empty studio ready. Add your first spot.');tab=useExample?'inv':'add';render()}
+
+/* qr */
+function qrSvg(text){if(!window.qrcode)return'<svg viewBox="0 0 10 10"><text x="1" y="6" font-size="3">QR</text></svg>';const qr=qrcode(0,'M');qr.addData(text);qr.make();const n=qr.getModuleCount();let d='';
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))d+=`M${c+2} ${r+2}h1v1h-1z`;return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+4} ${n+4}" shape-rendering="crispEdges"><rect width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
+const linkFor=(k,id)=>BASE+'#'+k+'-'+id;
+
+/* views */
+const locOf=id=>L.find(l=>l.id===id);
+const zones=()=>[...new Set(L.map(l=>l.zone||'Other'))];
+const match=it=>{const s=filter.toLowerCase();return!s||[it.name,it.code,it.cat,it.note,locOf(it.loc)?.name].join(' ').toLowerCase().includes(s)};
+let stat='';
+function tally(){const c=k=>I.filter(i=>i.status===k).length;
+ $('#tally').innerHTML=[['home','In their spot',''],['out','Out on shoots','a'],['repair','Need repair','r'],['missing','Missing','r']].map(([k,l,cl])=>`<button class="${cl} ${stat===k?'on':''}" data-s="${k}"><b>${c(k)}</b><span>${l}</span></button>`).join('');
+ $$('#tally button').forEach(b=>b.onclick=()=>{stat=stat===b.dataset.s?'':b.dataset.s;location.hash='';route='';tab='inv';render()})}
+function row(it){return`<li><span class="code">${esc(it.code)}</span><span><a href="#i-${esc(it.id)}">${esc(it.name)}</a>${it.qty>1?` <span class="muted small">×${it.qty}</span>`:''}${it.status!=='home'&&it.note?`<span class="muted small" style="display:block">${esc(it.note)}</span>`:''}</span><span class="st ${it.status}">${ST[it.status]}</span></li>`}
+function inv(){const items=I.filter(i=>(!stat||i.status===stat)&&match(i));
+ if(!L.length)return`<p class="muted" style="margin:20px 0">No spots yet. Start by adding the shelves, bins and drawers in your studio, then the gear that lives in each.</p>`;
+ const head=stat||filter?`<p class="row small muted">${items.length} match${items.length===1?'':'es'}${stat?' · '+ST[stat]:''} <button data-clear>Show everything</button></p>`:'';
+ return head+`<div class="zones">${zones().map(z=>{const ls=L.filter(l=>(l.zone||'Other')===z).sort((a,b)=>a.code.localeCompare(b.code));const blocks=ls.map(l=>{const its=items.filter(i=>i.loc===l.id);if((stat||filter)&&!its.length)return'';const all=I.filter(i=>i.loc===l.id);
+  return`<div class="loc"><div class="lh"><span><span class="code">${esc(l.code)}</span> <a href="#l-${esc(l.id)}">${esc(l.name)}</a></span><span class="muted small">${all.filter(i=>i.status==='home').length}/${all.length} home</span></div><ul class="items">${its.map(row).join('')||'<li><span></span><span class="muted small">Nothing assigned here yet</span><span></span></li>'}</ul></div>`}).join('');
+  return blocks?`<section class="zone"><header><h3>${esc(z)}</h3><span class="muted small">${ls.length} spot${ls.length>1?'s':''}</span></header>${blocks}</section>`:''}).join('')}</div>`+(()=>{const loose=items.filter(i=>!locOf(i.loc));return loose.length?`<section class="zone"><header><h3>No home spot yet</h3></header><div class="loc"><ul class="items">${loose.map(row).join('')}</ul></div></section>`:''})()}
+function itemView(it){const l=locOf(it.loc);
+ return`<div class="card"><p><a href="#" data-back>← Inventory</a></p><p><span class="code" style="font-size:16px">${esc(it.code)}</span> <span class="st ${it.status}">${ST[it.status]}</span></p><h2>${esc(it.name)}</h2>
+ <p class="muted">Lives in ${l?`<a href="#l-${esc(l.id)}">${esc(l.name)}</a> <span class="code">${esc(l.code)}</span> · ${esc(l.zone)}`:'no spot yet'}. Last checked ${ago(it.checked)}.</p>
+ <div class="big">${Object.entries(ST).map(([k,v])=>`<button data-st="${k}" class="${it.status===k?'on':''}">${k==='home'?'Back in its spot':k==='out'?'Taking it out':v}</button>`).join('')}</div>
+ <div class="form"><label>Name<input id="e-name" value="${esc(it.name)}"></label><label>Category<input id="e-cat" value="${esc(it.cat||'')}"></label><label>Quantity<input id="e-qty" type="number" min="1" value="${esc(it.qty||1)}"></label>
+ <label>Home spot<select id="e-loc"><option value="">None</option>${L.map(x=>`<option value="${esc(x.id)}" ${x.id===it.loc?'selected':''}>${esc(x.code+' · '+x.name)}</option>`).join('')}</select></label></div>
+ <label class="small muted" for="e-note">Note (who has it, what's wrong, serial number)</label><textarea id="e-note" rows="3">${esc(it.note||'')}</textarea>
+ <div class="row"><button class="go" id="e-save">Save changes</button><button data-lab="i">Show its label</button><button class="warn" id="e-del">Delete</button></div></div>`}
+function locView(l){const its=I.filter(i=>i.loc===l.id),here=its.filter(i=>i.status==='home').length;
+ return`<div class="card"><p><a href="#" data-back>← Inventory</a></p><p><span class="code" style="font-size:16px">${esc(l.code)}</span> <span class="muted">${esc(l.zone)}</span></p><h2>${esc(l.name)}</h2>
+ <p class="muted">Checklist for this spot. Tick what is actually here. Last audited ${ago((M.audit||{})[l.id])}.</p><div class="prog"><i style="width:${its.length?here/its.length*100:0}%"></i></div><p class="small muted">${here} of ${its.length} in place</p>
+ ${its.map(i=>`<label class="check"><input type="checkbox" data-here="${esc(i.id)}" ${i.status==='home'?'checked':''}><span><b style="font-weight:600">${esc(i.name)}</b>${i.qty>1?` ×${i.qty}`:''} <span class="code">${esc(i.code)}</span></span><span class="st ${i.status}">${ST[i.status]}</span></label>`).join('')||'<p class="muted">No gear assigned to this spot yet.</p>'}
+ <div class="row"><button class="go" id="audit">Done checking this spot</button><button data-lab="l">Show its label</button></div>
+ <details><summary class="small muted" style="cursor:pointer;padding:8px 0">Edit this spot</summary><div class="form"><label>Name<input id="l-name" value="${esc(l.name)}"></label><label>Zone<input id="l-zone" value="${esc(l.zone)}" list="zl"></label></div><div class="row"><button id="l-save">Save</button><button class="warn" id="l-del">Delete spot</button></div></details></div>`}
+function resetView(){const r=M.reset||(M.reset={tasks:RESET0,done:{},last:0}),n=r.tasks.filter((t,i)=>r.done[i]).length,au=M.audit||{};
+ const ls=[...L].sort((a,b)=>(au[a.id]||0)-(au[b.id]||0));
+ return`<div class="zones"><section class="zone"><header><h3>After-shoot reset</h3><span class="muted small">Last done ${ago(r.last)}</span></header><div class="loc">
+ <div class="prog"><i style="width:${r.tasks.length?n/r.tasks.length*100:0}%"></i></div><p class="small muted">${n} of ${r.tasks.length} · about 10 minutes</p>
+ ${r.tasks.map((t,i)=>`<label class="check"><input type="checkbox" data-task="${i}" ${r.done[i]?'checked':''}><span>${esc(t)}</span><button class="small" data-rm="${i}" aria-label="Remove task" style="min-height:36px;padding:4px 10px">×</button></label>`).join('')}
+ <div class="row"><input id="newtask" placeholder="Add a step" style="flex:1 1 200px"><button id="addtask">Add</button></div><div class="row"><button class="go" id="finish" ${n?'':'disabled'}>Finish reset</button></div></div></section>
+ <section class="zone"><header><h3>Weekly audit</h3><span class="muted small">Oldest first</span></header><div class="loc"><p class="small muted">Walk the room once a week. Scan or tap each spot and tick what is there.</p><ul class="items">${ls.map(l=>`<li><span class="code">${esc(l.code)}</span><a href="#l-${esc(l.id)}">${esc(l.name)}</a><span class="small ${!au[l.id]||Date.now()-au[l.id]>7*864e5?'':'muted'}" style="${!au[l.id]||Date.now()-au[l.id]>7*864e5?'color:var(--red)':''}">${ago(au[l.id])}</span></li>`).join('')||'<li><span></span><span class="muted">Add spots first</span><span></span></li>'}</ul></div></section></div>`}
+let labSel='all';
+function labelsView(){const opts=[['all','Everything'],['locs','Spots only'],['items','Gear only']].concat(L.map(l=>['l:'+l.id,'Gear in '+l.code+' '+l.name]));
+ const list=labelList();
+ return`<div class="row"><label class="small muted" style="flex:1 1 260px">Which labels<select id="labsel">${opts.map(([v,t])=>`<option value="${esc(v)}" ${v===labSel?'selected':''}>${esc(t)}</option>`).join('')}</select></label><button class="go" id="dl" hidden>Download printable sheet</button><button id="cp">Copy sheet</button></div>
+ <p class="small muted">${list.length} labels. The sheet is laid out 3 across for 1 × 2⅝ inch address labels (Avery 5160 or similar); open it in a browser and print at 100%. Scanning a label with your phone camera opens that item or spot here.</p>
+ ${BASE.endsWith('PENDING')?'<p class="small" style="color:var(--red)">Labels can be scanned once this page has its address.</p>':''}
+ <div class="sheet">${list.map(x=>`<div class="lab">${qrSvg(x.url)}<div><span class="c">${esc(x.code)}</span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></div></div>`).join('')}</div>`}
+function labelList(){const L2=L.map(l=>({code:l.code,name:l.name,sub:l.zone,url:linkFor('l',l.id)})),I2=I.map(i=>({code:i.code,name:i.name,sub:'Home: '+(locOf(i.loc)?.code||'none'),url:linkFor('i',i.id)}));
+ if(labSel==='locs')return L2;if(labSel==='items')return I2;if(labSel.startsWith('l:'))return I2.filter((x,k)=>I[k].loc===labSel.slice(2));return L2.concat(I2)}
+function sheetHTML(){return`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Studio labels</title><style>@page{size:letter;margin:.5in .19in}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(3,2.625in);grid-auto-rows:1in;column-gap:.125in}.l{display:flex;gap:.08in;align-items:center;padding:.06in .1in;overflow:hidden}.l svg{width:.86in;height:.86in;flex:none}.c{font:bold 11pt monospace}.n{font-size:9pt;line-height:1.15}.s{font-size:7pt;color:#555}</style></head><body><div class="g">${labelList().map(x=>`<div class="l">${qrSvg(x.url)}<div><div class="c">${esc(x.code)}</div><div class="n">${esc(x.name)}</div><div class="s">${esc(x.sub)}</div></div></div>`).join('')}</div></body></html>`}
+function addView(){return`<div class="zones"><section class="zone"><header><h3>Add a spot</h3></header><div class="loc"><p class="small muted">A shelf, bin, drawer, case or corner where things live.</p><div class="form"><label>Name<input id="n-lname" placeholder="e.g. Top shelf, left"></label><label>Zone<input id="n-zone" list="zl" placeholder="e.g. Gear wall"></label></div><button class="go" id="n-ladd">Add spot</button></div></section>
+ <section class="zone"><header><h3>Add gear</h3></header><div class="loc"><div class="form"><label>Name<input id="n-name" placeholder="e.g. Aputure 600d"></label><label>Category<input id="n-cat" list="cl" placeholder="e.g. Lighting"></label><label>Quantity<input id="n-qty" type="number" min="1" value="1"></label><label>Home spot<select id="n-loc">${L.map(l=>`<option value="${esc(l.id)}">${esc(l.code+' · '+l.name)}</option>`).join('')||'<option value="">Add a spot first</option>'}</select></label></div><button class="go" id="n-add">Add gear</button><p class="small muted">Tip: add the batch you are holding, then print just that spot's labels.</p></div></section></div>
+ <datalist id="cl">${[...new Set(I.map(i=>i.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`}
+
+function render(){
+ tally();$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab&&!route));
+ $('#banner').innerHTML=sample?`<div class="banner"><p><b>This is an example studio.</b> Start your own to save it and sync it between your phone and computer.</p><button class="go" id="s-ex">Start from this example</button><button id="s-empty">Start empty</button></div>`:'';
+ if(sample){$('#s-ex').onclick=()=>start(true);$('#s-empty').onclick=()=>start(false)}
+ const [k,id]=route.split(/-(.*)/s);const it=k==='i'&&I.find(x=>x.id===id),lo=k==='l'&&L.find(x=>x.id===id);
+ $('#view').innerHTML=(it?itemView(it):lo?locView(lo):tab==='reset'?resetView():tab==='labels'?labelsView():tab==='add'?addView():inv())+`<datalist id="zl">${zones().map(z=>`<option value="${esc(z)}">`).join('')}</datalist>`;
+ bind(it,lo)}
+function bind(it,lo){
+ $$('[data-back]').forEach(a=>a.onclick=e=>{e.preventDefault();location.hash='';route='';render()});
+ $$('[data-clear]').forEach(b=>b.onclick=()=>{stat='';filter='';$('#q').value='';render()});
+ if(it){$$('[data-st]').forEach(b=>b.onclick=()=>{it.status=b.dataset.st;if(it.status==='home')it.checked=Date.now();saveItem(it);toast(ST[it.status])});
+  $('#e-save').onclick=()=>{it.name=$('#e-name').value.trim()||it.name;it.cat=$('#e-cat').value.trim();it.qty=Math.max(1,parseInt($('#e-qty').value)||1);it.loc=$('#e-loc').value;it.note=$('#e-note').value;saveItem(it);toast('Saved')};
+  $('#e-del').onclick=()=>confirmBox(`Delete ${it.name}?`,()=>{delItem(it);location.hash='';route='';render()})}
+ if(lo){$$('[data-here]').forEach(c=>c.onchange=()=>{const x=I.find(i=>i.id===c.dataset.here);x.status=c.checked?'home':'missing';if(c.checked)x.checked=Date.now();saveItem(x)});
+  $('#audit').onclick=()=>{(M.audit=M.audit||{})[lo.id]=Date.now();I.filter(i=>i.loc===lo.id&&i.status==='home').forEach(i=>{i.checked=Date.now();saveItem(i)});saveMeta();toast(lo.name+' checked')};
+  $('#l-save').onclick=()=>{lo.name=$('#l-name').value.trim()||lo.name;lo.zone=$('#l-zone').value.trim()||'Other';saveLoc(lo);toast('Saved')};
+  $('#l-del').onclick=()=>confirmBox(`Delete ${lo.name}? Gear there will have no home spot.`,()=>{delLoc(lo);location.hash='';route='';render()})}
+ $$('[data-lab]').forEach(b=>b.onclick=()=>{const x=it||lo,k=it?'i':'l';$('#df').innerHTML=`<h3>${esc(x.code)}</h3><div class="lab" style="margin:12px 0">${qrSvg(linkFor(k,x.id))}<div><span class="c">${esc(x.code)}</span><b>${esc(x.name)}</b></div></div><p class="small muted">Write the code on tape if you have no printer; typing it in search finds it too.</p><div class="row"><button class="go">Close</button></div>`;$('#dlg').showModal()});
+ const r=M.reset;
+ $$('[data-task]').forEach(c=>c.onchange=()=>{r.done[c.dataset.task]=c.checked;saveMeta()});
+ $$('[data-rm]').forEach(b=>b.onclick=e=>{e.preventDefault();r.tasks.splice(+b.dataset.rm,1);r.done={};saveMeta()});
+ if($('#addtask'))$('#addtask').onclick=()=>{const v=$('#newtask').value.trim();if(v){r.tasks.push(v);saveMeta()}};
+ if($('#finish'))$('#finish').onclick=()=>{r.last=Date.now();r.done={};saveMeta();toast('Reset logged. Nice.')};
+ if($('#labsel'))$('#labsel').onchange=e=>{labSel=e.target.value;render()};
+ if($('#dl')){$('#dl').hidden=!downloads;$('#dl').onclick=async()=>{try{await downloads.save({filename:'studio-labels.html',data:sheetHTML()});toast('Saved')}catch(e){toast('Download was declined')}}}
+ if($('#cp'))$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(sheetHTML());toast('Sheet copied. Paste into a .html file to print.')}catch(e){toast('Copy was blocked')}};
+ if($('#n-ladd'))$('#n-ladd').onclick=()=>{const name=$('#n-lname').value.trim();if(!name)return toast('Give the spot a name');const zone=$('#n-zone').value.trim()||'Other',zi=zones().indexOf(zone),letter=String.fromCharCode(65+(zi<0?zones().length:zi)%26),num=L.filter(l=>(l.zone||'Other')===zone).length+1;
+  const l={id:uid(),name,zone,code:'L-'+letter+num,note:''};if(L.some(x=>x.code===l.code))l.code='L-'+letter+num+'-'+(M.nextLoc++);L.push(l);saveLoc(l);saveMeta();toast('Added '+l.code)};
+ if($('#n-add'))$('#n-add').onclick=()=>{const name=$('#n-name').value.trim();if(!name)return toast('Give it a name');M.nextItem=M.nextItem||I.length+1;
+  const it2={id:uid(),name,cat:$('#n-cat').value.trim(),qty:Math.max(1,parseInt($('#n-qty').value)||1),loc:$('#n-loc').value,code:'G-'+String(M.nextItem++).padStart(3,'0'),status:'home',note:'',checked:Date.now(),updated:Date.now()};I.push(it2);saveItem(it2);saveMeta();toast('Added '+it2.code);$('#n-name').focus()};
+}
+function confirmBox(msg,yes){$('#df').innerHTML=`<p>${esc(msg)}</p><div class="row"><button value="no">Cancel</button><button value="yes" class="warn" id="yes">Delete</button></div>`;$('#dlg').showModal();$('#yes').onclick=()=>setTimeout(yes)}
+
+$$('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;route='';stat='';if(location.hash)history.replaceState(null,'',location.pathname+location.search);render()});
+$('#q').oninput=e=>{const v=e.target.value.trim();filter=v;const hit=v.length>=4&&(I.find(i=>i.code.toLowerCase()===v.toLowerCase())||L.find(l=>l.code.toLowerCase()===v.toLowerCase()));
+ if(hit){location.hash=(hit.loc!==undefined&&hit.status?'i-':'l-')+hit.id;return}route='';tab='inv';render()};
+const go=()=>{route=location.hash.slice(1);render();scrollTo(0,0)};addEventListener('hashchange',go);
+let downloads=null;
+route=location.hash.slice(1);render();
+
+/* connect storage */
+(async()=>{
+ const use=n=>(window.claude?.use?.(n)??Promise.resolve(null)).catch(()=>null);
+ const [d,dl]=await Promise.all([use('db'),use('downloads')]);db=d;downloads=dl;
+ if(!db){try{const s=JSON.parse(localStorage.getItem('inv')||'null');if(s){L=s.L;I=s.I;M=s.M;sample=false}}catch(e){}render();return}
+ let got={i:0,l:0,m:0};const timer=setTimeout(()=>toast('Still connecting to your saved inventory…'),10000);
+ const done=()=>{if(got.i&&got.l&&got.m){clearTimeout(timer);render()}};
+ db.collection('items').onSnapshot(s=>{if(s.size){I=s.docs.map(x=>structuredClone(x.data()));sample=false}else if(!sample)I=[];got.i=1;done()},()=>{got.i=1;done()});
+ db.collection('locs').onSnapshot(s=>{if(s.size){L=s.docs.map(x=>structuredClone(x.data()));sample=false}else if(!sample)L=[];got.l=1;done()},()=>{got.l=1;done()});
+ db.doc('meta/state').onSnapshot(s=>{if(s.exists){M=structuredClone(s.data());sample=false}got.m=1;done()},()=>{got.m=1;done()});
+})();
+}
+</script>
+</body>
+</html>
