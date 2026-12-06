@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CRM">
 <title>Audion CRM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
@@ -23,6 +27,7 @@ button:hover{border-color:var(--mute)}button:focus-visible,input:focus-visible,s
 button.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:600}
 button.sm{min-height:36px;padding:5px 10px;font-size:14px}
 button.ghost{border-color:transparent;background:none}
+a.btn{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 10px;font-size:14px;min-height:36px;text-decoration:none;color:inherit}
 button:disabled{opacity:.5;cursor:default}
 input,select,textarea{font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%;min-height:44px}
 textarea{min-height:120px;resize:vertical}
@@ -33,6 +38,8 @@ header h1{font-size:22px;font-weight:700}header h1 span{color:var(--g)}
 nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
 nav a{padding:10px 14px;border-radius:8px;text-decoration:none;color:var(--mute);font-weight:500}
 nav a.on{background:var(--mist);color:var(--gink)}
+nav svg{display:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
 .hdr-act{display:flex;gap:8px;flex-wrap:wrap}
 .band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
@@ -97,6 +104,25 @@ td.d{white-space:nowrap}
 @media(max-width:600px){.pp{grid-template-columns:minmax(0,1fr)}.pp .acts{justify-content:flex-start}}
 @media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.acts{justify-content:flex-start}.g2{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+@media(max-width:760px){
+ header{position:sticky;top:0;z-index:15;background:var(--bg);flex-wrap:nowrap;justify-content:space-between;gap:8px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+ header h1{font-size:19px;white-space:nowrap}
+ .hdr-act{flex-wrap:nowrap}.hdr-act button{min-height:40px;padding:6px 12px;font-size:15px}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:16;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:4px 4px max(6px,env(safe-area-inset-bottom))}
+ nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;border-radius:10px;min-height:52px;justify-content:center}
+ nav a.on{background:none;color:var(--g)}nav a.on svg{stroke-width:2.3}
+ nav svg{display:block}
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .ov{padding:0;align-items:stretch;z-index:25}
+ .modal{border-radius:0;min-height:100%;padding:18px 16px calc(24px + env(safe-area-inset-bottom));box-shadow:none}
+ .modal h2{font-size:22px}
+ .mfoot{position:sticky;bottom:0;background:var(--bg);margin:16px -16px calc(-24px - env(safe-area-inset-bottom));padding:10px 16px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+ .board{grid-auto-columns:82vw;scroll-snap-type:x mandatory;margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}
+ .col{scroll-snap-align:start}
+ .band{padding-inline:16px}
+ .tools input{max-width:none;flex:1 1 100%}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -104,11 +130,11 @@ td.d{white-space:nowrap}
 <header>
   <h1>Audion <span>CRM</span></h1>
   <nav>
-    <a href="#today" data-v="today">Today</a>
-    <a href="#prospects" data-v="prospects">Prospects</a>
-    <a href="#pipeline" data-v="pipeline">Pipeline</a>
-    <a href="#contacts" data-v="contacts">Contacts</a>
-    <a href="#find" data-v="find">Find new</a>
+    <a href="#today" data-v="today"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Today</span></a>
+    <a href="#prospects" data-v="prospects"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg><span>Prospects</span></a>
+    <a href="#pipeline" data-v="pipeline"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="4.5" height="16" rx="1"/><rect x="9.75" y="4" width="4.5" height="11" rx="1"/><rect x="16" y="4" width="4.5" height="7" rx="1"/></svg><span>Pipeline</span></a>
+    <a href="#contacts" data-v="contacts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span>Contacts</span></a>
+    <a href="#find" data-v="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><span>Find new</span></a>
   </nav>
   <div class="hdr-act">
     <button id="syncBtn" title="Update last-contact dates from Gmail">Sync Gmail</button>
@@ -185,7 +211,7 @@ const OPEN=['Inquiry','Scoping','Proposal sent'];
 const ME='@audionllc.com';
 const C=new Map(),D=new Map(),P=new Map();
 const PSTAGES=['To contact','Reached out','Talking','Proposal','Won','Not now'];
-const PST=[['todo','Not contacted'],['sent','Sent'],['replied','Replied'],['meeting','Meeting'],['nofit','Not a fit']];
+const PST=[['todo','Not contacted'],['conn','Connection sent'],['acc','Connected'],['sent','Message sent'],['replied','Replied'],['meeting','Meeting'],['nofit','Not a fit']];
 const WONST=['Booked','In production','Delivered'];
 const FMTS=['Single video','Package','Yearly plan'];
 const STEPS=[['scope','Scope signed and deposit in'],['brief','Brief or script approved'],['shoot','Shoot'],['cut','First cut sent'],['feedback','Client feedback in'],['revisions','Revisions done'],['final','Final delivered'],['invoice','Invoice sent'],['paid','Client paid']];
@@ -281,9 +307,12 @@ function renderToday(){
       return `<div class="row"><div class="who" data-deal="${esc(id)}"><b>${esc(c?name(c):d.company||'No contact')}</b> <span class="chip Client">Delivered</span><div class="meta">${esc(d.title||'')}${c&&c.company?' · '+esc(c.company):''}</div></div>
       <div class="acts">${c?`<button class="sm" data-rmail="${esc(id)}">Draft request</button>`:''}<button class="sm" data-rev="${esc(id)}" data-rv="asked">Asked</button><button class="sm" data-rev="${esc(id)}" data-rv="got">Got one</button><button class="sm ghost" data-rev="${esc(id)}" data-rv="skip">Skip</button></div></div>`}).join('')||'<div class="empty">No reviews to ask for right now.</div>'}
       <div class="tools" style="margin:12px 0 0"><input id="revUrl" style="flex:1" placeholder="Paste your Google review link (Business Profile → Ask for reviews)" value="${esc(S.reviewUrl||'')}"><button type="button" class="sm" id="revSave">Save link</button></div></div>`:'')+
+    (()=>{const L=liConn();if(!L.length)return '';return `<div class="sec"><h3>LinkedIn connections <small>${L.length}</small></h3><p class="why">Connected people are ready for a short message. Requests still unanswered after a week: send an InMail if they're worth it, or let it go.</p>${L.map(({pid,p,i,x,st})=>{const u=safeUrl(x.link);
+      return `<div class="row"><div class="who" data-p="${esc(pid)}"><b>${esc(String(x.name||'Unnamed').replace(/,.*$/,''))}</b> <span class="chip">${st==='acc'?'Connected':'No answer'}</span><div class="meta">${esc(p.company||'')}${x.role?' · '+esc(x.role):''} · ${st==='acc'?'send a short message':`<span class="late">request sent ${esc(ago(x.connAt))}</span>`}</div></div>
+      <div class="acts">${u?`<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">Open profile</a>`:''}${x.note?`<button class="sm" data-copy="${esc(pid)}|${i}">Copy note</button>`:''}${st==='conn'?`<button class="sm" data-pset="${esc(pid)}|${i}|acc">Accepted</button><button class="sm" data-pset="${esc(pid)}|${i}|sent">Sent InMail</button><button class="sm ghost" data-pset="${esc(pid)}|${i}|nofit">Let go</button>`:`<button class="sm" data-pset="${esc(pid)}|${i}|sent">Message sent</button>`}</div></div>`}).join('')}</div>`})()+
     (P.size?sec('New clients: next steps due','Outreach to companies on your Prospects list.',pdue,([id,p])=>`<div class="row"><div class="who" data-p="${esc(id)}"><b>${esc(p.company)}</b> <span class="chip">${esc(p.stage)}</span><div class="meta">${esc(p.nextAction||'Set a next step')} · <span class="late">due ${esc(nice(p.nextDate))}</span></div></div><div class="acts"><button class="sm" data-p="${esc(id)}">Open</button><button class="sm" data-pdone="${esc(id)}">Done</button><button class="sm ghost" data-psnz="${esc(id)}">Snooze 1 wk</button></div></div>`,'No prospecting steps due.'):'')+
     (()=>{if(!P.size)return'';const wk=weekReached(),ready=[...P.values()].filter(pactive).flatMap(p=>p.people||[]).filter(x=>(x.status||'todo')==='todo'&&x.note).length;
-      return `<div class="callout"><b>${wk} of ${esc(S.weekly)} new people reached this week.</b> ${ready?`${ready} people have a LinkedIn note written and ready to send.`:''} <a href="#prospects">Open Prospects</a></div>`})();
+      return `<div class="callout"><b>${wk} of ${esc(S.weekly)} new people reached this week.</b> ${ready?`${ready} people have a LinkedIn note written and ready to send. Send the connection request first, then mark them <b>Connection sent</b>.`:''} <a href="#prospects">Open Prospects</a></div>`})();
 }
 function reviewsDue(){return [...D].filter(([,d])=>d.stage==='Delivered'&&!d.review&&(!d.reviewDue||d.reviewDue<=today())).sort((a,b)=>(a[1].reviewDue||'')<(b[1].reviewDue||'')?-1:1)}
 function setReview(id,v){const d=D.get(id);if(!d)return;put('deals',id,{review:v,reviewDate:today()},true);const c=C.get(d.contactId);
@@ -303,12 +332,14 @@ function applySteps(id,d,steps,stage,newly){let st=stage;const got=k=>steps.some
   const c=C.get(d.contactId);if(c&&newly.length)put('contacts',d.contactId,{log:[...newly.map(x=>({d:today(),t:`"${d.title}": ${x.t}`})),...(c.log||[])].slice(0,150)},true);
   if(st!==d.stage)setStage(id,st,{steps});else put('deals',id,{steps},true)}
 function bonusYTD(){const yr=String(new Date().getFullYear());return [...D.values()].filter(d=>WONST.includes(d.stage)&&String(d.won||d.created||'').startsWith(yr)).reduce((s,d)=>s+(+d.value||0)*rateOf(d)/100,0)}
-function weekReached(){const t=plus(-7);let n=0;for(const p of P.values())for(const x of p.people||[])if(x.sentAt&&x.sentAt>t)n++;return n}
+function liConn(){const o=[];for(const[pid,p]of P){if(!pactive(p))continue;(p.people||[]).forEach((x,i)=>{const st=x.status;if(st==='acc'||(st==='conn'&&x.connAt&&since(x.connAt)>=7))o.push({pid,p,i,x,st})})}
+  return o.sort((a,b)=>a.st===b.st?((a.x.connAt||'')<(b.x.connAt||'')?-1:1):a.st==='acc'?-1:1)}
+function weekReached(){const t=plus(-7);let n=0;for(const p of P.values())for(const x of p.people||[]){const f=x.connAt||x.sentAt;if(f&&f>t)n++}return n}
 const safeUrl=u=>/^https:\/\//.test(String(u||''))?String(u):'';
 function personRow(id,x,i){
   const u=safeUrl(x.link),st=x.status||'todo';
   return `<div class="pp"><div><b>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.name||'Unnamed')}</a>`:esc(x.name||'Unnamed')}</b>${x.first&&st==='todo'?'<span class="start">START HERE</span>':''}
-  <div class="meta">${esc(x.role||'')}${x.sentAt&&st==='sent'?' · sent '+esc(nice(x.sentAt)):''}</div></div>
+  <div class="meta">${esc(x.role||'')}${x.sentAt&&st==='sent'?' · sent '+esc(nice(x.sentAt)):''}${x.connAt&&st==='conn'?' · request sent '+esc(nice(x.connAt))+(since(x.connAt)>=7?' · <span class="late">not accepted yet</span>':''):''}</div></div>
   <div class="acts"><select data-pst="${esc(id)}|${i}" aria-label="Status for ${esc(x.name)}">${PST.map(([k,l])=>`<option value="${k}" ${k===st?'selected':''}>${l}</option>`).join('')}</select>
   ${x.note?`<button class="sm" data-copy="${esc(id)}|${i}">Copy note</button>`:''}${x.email?`<button class="sm" data-pmail="${esc(id)}|${i}">Draft email</button>`:''}</div></div>`;
 }
@@ -479,7 +510,7 @@ function prospectForm(id){
   <div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Save</button></div></div></form>`);
   peRender();
   $('#peList').addEventListener('input',e=>{const k=e.target.dataset.pe;if(!k)return;const[i,f]=k.split('|');pe[+i][f]=e.target.value;if(f==='note')$('#pec'+i).textContent=e.target.value.length+'/300'});
-  $('#peList').addEventListener('change',e=>{const k=e.target.dataset.pe;if(!k)return;const[i,f]=k.split('|');pe[+i][f]=e.target.value;if(f==='status'&&e.target.value==='sent'&&!pe[+i].sentAt)pe[+i].sentAt=today()});
+  $('#peList').addEventListener('change',e=>{const k=e.target.dataset.pe;if(!k)return;const[i,f]=k.split('|');pe[+i][f]=e.target.value;if(f==='status'&&e.target.value==='sent'&&!pe[+i].sentAt)pe[+i].sentAt=today();if(f==='status'&&e.target.value==='conn'&&!pe[+i].connAt)pe[+i].connAt=today()});
   $('#peList').addEventListener('click',e=>{const r=e.target.closest('[data-perm]');if(r){pe.splice(+r.dataset.perm,1);peRender()}});
   $('#peAdd').onclick=()=>{pe.push({name:'',role:'',link:'',email:'',status:'todo',note:''});peRender()};
   $('#cancel').onclick=closeM;
@@ -492,12 +523,14 @@ function prospectForm(id){
 }
 function setPStatus(id,i,v){
   const p=P.get(id);if(!p)return;const ppl=JSON.parse(JSON.stringify(p.people||[]));const x=ppl[i];if(!x)return;
-  x.status=v;if(v==='sent'&&!x.sentAt)x.sentAt=today();
+  x.status=v;if(v==='sent'&&!x.sentAt)x.sentAt=today();if(v==='conn'&&!x.connAt)x.connAt=today();if(v==='acc'&&!x.accAt)x.accAt=today();
   const patch={people:ppl,log:logEntry(p,`${x.name||'Someone'}: ${PST.find(s=>s[0]===v)[1]}`)};
   if(v==='sent'){if(p.stage==='To contact')patch.stage='Reached out';if(!p.nextDate||p.nextDate<=today()){patch.nextDate=plus(7);patch.nextAction='Follow up with anyone who hasn\'t replied'}}
+  if(v==='conn'){if(p.stage==='To contact')patch.stage='Reached out';if(!p.nextDate||p.nextDate<=today()){patch.nextDate=plus(7);patch.nextAction='See who accepted your LinkedIn requests'}}
+  if(v==='acc'){if(p.stage==='To contact')patch.stage='Reached out';patch.nextDate=today();patch.nextAction=`Message ${String(x.name||'them').replace(/,.*$/,'')} on LinkedIn now that you're connected`}
   if(v==='replied'||v==='meeting'){if(['To contact','Reached out'].includes(p.stage))patch.stage='Talking';if(v==='replied'){patch.nextDate=today();patch.nextAction=`Answer ${x.name} and ask for a 15-minute call`}}
   put('prospects',id,patch,true);
-  toast(v==='sent'?'Marked sent. Follow-up set for a week from now.':v==='replied'?'They replied! Reply today: it\'s on your call sheet.':'Updated');
+  toast(v==='conn'?'Connection request logged. If they haven\'t accepted in a week, Today will suggest InMail.':v==='acc'?'Connected! Send them a short message while it\'s fresh.':v==='sent'?'Marked sent. Follow-up set for a week from now.':v==='replied'?'They replied! Reply today: it\'s on your call sheet.':'Updated');
 }
 function wonForm(id){
   const p=P.get(id);if(!p)return;const ppl=(p.people||[]).filter(x=>x.name);
@@ -637,9 +670,9 @@ function liContact(id,o){ // o:{msgs:[{d,dir,t}],url,via}
 function liPeople(hits){ // hits: Map pid -> [{i,sent,reply,replyD}]
   let n=0;for(const[pid,L]of hits){const p=P.get(pid);if(!p)continue;const ppl=JSON.parse(JSON.stringify(p.people||[]));const lg=[];const patch={};
     for(const h of L){const x=ppl[h.i];if(!x)continue;const st=x.status||'todo';
-      if(h.reply&&['todo','sent'].includes(st)){x.status='replied';if(!x.sentAt&&h.sent)x.sentAt=h.sent;lg.push(`${x.name||'Someone'}: replied on LinkedIn`);
+      if(h.reply&&['todo','conn','acc','sent'].includes(st)){x.status='replied';if(!x.sentAt&&h.sent)x.sentAt=h.sent;lg.push(`${x.name||'Someone'}: replied on LinkedIn`);
         if(['To contact','Reached out'].includes(p.stage))patch.stage='Talking';if(since(h.replyD)<=14){patch.nextDate=today();patch.nextAction=`Answer ${x.name} and ask for a 15-minute call`}n++}
-      else if(h.sent&&st==='todo'){x.status='sent';x.sentAt=h.sent;lg.push(`${x.name||'Someone'}: sent on LinkedIn`);
+      else if(h.sent&&['todo','conn','acc'].includes(st)){x.status='sent';x.sentAt=h.sent;lg.push(`${x.name||'Someone'}: sent on LinkedIn`);
         if(p.stage==='To contact')patch.stage='Reached out';if(!p.nextDate||p.nextDate<=today()){patch.nextDate=addD(h.sent,7)<today()?today():addD(h.sent,7);patch.nextAction='Follow up with anyone who hasn\'t replied'}n++}}
     if(lg.length){let log=p.log||[];for(const t of lg)log=[{d:today(),t},...log];put('prospects',pid,{...patch,people:ppl,log:log.slice(0,150)},true)}}
   return n}
@@ -735,6 +768,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.f){ftype=t.dataset.f;renderContacts()}
 });
 $('#q').addEventListener('input',renderContacts);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pset]');if(!t)return;const[id,i,v]=t.dataset.pset.split('|');setPStatus(id,+i,v)});
 document.addEventListener('change',e=>{const k=e.target.dataset?.pst;if(!k)return;const[id,i]=k.split('|');setPStatus(id,+i,e.target.value)});
 $('#addProsp').onclick=()=>prospectForm(null);
 $('#addBtn').onclick=()=>contactForm(null);
