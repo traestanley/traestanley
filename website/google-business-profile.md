@@ -5,10 +5,11 @@
 - **Business name:** Audion LLC (match the Austin listing exactly; no city or keywords in the name)
 - **Account:** add Houston as a second location in the same Business Profile account as the Austin listing, and have the account owner make you the owner or manager of the Houston location. The company keeps both listings under one roof, and you run Houston's day to day. Its own address and phone number keep Google from treating it as a duplicate of Austin.
 - **Main category:** Video production service
-- **More categories:** Video editing service; Recording studio (only if clients can visit the Houston podcast studio)
-- **Phone:** a local Houston number (713/832). Don't use the (877) number: the Austin listing uses it too.
+- **More categories:** Video editing service; Recording studio (clients come to the Westline studio for podcasts and shoots)
+- **Phone:** a local Houston number (713/832) that rings where you are. Don't use the (877) number: the Austin listing uses it too.
 - **Website:** https://www.audion.energy
-- **Address:** 6128 Westline Dr, Houston, TX 77036 (add a suite number if you have one). Show the address if clients can visit; if not, hide it and list a service area: Houston, Katy, Sugar Land, The Woodlands, Pasadena, Baytown, Pearland, Conroe
+- **Address:** 6128 Westline Dr, Houston, TX 77036, shown on the listing (add a suite number if you have one). You're there most days shooting, so this is a staffed location clients can visit. Also add a service area for on-location shoots: Houston, Katy, Sugar Land, The Woodlands, Pasadena, Baytown, Pearland, Conroe.
+- **Hours:** the days and times you're usually in the office. Add a note in the description or a post that on-location shoots are by appointment.
 
 ## Business description (617 of 750 characters)
 
