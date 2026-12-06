@@ -1,0 +1,48 @@
+# Hashmark Heroes
+
+An original 8-bit football game for phones and desktop browsers. You call the plays, guess the blitz, and run a franchise.
+
+## What's in it
+
+- **Tecmo-style play calling.** Each team carries an 8-play playbook picked from a library of **60 plays** (36 passes and 24 runs across 5 formations). On defense you pick from the *offense's* 8 plays. Guess right and your blitz always gets home: rushers ignore blocks and defensive backs jump the routes.
+- **Swap plays and players.** You can edit your playbook, reorder your depth chart, cut players, draft rookies, and sign from a free-agent pool of **48 players** every off-season.
+- **Franchise mode capped at 20 seasons.** Each season has a 14-game schedule and four-team playoffs. Players age, improve and retire. There's a salary cap, a 3-round draft, and season history with champions and MVPs.
+- **League-wide stats.** Every player in the league has stats tracked, whether a game is played or simulated: passing, rushing, receiving, tackles, sacks, interceptions and field goals. You get league leaders for the season and for careers.
+- **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
+- Rain and snow, three difficulty levels, four quarter lengths, touch controls and keyboard controls.
+
+## Play it
+
+Open `index.html` in a browser. Exhibition and franchise mode work offline, and the franchise saves on the device.
+
+### Wi-Fi multiplayer
+
+Browsers can't connect phone-to-phone on their own, so one computer on your network relays the game:
+
+```sh
+cd hashmark-heroes
+node server.js          # needs Node.js 18+, nothing to install
+```
+
+The server prints an address like `http://192.168.1.20:8080`. Open that address on both phones and tap **Play a friend on Wi-Fi**. One player hosts and the other joins with the 4-letter code.
+
+## Controls
+
+| | Keyboard | Touch |
+|---|---|---|
+| Move | Arrows / WASD | Drag on the left side of the screen |
+| A: pass, dive, break tackles (mash) | Z / Space | A button |
+| B: next receiver, switch defender | X | B button |
+| Throw to a specific receiver | – | Tap them |
+| Call play 1–8 | 1–8 | Tap a card |
+
+## Code
+
+The source lives in `src/`. `node build.js` combines it into the single-file `index.html`.
+
+- `data.js`: teams, player generation, ratings, and the 60-play library
+- `engine.js`: the on-field simulation (blocking, routes, coverage, tackling, the blitz rule)
+- `league.js`: schedule, play-by-play simulator for other games, stats, playoffs, off-season and the 20-season cap
+- `render.js`: the pixel-art field and players
+- `ui.js`: menus, franchise hub, play calling and controls
+- `net.js` and `server.js`: Wi-Fi play (the host's browser runs the game, the guest streams inputs)

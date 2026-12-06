@@ -1,0 +1,252 @@
+// ---------- league.js : franchise, schedule, sim engine, stats, offseason ----------
+const MAX_SEASONS = 20;
+const STAT_KEYS = ['gp','pa','pc','py','ptd','pint','ra','ry','rtd','rec','rcy','rctd','tk','sk','int','dtd','fga','fgm'];
+const SAVE_KEY = 'hashmark_heroes_franchise_v1';
+
+function newLeague(userTeam, opts) {
+  rng = RNG((opts.seed || Date.now()) & 0xffffffff); PID = 1;
+  const teams = TEAM_DEFS.map((d, i) => makeTeam(d, i, 64 + rng.norm(0, 3)));
+  const L = { v: 1, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
+    history: [], career: { w: 0, l: 0, t: 0, titles: 0, playoffs: 0 }, nextPid: PID };
+  startSeason(L);
+  return L;
+}
+function startSeason(L) {
+  const n = L.teams.length, ids = L.teams.map(t => t.id), weeks = [];
+  // circle method round robin, played twice (home/away swapped)
+  const arr = ids.slice();
+  for (let r = 0; r < n - 1; r++) {
+    const wk = []; for (let i = 0; i < n / 2; i++) { const a = arr[i], b = arr[n - 1 - i]; wk.push(r % 2 ? [a, b] : [b, a]); }
+    weeks.push(wk); arr.splice(1, 0, arr.pop());
+  }
+  const second = weeks.map(w => w.map(([h, a]) => [a, h]));
+  L.schedule = weeks.concat(second).map(w => w.map(([h, a]) => ({ h, a, hs: null, as: null })));
+  L.week = 0; L.phase = 'season'; L.stats = {}; L.standings = {};
+  for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
+  L.playoffs = null; L.offseason = null;
+  for (const t of L.teams) { fixDepth(t); for (const p of t.players) p.sal = salaryFor(p); }
+}
+function teamById(L, id) { return L.teams.find(t => t.id === id); }
+function userTeam(L) { return teamById(L, L.user); }
+function findPlayer(L, id) { for (const t of L.teams) { const p = t.players.find(x => x.id === id); if (p) return [p, t]; } return [null, null]; }
+
+// ---- record a finished game (box: pid -> stats) ----
+function recordGame(L, g, hs, as, box, isPlayoff) {
+  g.hs = hs; g.as = as;
+  if (!isPlayoff) {
+    const H = L.standings[g.h], A = L.standings[g.a];
+    H.pf += hs; H.pa += as; A.pf += as; A.pa += hs;
+    if (hs > as) { H.w++; A.l++; } else if (as > hs) { A.w++; H.l++; } else { H.t++; A.t++; }
+  }
+  // everyone who dressed gets a game played
+  for (const tid of [g.h, g.a]) for (const p of teamById(L, tid).players) { const s = L.stats[p.id] || (L.stats[p.id] = { team: tid }); s.gp = (s.gp || 0) + 1; s.team = tid; }
+  for (const pid in box) {
+    const s = L.stats[pid] || (L.stats[pid] = {}); const b = box[pid];
+    for (const k of STAT_KEYS) if (k !== 'gp' && b[k]) s[k] = (s[k] || 0) + b[k];
+  }
+  if (g.h === L.user || g.a === L.user) {
+    const us = g.h === L.user ? hs : as, them = g.h === L.user ? as : hs;
+    if (us > them) L.career.w++; else if (us < them) L.career.l++; else L.career.t++;
+  }
+}
+
+// ---- quick play-by-play sim, same clock model as the real game so stats line up ----
+function simGame(L, home, away, playoff) {
+  const T = [home, away], R = T.map(teamRatings), box = {}, score = [0, 0];
+  const st = (p, k, v) => { if (!p || p.temp) return; const s = box[p.id] || (box[p.id] = {}); s[k] = (s[k] || 0) + v; };
+  const qlen = L.qlen; let clock = qlen * 4, poss = rng() < 0.5 ? 0 : 1, x = 25, down = 1, togo = 10, half2 = false; const recv1 = poss;
+  const pickW = (arr, w) => { let s = w.reduce((a, b) => a + b, 0), r = rng() * s; for (let i = 0; i < arr.length; i++) { r -= w[i]; if (r <= 0) return arr[i]; } return arr[0]; };
+  const kickoff = to => { poss = to; x = rng() < 0.25 ? rng.int(18, 38) : 25; down = 1; togo = 10; };
+  const turnover = nx => { poss = 1 - poss; x = clamp(nx, 1, 99); down = 1; togo = Math.min(10, 100 - x); };
+  const scoreTD = () => { score[poss] += 6; if (rng() < 0.95) score[poss] += 1; kickoff(1 - poss); };
+  let ot = false;
+  for (let guard = 0; guard < 600; guard++) {
+    if (clock <= 0) {
+      if (score[0] !== score[1]) break;
+      if (ot && !playoff) break;
+      ot = true; clock = qlen; kickoff(rng() < 0.5 ? 0 : 1);
+    }
+    if (!half2 && !ot && clock <= qlen * 2) { half2 = true; kickoff(1 - recv1); }
+    const o = poss, d = 1 - o, Ro = R[o], Rd = R[d], Lo = Ro.L, Ld = Rd.L;
+    if (down === 4) {
+      const fd = 100 - x + 17;
+      if (fd <= 52 && x >= 60) {
+        const k = Lo.K[0], p = clamp(1.08 - (fd - 20) * 0.014 + (k.kck - 70) * 0.004, 0.03, 0.99);
+        st(k, 'fga', 1); clock -= 6;
+        if (rng() < p) { st(k, 'fgm', 1); score[o] += 3; kickoff(d); if (ot) break; } else turnover(Math.max(20, 100 - x));
+        continue;
+      }
+      if (!(togo <= 3 && x >= 40)) { const net = Math.round(rng.norm(34 + Lo.K[0].kck * 0.1, 5)); const land = x + net; turnover(land >= 100 ? 20 : 100 - land); clock -= 12; continue; }
+    }
+    const pass = rng() < (togo >= 7 ? 0.68 : togo <= 2 ? 0.35 : 0.52);
+    const guessed = rng() < 0.125;
+    let gain = 0, stop = false, td = false, carrier = null;
+    const tackler = () => pickW([Ld.LB[0], Ld.LB[1], Ld.S[0], Ld.CB[0], Ld.CB[1], Ld.DL[0], Ld.DL[1]], [5, 4, 3, 2.5, 2.5, 2, 2]);
+    if (pass) {
+      const qb = Lo.QB[0]; const sackP = 0.05 + (Rd.rush - Ro.pass) * 0.003 + (guessed ? 0.45 : 0);
+      if (rng() < sackP) { gain = -rng.int(3, 9); const t = pickW([Ld.DL[0], Ld.DL[1], Ld.LB[0]], [4, 4, 2]); st(t, 'sk', 1); st(t, 'tk', 1); }
+      else {
+        st(qb, 'pa', 1);
+        const r = pickW([Lo.WR[0], Lo.WR[1], Lo.TE[0], Lo.RB[0]], [ovr(Lo.WR[0]) * 1.3, ovr(Lo.WR[1]), ovr(Lo.TE[0]) * 0.8, ovr(Lo.RB[0]) * 0.5]);
+        const compP = clamp(0.68 + (qb.thr - 70) * 0.004 + (r.hnd - Rd.cover) * 0.003 - (guessed ? 0.15 : 0), 0.35, 0.85);
+        const intP = clamp(0.03 + (Rd.cover - qb.thr) * 0.0012, 0.01, 0.07);
+        const u = rng();
+        if (u < intP) {
+          const df = pickW([Ld.CB[0], Ld.CB[1], Ld.S[0], Ld.LB[1]], [3, 3, 3, 1]); st(qb, 'pint', 1); st(df, 'int', 1);
+          const spot = clamp(x + rng.int(5, 25), 1, 99); clock -= 7;
+          if (rng() < 0.04) { st(df, 'dtd', 1); poss = d; scoreTD(); if (ot) break; continue; }
+          turnover(100 - spot); continue;
+        } else if (u < intP + compP) {
+          gain = Math.round(8 + -Math.log(1 - rng()) * (12 + (r.spd - Rd.cover) * 0.1) + (r.pos === 'RB' ? -1 : 0));
+          if (rng() < 0.24) gain += rng.int(15, 65);
+          if (x + gain >= 100) { gain = 100 - x; td = true; }
+          st(qb, 'pc', 1); st(qb, 'py', gain); st(r, 'rec', 1); st(r, 'rcy', gain);
+          if (td) { st(qb, 'ptd', 1); st(r, 'rctd', 1); } else st(tackler(), 'tk', 1);
+          carrier = r;
+        } else { stop = true; }
+      }
+    } else {
+      carrier = rng() < 0.85 ? Lo.RB[0] : rng() < 0.6 ? Lo.QB[0] : (Lo.RB[0]);
+      gain = Math.round(rng.norm(7.5 + (Ro.run - Rd.runD) * 0.08 + (carrier.spd - 70) * 0.04, 4) - (guessed ? 5 : 0));
+      if (!guessed && rng() < 0.22) gain += rng.int(10, 65);
+      if (x + gain >= 100) { gain = 100 - x; td = true; }
+      st(carrier, 'ra', 1); st(carrier, 'ry', gain); if (td) st(carrier, 'rtd', 1); else st(tackler(), 'tk', 1);
+    }
+    clock -= 5 + (stop ? 0 : 14);
+    if (td) { scoreTD(); if (ot) break; continue; }
+    x += gain;
+    if (x <= 0) { score[d] += 2; if (ot) break; turnover(35); continue; }
+    if (gain >= togo) { down = 1; togo = Math.min(10, Math.ceil(100 - x)); }
+    else { down++; togo -= gain; if (down > 4) turnover(100 - x); }
+  }
+  return { hs: score[0], as: score[1], box };
+}
+
+// ---- week flow ----
+function userGameThisWeek(L) { const wk = L.schedule[L.week]; return wk ? wk.find(g => g.h === L.user || g.a === L.user) : null; }
+function simOtherGames(L, wk, isPlayoff) {
+  for (const g of wk) if (g.hs === null && g.h !== L.user && g.a !== L.user) {
+    const r = simGame(L, teamById(L, g.h), teamById(L, g.a), isPlayoff); recordGame(L, g, r.hs, r.as, r.box, isPlayoff);
+  }
+}
+function finishWeek(L) {
+  L.week++;
+  if (L.week >= L.schedule.length) startPlayoffs(L);
+}
+function sortedStandings(L) {
+  return L.teams.map(t => ({ t, s: L.standings[t.id] })).sort((a, b) => {
+    const pa = (a.s.w + a.s.t / 2), pb = (b.s.w + b.s.t / 2);
+    return pb - pa || (b.s.pf - b.s.pa) - (a.s.pf - a.s.pa) || b.s.pf - a.s.pf;
+  });
+}
+function startPlayoffs(L) {
+  const top = sortedStandings(L).slice(0, 4).map(x => x.t.id);
+  L.phase = 'playoffs';
+  L.playoffs = { round: 0, rounds: [[{ h: top[0], a: top[3], hs: null, as: null }, { h: top[1], a: top[2], hs: null, as: null }]], seeds: top };
+  if (top.includes(L.user)) L.career.playoffs++;
+}
+function currentPlayoffGames(L) { return L.playoffs.rounds[L.playoffs.round]; }
+function advancePlayoffs(L) {
+  const P = L.playoffs, games = P.rounds[P.round];
+  const winners = games.map(g => g.hs > g.as ? g.h : g.a);
+  if (winners.length === 1) {
+    P.champ = winners[0]; L.phase = 'awards';
+    if (P.champ === L.user) L.career.titles++;
+    closeSeason(L);
+  } else { P.round++; P.rounds.push([{ h: winners[0], a: winners[1], hs: null, as: null }]); }
+}
+
+// ---- leaders & awards ----
+const LEADER_CATS = [
+  { k: 'py', n: 'Passing yards', pos: ['QB'] }, { k: 'ptd', n: 'Passing TDs', pos: ['QB'] },
+  { k: 'ry', n: 'Rushing yards' }, { k: 'rtd', n: 'Rushing TDs' },
+  { k: 'rcy', n: 'Receiving yards' }, { k: 'rec', n: 'Receptions' }, { k: 'rctd', n: 'Receiving TDs' },
+  { k: 'tk', n: 'Tackles' }, { k: 'sk', n: 'Sacks' }, { k: 'int', n: 'Interceptions' }, { k: 'fgm', n: 'Field goals' },
+];
+function leaders(L, key, n, statsObj) {
+  const S = statsObj || L.stats, rows = [];
+  for (const pid in S) { const v = S[pid][key] || 0; if (v > 0) rows.push({ pid: +pid, v, s: S[pid] }); }
+  rows.sort((a, b) => b.v - a.v);
+  return rows.slice(0, n || 10).map(r => { const [p, t] = findPlayer(L, r.pid); return { ...r, p, t }; }).filter(r => r.p);
+}
+function mvpScore(s) { return (s.py || 0) * 0.04 + (s.ptd || 0) * 4 - (s.pint || 0) * 3 + (s.ry || 0) * 0.1 + (s.rtd || 0) * 6 + (s.rcy || 0) * 0.1 + (s.rctd || 0) * 6 + (s.sk || 0) * 4 + (s.int || 0) * 5 + (s.tk || 0) * 0.4; }
+function closeSeason(L) {
+  // awards
+  let mvp = null, best = -1; for (const pid in L.stats) { const v = mvpScore(L.stats[pid]); if (v > best) { best = v; mvp = +pid; } }
+  const lead = {}; for (const c of LEADER_CATS) { const top = leaders(L, c.k, 1)[0]; if (top) lead[c.k] = { name: top.p.first + ' ' + top.p.last, team: top.t.ab, v: top.v }; }
+  const [mp, mt] = findPlayer(L, mvp);
+  const us = L.standings[L.user];
+  L.history.push({ season: L.season, year: L.year, champ: teamById(L, L.playoffs.champ).ab, champName: teamById(L, L.playoffs.champ).city + ' ' + teamById(L, L.playoffs.champ).name,
+    mvp: mp ? mp.first + ' ' + mp.last + ' (' + mt.ab + ' ' + mp.pos + ')' : '-', rec: us.w + '-' + us.l + (us.t ? '-' + us.t : ''), lead,
+    madePlayoffs: L.playoffs.seeds.includes(L.user) });
+  // fold season stats into careers
+  for (const pid in L.stats) { const [p] = findPlayer(L, +pid); if (!p) continue; for (const k of STAT_KEYS) if (L.stats[pid][k]) p.car[k] = (p.car[k] || 0) + L.stats[pid][k]; p.car.seasons = (p.car.seasons || 0) + 1; }
+  L.lastStats = L.stats;
+}
+
+// ---- offseason: progression, retirement, draft, free agency ----
+function beginOffseason(L) {
+  if (L.season >= MAX_SEASONS) { L.phase = 'done'; return; }
+  const retired = [];
+  for (const t of L.teams) {
+    t.players = t.players.filter(p => {
+      p.age++;
+      const dev = p.age <= 24 ? rng.int(1, 6) + (p.pot > ovr(p) ? 2 : 0) : p.age <= 28 ? rng.int(-1, 3) : p.age <= 31 ? rng.int(-3, 1) : rng.int(-6, -1);
+      for (const k of Object.keys(POS_ATTR[p.pos])) p[k] = clamp(p[k] + dev + rng.int(-1, 1), 25, 99);
+      if (p.pos !== 'K') p.spd = clamp(p.spd - (p.age > 29 ? rng.int(0, 2) : 0), 25, 99);
+      p.sal = salaryFor(p);
+      const retire = (p.age >= 35 && rng() < 0.6) || (p.age >= 33 && rng() < 0.25) || (ovr(p) < 45 && p.age > 27 && rng() < 0.5);
+      if (retire) retired.push({ p, t: t.ab }); return !retire;
+    });
+  }
+  // draft class + free agent pool of 48
+  const draft = [], fa = [];
+  const posW = { QB: 3, RB: 4, WR: 6, TE: 3, OL: 4, DL: 5, LB: 5, CB: 5, S: 3, K: 1 };
+  const posPick = () => { let s = 0; for (const k in posW) s += posW[k]; let r = rng() * s; for (const k in posW) { r -= posW[k]; if (r <= 0) return k; } return 'WR'; };
+  for (let i = 0; i < 32; i++) { const p = makePlayer(posPick(), rng.norm(58, 8), rng.int(21, 22)); p.pot = clamp(p.pot + rng.int(0, 10), 50, 99); draft.push(p); }
+  for (let i = 0; i < 48; i++) fa.push(makePlayer(posPick(), rng.norm(57, 9), rng.int(23, 32)));
+  draft.sort((a, b) => (ovr(b) + b.pot) - (ovr(a) + a.pot));
+  const order = sortedStandings(L).map(x => x.t.id).reverse();
+  if (L.playoffs && L.playoffs.champ != null) { order.splice(order.indexOf(L.playoffs.champ), 1); order.push(L.playoffs.champ); }
+  L.offseason = { step: 'recap', retired, draft, fa, order, pick: 0, rounds: 3, picks: [] };
+  L.phase = 'offseason';
+}
+function needScore(t, pos) { const have = t.players.filter(p => p.pos === pos).length; return Math.max(0, ROSTER_TEMPLATE[pos] - have); }
+function cpuDraftPick(L, t) {
+  const O = L.offseason; let best = 0, bs = -1e9;
+  O.draft.forEach((p, i) => { const s = ovr(p) + p.pot * 0.5 + needScore(t, p.pos) * 12; if (s > bs) { bs = s; best = i; } });
+  return best;
+}
+function draftPlayer(L, t, idx) {
+  const O = L.offseason, p = O.draft.splice(idx, 1)[0]; assignNumber(t, p); t.players.push(p); p.sal = salaryFor(p);
+  O.picks.push({ n: O.pick + 1, team: t.ab, name: p.first + ' ' + p.last, pos: p.pos, ovr: ovr(p) }); O.pick++;
+}
+function draftOnTheClock(L) { const O = L.offseason; if (O.pick >= O.order.length * O.rounds) return null; return teamById(L, O.order[O.pick % O.order.length]); }
+function runCpuDraftUntilUser(L) {
+  let t;
+  while ((t = draftOnTheClock(L)) && t.id !== L.user) draftPlayer(L, t, cpuDraftPick(L, t));
+}
+function payroll(t) { return t.players.reduce((s, p) => s + p.sal, 0); }
+function cpuFreeAgency(L) {
+  const O = L.offseason;
+  for (const t of L.teams) {
+    if (t.id === L.user) continue;
+    for (const pos of POS_LIST) while (needScore(t, pos) > 0) {
+      const opts = O.fa.filter(p => p.pos === pos).sort((a, b) => ovr(b) - ovr(a));
+      const p = opts[0] || makePlayer(pos, 50, 28); if (opts[0]) O.fa.splice(O.fa.indexOf(p), 1);
+      assignNumber(t, p); t.players.push(p);
+    }
+    while (t.players.length > ROSTER_MAX) { t.players.sort((a, b) => ovr(a) - ovr(b)); t.players.shift(); }
+    autoDepth(t);
+  }
+}
+function finishOffseason(L) {
+  cpuFreeAgency(L);
+  L.season++; L.year++;
+  startSeason(L);
+}
+
+// ---- save / load ----
+function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(SAVE_KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
+function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; return L; } catch (e) { return null; } }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }

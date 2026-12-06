@@ -1,0 +1,147 @@
+// ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
+const VW = 480, VH = 270, HUD = 18, S = 8;
+const FONT = '"Press Start 2P", ui-monospace, monospace';
+const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S'];
+class Renderer {
+  constructor(canvas) {
+    this.c = canvas; this.g = canvas.getContext('2d'); canvas.width = VW; canvas.height = VH;
+    this.cam = { x: 30, y: CY }; this.field = null; this.weather = 'clear'; this.drops = [];
+    for (let i = 0; i < 90; i++) this.drops.push([Math.random() * VW, Math.random() * VH, 0.5 + Math.random()]);
+  }
+  toScreen(x, y) { return [Math.round((x - this.cam.x) * S + VW / 2), Math.round((y - this.cam.y) * S + HUD + (VH - HUD) / 2)]; }
+  toWorld(px, py) { return [(px - VW / 2) / S + this.cam.x, (py - HUD - (VH - HUD) / 2) / S + this.cam.y]; }
+  buildField(snap) { // pre-render the static field for the current possession
+    const key = snap.pos + '|' + snap.tm[0].ab + snap.tm[1].ab; if (this.fieldKey === key) return; this.fieldKey = key;
+    const W = 140 * S, H = Math.ceil((FW + 8) * S), f = document.createElement('canvas'); f.width = W; f.height = H;
+    const g = f.getContext('2d'), X = x => (x + 20) * S, Y = y => (y + 4) * S;
+    g.fillStyle = '#2d6a2b'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#3b8b37' : '#367f33'; g.fillRect(X(i * 5), Y(0), 5 * S, FW * S); }
+    const ends = [[snap.tm[snap.pos], -10], [snap.tm[1 - snap.pos], 100]];
+    for (const [t, x] of ends) {
+      g.fillStyle = t.c1; g.fillRect(X(x), Y(0), 10 * S, FW * S);
+      g.save(); g.translate(X(x + 5), Y(CY)); g.rotate(x < 0 ? -Math.PI / 2 : Math.PI / 2);
+      g.fillStyle = t.c2; g.font = '24px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.ab, 0, 2); g.restore();
+    }
+    g.fillStyle = '#f4f4f0';
+    for (let x = 0; x <= 100; x += 5) g.fillRect(X(x), Y(0), x % 50 === 0 ? 2 : 1, FW * S);
+    g.fillRect(X(-10), Y(0), 120 * S, 2); g.fillRect(X(-10), Y(FW) - 2, 120 * S, 2); g.fillRect(X(-10), Y(0), 2, FW * S); g.fillRect(X(110) - 2, Y(0), 2, FW * S);
+    for (let x = 1; x < 100; x++) for (const y of [1.2, CY - 3.1, CY + 3.1, FW - 1.2]) g.fillRect(X(x), Y(y) - 2, 1, 4);
+    g.font = '10px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let x = 10; x < 100; x += 10) { const n = String(x <= 50 ? x : 100 - x); g.fillText(n, X(x), Y(7)); g.save(); g.translate(X(x), Y(FW - 7)); g.rotate(Math.PI); g.fillText(n, 0, 0); g.restore(); }
+    this.field = f;
+  }
+  draw(snap, me, dt) {
+    const g = this.g; g.imageSmoothingEnabled = false;
+    if (!snap) { g.fillStyle = '#10141c'; g.fillRect(0, 0, VW, VH); return; }
+    this.buildField(snap);
+    // camera follows the ball
+    const bx = snap.b[0], by = snap.b[1];
+    const tx = clamp(bx + 6, -10 + VW / 2 / S - 2, 110 - VW / 2 / S + 2), ty = clamp(by, (VH - HUD) / 2 / S - 4, FW - (VH - HUD) / 2 / S + 4);
+    const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
+    g.fillStyle = '#245a23'; g.fillRect(0, 0, VW, VH);
+    const [fx, fy] = this.toScreen(-20, -4); g.drawImage(this.field, fx, fy);
+    // line of scrimmage + first down
+    if (snap.ph !== 'over') {
+      const [lx] = this.toScreen(snap.x, 0), [ly0] = [this.toScreen(0, 0)[1]], ly1 = this.toScreen(0, FW)[1];
+      g.fillStyle = 'rgba(80,150,255,.85)'; g.fillRect(lx, ly0, 2, ly1 - ly0);
+      if (snap.fdx < 100) { const [fdx] = this.toScreen(snap.fdx, 0); g.fillStyle = 'rgba(255,220,40,.9)'; g.fillRect(fdx, ly0, 2, ly1 - ly0); }
+    }
+    // players, back to front
+    const A = snap.a.slice().sort((a, b) => a[1] - b[1]);
+    for (const a of A) this.drawPlayer(a, snap, me);
+    // ball
+    const [b0, b1, bz, bs] = snap.b;
+    if (bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) {
+      const [sx, sy] = this.toScreen(b0, b1);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(sx - 1, sy + 1, 3, 1);
+      g.fillStyle = '#8a4b1f'; g.fillRect(sx - 2, sy - Math.round(bz * S * 0.7) - 1, 4, 3); g.fillStyle = '#fff'; g.fillRect(sx - 1, sy - Math.round(bz * S * 0.7), 2, 1);
+    }
+    this.drawWeather(dt);
+    this.drawHUD(snap);
+    if (snap.msg) this.banner(snap.msg.t, snap.msg.s);
+  }
+  drawPlayer(a, snap, me) {
+    const g = this.g, [x, y, team, pc, f, num, face, anim] = a;
+    const T = snap.tm[team], [sx, sy] = this.toScreen(x, y);
+    const jersey = T.c1, trim = T.c2;
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(sx - 4, sy, 9, 2);
+    if (f & 2) { // knocked down
+      g.fillStyle = jersey; g.fillRect(sx - 5, sy - 3, 8, 4); g.fillStyle = trim; g.fillRect(sx + (face > 0 ? 3 : -7), sy - 3, 4, 4); return;
+    }
+    const step = Math.sin(anim * 3.2) > 0 ? 1 : 0, dive = f & 32;
+    const top = sy - 11 + (dive ? 3 : 0);
+    // legs
+    g.fillStyle = '#e8e8e8'; g.fillRect(sx - 3, top + 7, 2, 3 + step); g.fillRect(sx + 1, top + 7, 2, 4 - step);
+    g.fillStyle = '#222'; g.fillRect(sx - 3, top + 10 + step, 2, 1); g.fillRect(sx + 1, top + 11 - step, 2, 1);
+    // body
+    g.fillStyle = jersey; g.fillRect(sx - 3, top + 3, 7, 5);
+    g.fillStyle = trim; g.fillRect(sx - 3, top + 3, 7, 1); g.fillRect(sx - 4, top + 4, 1, 2); g.fillRect(sx + 4, top + 4, 1, 2);
+    // helmet
+    g.fillStyle = trim; g.fillRect(sx - 2, top - 1, 5, 4); g.fillStyle = '#111'; g.fillRect(sx + (face > 0 ? 2 : -2), top + 1, 1, 2);
+    if (f & 1) { g.fillStyle = '#8a4b1f'; g.fillRect(sx + (face > 0 ? 3 : -5), top + 4, 3, 2); }
+    // markers
+    const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
+    if (mine) { g.fillStyle = '#ffe14d'; g.fillRect(sx - 2, top - 6, 5, 2); g.fillRect(sx - 1, top - 4, 3, 1); g.fillRect(sx, top - 3, 1, 1); }
+    else if (other) { g.fillStyle = '#ff5a8a'; g.fillRect(sx - 2, top - 6, 5, 2); g.fillRect(sx, top - 4, 1, 1); }
+    if ((f & 64) && (me === undefined || me < 0 || snap.pos === me)) {
+      const idx = ['RB', 'WR1', 'WR2', 'TE'].indexOf(POSNAMES[pc]);
+      const lab = String(idx + 1);
+      g.fillStyle = f & 16 ? '#ffe14d' : 'rgba(0,0,0,.65)'; g.fillRect(sx - 4, top - 13, 9, 9);
+      g.fillStyle = f & 16 ? '#111' : '#fff'; g.font = '7px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lab, sx + 1, top - 8);
+    }
+  }
+  drawWeather(dt) {
+    if (this.weather === 'clear') return;
+    const g = this.g, snow = this.weather === 'snow';
+    g.fillStyle = snow ? 'rgba(255,255,255,.85)' : 'rgba(180,200,255,.55)';
+    for (const d of this.drops) {
+      d[1] += (snow ? 30 : 260) * d[2] * dt; d[0] += (snow ? Math.sin(d[1] / 20) * 10 : -40) * dt;
+      if (d[1] > VH) { d[1] = HUD; d[0] = Math.random() * VW; } if (d[0] < 0) d[0] += VW;
+      if (snow) g.fillRect(d[0] | 0, d[1] | 0, 2, 2); else g.fillRect(d[0] | 0, d[1] | 0, 1, 4);
+    }
+  }
+  drawHUD(s) {
+    const g = this.g; g.fillStyle = '#0c0f16'; g.fillRect(0, 0, VW, HUD);
+    g.font = '8px ' + FONT; g.textBaseline = 'middle';
+    const box = (x, w, bg) => { g.fillStyle = bg; g.fillRect(x, 2, w, HUD - 4); };
+    for (const i of [0, 1]) {
+      const T = s.tm[i], x = i === 0 ? 2 : 98;
+      box(x, 94, T.c1); g.fillStyle = T.c2; g.textAlign = 'left'; g.fillText(T.ab, x + 4, HUD / 2 + 1);
+      g.textAlign = 'right'; g.fillText(String(s.sc[i]), x + 90, HUD / 2 + 1);
+      if (s.pos === i) { g.fillStyle = '#8a4b1f'; g.fillRect(x + 36, 7, 5, 4); g.fillStyle = '#fff'; g.fillRect(x + 37, 8, 3, 1); }
+    }
+    const q = s.q > 4 ? 'OT' : 'Q' + s.q, m = Math.floor(s.clk / 60), sec = String(s.clk % 60).padStart(2, '0');
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(q + ' ' + m + ':' + sec, 240, HUD / 2 + 1);
+    const ord = ['', '1st', '2nd', '3rd', '4th'][s.dn] || '';
+    const ytxt = s.x === 50 ? '50' : s.x < 50 ? 'OWN ' + Math.round(s.x) : 'OPP ' + Math.round(100 - s.x);
+    g.fillStyle = '#ffe14d'; g.textAlign = 'right'; g.fillText(ord + ' & ' + (s.fdx >= 100 ? 'GOAL' : s.tg) + '  ' + ytxt, VW - 30, HUD / 2 + 1);
+  }
+  banner(t, s) {
+    const g = this.g, w = Math.max(200, t.length * 14 + 40), h = s ? 48 : 34, x = (VW - w) / 2, y = 64;
+    g.fillStyle = 'rgba(10,12,20,.82)'; g.fillRect(x, y, w, h); g.fillStyle = '#ffe14d'; g.fillRect(x, y, w, 2); g.fillRect(x, y + h - 2, w, 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#fff'; g.fillText(t, VW / 2, y + 17);
+    if (s) { g.font = '8px ' + FONT; g.fillStyle = '#cfd6e6'; g.fillText(s, VW / 2, y + 36); }
+  }
+}
+// small play diagram used on the play-call cards
+function drawPlayDiagram(cv, play) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  const sx = W / 44, sy = H / 40, X = dx => (dx + 10) * sx, Y = dy => (dy + 20) * sy;
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X(0), 0, 1, H);
+  const F = FORMS[play.form], dot = (p, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(p[0]), Y(p[1]), 2.6, 0, 7); g.fill(); };
+  for (const o of OL_POS) dot(o, '#9aa5b8');
+  g.lineWidth = 1.6; g.lineJoin = 'round';
+  const path = (start, pts, color, sgn) => {
+    if (!pts.length) return; g.strokeStyle = color; g.beginPath(); g.moveTo(X(start[0]), Y(start[1]));
+    let last = start, prev = start; for (const w of pts) { prev = last; last = [start[0] + w[0], start[1] + w[1] * sgn]; g.lineTo(X(last[0]), Y(last[1])); } g.stroke();
+    const ang = Math.atan2(Y(last[1]) - Y(prev[1]), X(last[0]) - X(prev[0])); g.fillStyle = color; g.beginPath();
+    g.moveTo(X(last[0]) + Math.cos(ang) * 4, Y(last[1]) + Math.sin(ang) * 4); g.lineTo(X(last[0]) + Math.cos(ang + 2.4) * 4, Y(last[1]) + Math.sin(ang + 2.4) * 4); g.lineTo(X(last[0]) + Math.cos(ang - 2.4) * 4, Y(last[1]) + Math.sin(ang - 2.4) * 4); g.fill();
+  };
+  for (const k of ['WR1', 'WR2', 'TE', 'RB']) {
+    const p = F[k], sgn = p[1] >= 0 ? 1 : -1;
+    if (play.kind === 'pass') { const r = ROUTES[play.routes[k]]; path(p, r.w.map(w => [w[0] * 0.55, w[1] * 0.75]), play.primary === k ? '#ffe14d' : '#ffffff', sgn); }
+    dot(p, '#ffffff');
+  }
+  if (play.kind === 'run') { const who = F[play.who]; path(who, play.path.map(w => [w[0] * 0.55 - who[0], w[1] - who[1]]), '#ff8a3d', 1); }
+  dot(F.QB, '#ffe14d');
+}
