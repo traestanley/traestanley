@@ -1,5 +1,5 @@
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
-const VW = 480, VH = 270, HUD = 18, S = 8, PSCALE = 1.5;
+const VW = 480, VH = 270, HUD = 18, S = 8;
 const FONT = '"Press Start 2P", ui-monospace, monospace';
 const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S', 'WR3', 'OL3', 'OL4', 'OL5', 'DL3', 'DL4', 'LB3', 'S2'];
 class Renderer {
@@ -36,10 +36,11 @@ class Renderer {
     this.buildField(snap);
     // camera follows the ball
     const bx = snap.b[0], by = snap.b[1];
-    const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2, tx = clamp(bx + 6 * dir, -10 + VW / 2 / S - ex, 110 - VW / 2 / S + ex), ty = clamp(by, (VH - HUD) / 2 / S - 4, FW - (VH - HUD) / 2 / S + 4);
+    const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2, tx = clamp(bx + 6 * dir, -10 + VW / 2 / S - ex, 110 - VW / 2 / S + ex), ty = clamp(by, (VH - HUD) / 2 / S - 11, FW - (VH - HUD) / 2 / S + 11);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     g.fillStyle = '#245a23'; g.fillRect(0, 0, VW, VH);
-    const [fx, fy] = this.toScreen(-20, -4); g.drawImage(this.field, fx, fy);
+    this.crowdT = (this.crowdT || 0) + dt * (snap.cut || (snap.msg && /TOUCHDOWN|GOOD|INTERCEPT|PICK|SACK|SAFETY/.test(snap.msg.t)) ? 3 : 1);
+    const [fx, fy] = this.toScreen(-20, -16); g.drawImage(this.fields ? this.fields[Math.floor(this.crowdT / 0.45) % 2] : this.field, fx, fy);
     // line of scrimmage + first down
     if (snap.ph !== 'over' && snap.ph !== 'kick' && !(snap.pk === 'ret')) {
       const DX = v => dir > 0 ? v : 100 - v;
@@ -48,17 +49,16 @@ class Renderer {
       if (snap.fdx < 100 && !snap.conv) { const [fdx] = this.toScreen(DX(snap.fdx), 0); g.fillStyle = 'rgba(255,220,40,.9)'; g.fillRect(fdx, ly0, 2, ly1 - ly0); }
     }
     // players, back to front
-    const A = snap.a.slice().sort((a, b) => a[1] - b[1]);
-    for (const a of A) this.drawPlayer(a, snap, me);
+    const order = snap.a.map((a, i) => i).sort((i, j) => snap.a[i][1] - snap.a[j][1]);
+    for (const i of order) this.drawPlayer(snap.a[i], snap, me, i);
     this.drawPosts();
     // ball
     const [b0, b1, bz, bs] = snap.b;
     if (bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) {
       const [sx, sy] = this.toScreen(b0, b1);
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(sx - 1, sy + 1, 3, 1);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(sx, sy + 1, 3, 1.2, 0, 0, 7); g.fill();
       const bk = 1 + Math.min(1.5, bz / 7), by = sy - Math.round(bz * S * 0.7); // a high kick looks closer
-      g.fillStyle = '#111'; g.fillRect(Math.round(sx - 2.5 * bk), Math.round(by - 2 * bk), Math.round(5 * bk), Math.round(4 * bk));
-      g.fillStyle = '#8a4b1f'; g.fillRect(Math.round(sx - 2 * bk), Math.round(by - 1.5 * bk), Math.round(4 * bk), Math.round(3 * bk)); g.fillStyle = '#fff'; g.fillRect(sx - 1, by, 2, 1);
+      drawFootball(g, sx, by, bk, bs === 1 && Math.floor(performance.now() / 70) % 2);
     }
     this.drawWeather(dt);
     this.drawHUD(snap);
@@ -107,7 +107,7 @@ class Renderer {
   }
   drawPlayer(a, snap, me) { // players are drawn 1.5x bigger than the field scale
     const [px, py] = this.toScreen(a[0], a[1]);
-    this.g.save(); this.g.translate(px, py); this.g.scale(PSCALE, PSCALE);
+    this.g.save(); this.g.translate(px, py);
     try { this.drawSprite(a, snap, me); } finally { this.g.restore(); }
   }
   drawSprite(a, snap, me) {

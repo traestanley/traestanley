@@ -1,6 +1,6 @@
 # Hashmark Heroes
 
-An original 8-bit football game for phones and desktop browsers. You call the plays, guess the blitz, and run a franchise.
+An original 16-bit-style football game for phones and desktop browsers. You call the plays, guess the blitz, and run a franchise.
 
 ## What's in it
 
@@ -10,7 +10,8 @@ An original 8-bit football game for phones and desktop browsers. You call the pl
 - **Franchise mode capped at 20 seasons.** Each season has a 17-game schedule and an 8-team playoff. Players age, improve and retire. There's a salary cap, a 3-round draft, and season history with champions and MVPs.
 - **League-wide stats.** Every player in the league has stats tracked, whether a game is played or simulated: passing, rushing, receiving, tackles, sacks, interceptions and field goals. You get league leaders for the season and for careers.
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
-- **Sound:** original chiptune music for the menus and for games, crowd noise that swells on big plays, sacks, picks and touchdowns, a referee's whistle after every play, kick sounds, an end-of-quarter buzzer, and arcade sound effects. Everything is synthesized live, with no audio files. Music and effects can be turned off separately from the pause menu.
+- **16-bit look and sound:** shaded pixel players with a 4-frame run, a textured field with a midfield logo, striped end zones, padded walls and a crowd in the stands that bobs and gets louder on big plays.
+- **Sound:** original 16-bit-style music (layered lead, filtered bass, chord pads, drums and echo) for the menus and for games, crowd noise that swells on big plays, sacks, picks and touchdowns, a referee's whistle after every play, kick sounds, an end-of-quarter buzzer, and arcade sound effects. Everything is synthesized live, with no audio files. Music and effects can be turned off separately from the pause menu.
 - **Real 11-on-11 football.** Five offensive linemen and a 4-3 defense. On runs, linemen block down, the tight end and fullback climb to the linebackers, and receivers block their corners, so holes open where the play is designed to go.
 - **Real kicking game.** Kickoffs, punts, field goals and extra points all happen on the field. A kick meter sets the power, and for field goals the aim too. You run back kickoffs and punts yourself, call a fair catch, or try an onside kick when you're behind late. After a touchdown you can kick for 1 or run any play from the 2 for 2. On defense, mash A to try to block a kick.
 - **Cut scenes for big moments.** Touchdowns, interceptions, sacks, safeties, long field goals, blocked kicks and big plays each get a quick pixel-art close-up with comic-book speed lines and a burst of text. The player's name and number are shown, and A or a tap skips it.
@@ -56,7 +57,8 @@ The source lives in `src/`. `node build.js` combines it into the single-file `in
 - `data.js`: teams, player generation, ratings, and the 60-play library
 - `engine.js`: the on-field simulation (blocking, routes, coverage, tackling, the blitz rule)
 - `league.js`: schedule, play-by-play simulator for other games, stats, playoffs, off-season and the 20-season cap
-- `render.js`: the pixel-art field, players, goalposts and kick meter
+- `render.js`: camera, goalposts, kick meter and weather
+- `sprites.js`: the 16-bit player sprites, field, stands and scoreboard
 - `cut.js`: the big-moment cut scenes
 - `ui.js`: menus, franchise hub, play calling and controls
 - `net.js` and `server.js`: Wi-Fi play (the host's browser runs the game, the guest streams inputs)
