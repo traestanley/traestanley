@@ -184,7 +184,7 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball.</li>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
-  <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 14-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
+  <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 17-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
   <h3>Wi-Fi</h3>
   <p>Run <code>node server.js</code> on any computer on your Wi-Fi, open the address it prints on both phones, and pick Play a friend.</p>
   ${btn('home', 'Back')}</div>`);
@@ -385,7 +385,7 @@ ACT.importGo = () => { try { const x = JSON.parse($('#saveBox').value); if (!x.t
 ACT.abandon = () => { if (!ui.confirmAbandon) { ui.confirmAbandon = true; toast('Tap Delete again to erase this franchise'); return; } ui.confirmAbandon = false; clearSave(); L = null; show(titleScreen); };
 
 // --- weekly games ---
-function franchiseWeather() { const w = L.week; const r = Math.random(); return w >= 9 && r < 0.25 ? 'snow' : r < 0.15 ? 'rain' : 'clear'; }
+function franchiseWeather() { const w = L.week; const r = Math.random(); return w >= 11 && r < 0.25 ? 'snow' : r < 0.15 ? 'rain' : 'clear'; }
 function userGameNow() { return L.phase === 'playoffs' ? currentPlayoffGames(L).find(g => (g.h === L.user || g.a === L.user) && g.hs === null) : userGameThisWeek(L); }
 ACT.playWeek = () => {
   const g = userGameNow(); if (!g) return; const playoff = L.phase === 'playoffs';
@@ -636,9 +636,9 @@ stageEl.addEventListener('pointerdown', e => {
   // tap a receiver
   if (!snap) return;
   const cr = cv.getBoundingClientRect(), px = (e.clientX - cr.left) / cr.width * VW, py = (e.clientY - cr.top) / cr.height * VH;
-  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 1.9;
+  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 2.3;
   if (snap.ph !== 'live') return;
-  snap.a.forEach((a, i) => { if (a[4] & 64) { const d = Math.hypot(a[0] - wx, a[1] - 0.7 - wy); if (d < bd) { bd = d; best = i; } } });
+  snap.a.forEach((a, i) => { if (a[4] & 64) { const d = Math.hypot(a[0] - wx, a[1] - 1.0 - wy); if (d < bd) { bd = d; best = i; } } });
   if (best >= 0) local.tap = best;
 });
 stageEl.addEventListener('pointermove', e => {

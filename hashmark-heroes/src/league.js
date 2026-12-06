@@ -19,7 +19,7 @@ function startSeason(L) {
     const wk = []; for (let i = 0; i < n / 2; i++) { const a = arr[i], b = arr[n - 1 - i]; wk.push(r % 2 ? [a, b] : [b, a]); }
     weeks.push(wk); arr.splice(1, 0, arr.pop());
   }
-  const all = n <= 8 ? weeks.concat(weeks.map(w => w.map(([h, a]) => [a, h]))) : weeks.slice(0, 14);
+  const all = n <= 8 ? weeks.concat(weeks.map(w => w.map(([h, a]) => [a, h]))) : weeks.slice(0, 17);
   L.schedule = all.map(w => w.map(([h, a]) => ({ h, a, hs: null, as: null })));
   L.week = 0; L.phase = 'season'; L.stats = {}; L.standings = {};
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };

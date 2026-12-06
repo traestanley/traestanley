@@ -1,10 +1,10 @@
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
-const VW = 480, VH = 270, HUD = 18, S = 8;
+const VW = 480, VH = 270, HUD = 18, S = 8, PSCALE = 1.5;
 const FONT = '"Press Start 2P", ui-monospace, monospace';
 const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S'];
 class Renderer {
   constructor(canvas) {
-    this.c = canvas; this.g = canvas.getContext('2d'); canvas.width = VW; canvas.height = VH;
+    this.c = canvas; this.g = canvas.getContext('2d'); canvas.width = VW * 2; canvas.height = VH * 2;
     this.cam = { x: 30, y: CY }; this.field = null; this.weather = 'clear'; this.drops = [];
     for (let i = 0; i < 90; i++) this.drops.push([Math.random() * VW, Math.random() * VH, 0.5 + Math.random()]);
   }
@@ -31,7 +31,7 @@ class Renderer {
     this.field = f;
   }
   draw(snap, me, dt) {
-    const g = this.g; g.imageSmoothingEnabled = false;
+    const g = this.g; g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
     if (!snap) { g.fillStyle = '#10141c'; g.fillRect(0, 0, VW, VH); return; }
     this.buildField(snap);
     // camera follows the ball
@@ -60,9 +60,14 @@ class Renderer {
     this.drawHUD(snap);
     if (snap.msg) this.banner(snap.msg.t, snap.msg.s);
   }
-  drawPlayer(a, snap, me) {
+  drawPlayer(a, snap, me) { // players are drawn 1.5x bigger than the field scale
+    const [px, py] = this.toScreen(a[0], a[1]);
+    this.g.save(); this.g.translate(px, py); this.g.scale(PSCALE, PSCALE);
+    try { this.drawSprite(a, snap, me); } finally { this.g.restore(); }
+  }
+  drawSprite(a, snap, me) {
     const g = this.g, [x, y, team, pc, f, num, face, anim] = a;
-    const T = snap.tm[team], [sx, sy] = this.toScreen(x, y);
+    const T = snap.tm[team], sx = 0, sy = 0;
     const jersey = T.c1, trim = T.c2;
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(sx - 4, sy, 9, 2);
     if ((f & 16) && (me === undefined || me < 0 || snap.pos === me)) { // ring under the receiver you'll throw to

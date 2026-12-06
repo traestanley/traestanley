@@ -973,7 +973,7 @@ function startSeason(L) {
     const wk = []; for (let i = 0; i < n / 2; i++) { const a = arr[i], b = arr[n - 1 - i]; wk.push(r % 2 ? [a, b] : [b, a]); }
     weeks.push(wk); arr.splice(1, 0, arr.pop());
   }
-  const all = n <= 8 ? weeks.concat(weeks.map(w => w.map(([h, a]) => [a, h]))) : weeks.slice(0, 14);
+  const all = n <= 8 ? weeks.concat(weeks.map(w => w.map(([h, a]) => [a, h]))) : weeks.slice(0, 17);
   L.schedule = all.map(w => w.map(([h, a]) => ({ h, a, hs: null, as: null })));
   L.week = 0; L.phase = 'season'; L.stats = {}; L.standings = {};
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
@@ -1209,12 +1209,12 @@ function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) 
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
-const VW = 480, VH = 270, HUD = 18, S = 8;
+const VW = 480, VH = 270, HUD = 18, S = 8, PSCALE = 1.5;
 const FONT = '"Press Start 2P", ui-monospace, monospace';
 const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S'];
 class Renderer {
   constructor(canvas) {
-    this.c = canvas; this.g = canvas.getContext('2d'); canvas.width = VW; canvas.height = VH;
+    this.c = canvas; this.g = canvas.getContext('2d'); canvas.width = VW * 2; canvas.height = VH * 2;
     this.cam = { x: 30, y: CY }; this.field = null; this.weather = 'clear'; this.drops = [];
     for (let i = 0; i < 90; i++) this.drops.push([Math.random() * VW, Math.random() * VH, 0.5 + Math.random()]);
   }
@@ -1241,7 +1241,7 @@ class Renderer {
     this.field = f;
   }
   draw(snap, me, dt) {
-    const g = this.g; g.imageSmoothingEnabled = false;
+    const g = this.g; g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
     if (!snap) { g.fillStyle = '#10141c'; g.fillRect(0, 0, VW, VH); return; }
     this.buildField(snap);
     // camera follows the ball
@@ -1270,9 +1270,14 @@ class Renderer {
     this.drawHUD(snap);
     if (snap.msg) this.banner(snap.msg.t, snap.msg.s);
   }
-  drawPlayer(a, snap, me) {
+  drawPlayer(a, snap, me) { // players are drawn 1.5x bigger than the field scale
+    const [px, py] = this.toScreen(a[0], a[1]);
+    this.g.save(); this.g.translate(px, py); this.g.scale(PSCALE, PSCALE);
+    try { this.drawSprite(a, snap, me); } finally { this.g.restore(); }
+  }
+  drawSprite(a, snap, me) {
     const g = this.g, [x, y, team, pc, f, num, face, anim] = a;
-    const T = snap.tm[team], [sx, sy] = this.toScreen(x, y);
+    const T = snap.tm[team], sx = 0, sy = 0;
     const jersey = T.c1, trim = T.c2;
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(sx - 4, sy, 9, 2);
     if ((f & 16) && (me === undefined || me < 0 || snap.pos === me)) { // ring under the receiver you'll throw to
@@ -1573,7 +1578,7 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball.</li>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
-  <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 14-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
+  <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 17-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
   <h3>Wi-Fi</h3>
   <p>Run <code>node server.js</code> on any computer on your Wi-Fi, open the address it prints on both phones, and pick Play a friend.</p>
   ${btn('home', 'Back')}</div>`);
@@ -1774,7 +1779,7 @@ ACT.importGo = () => { try { const x = JSON.parse($('#saveBox').value); if (!x.t
 ACT.abandon = () => { if (!ui.confirmAbandon) { ui.confirmAbandon = true; toast('Tap Delete again to erase this franchise'); return; } ui.confirmAbandon = false; clearSave(); L = null; show(titleScreen); };
 
 // --- weekly games ---
-function franchiseWeather() { const w = L.week; const r = Math.random(); return w >= 9 && r < 0.25 ? 'snow' : r < 0.15 ? 'rain' : 'clear'; }
+function franchiseWeather() { const w = L.week; const r = Math.random(); return w >= 11 && r < 0.25 ? 'snow' : r < 0.15 ? 'rain' : 'clear'; }
 function userGameNow() { return L.phase === 'playoffs' ? currentPlayoffGames(L).find(g => (g.h === L.user || g.a === L.user) && g.hs === null) : userGameThisWeek(L); }
 ACT.playWeek = () => {
   const g = userGameNow(); if (!g) return; const playoff = L.phase === 'playoffs';
@@ -2025,9 +2030,9 @@ stageEl.addEventListener('pointerdown', e => {
   // tap a receiver
   if (!snap) return;
   const cr = cv.getBoundingClientRect(), px = (e.clientX - cr.left) / cr.width * VW, py = (e.clientY - cr.top) / cr.height * VH;
-  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 1.9;
+  const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 2.3;
   if (snap.ph !== 'live') return;
-  snap.a.forEach((a, i) => { if (a[4] & 64) { const d = Math.hypot(a[0] - wx, a[1] - 0.7 - wy); if (d < bd) { bd = d; best = i; } } });
+  snap.a.forEach((a, i) => { if (a[4] & 64) { const d = Math.hypot(a[0] - wx, a[1] - 1.0 - wy); if (d < bd) { bd = d; best = i; } } });
   if (best >= 0) local.tap = best;
 });
 stageEl.addEventListener('pointermove', e => {
