@@ -7,7 +7,7 @@ let game = null, myIdx = 0, snap = null, paused = false, net = null, guestMode =
 let L = null; // franchise league
 let cur = null; // current screen fn
 const ACT = {};
-const ui = { hubTab: 'home', leadCat: 'py', leadCareer: false, rosterTeam: null, pbSlot: 0, pbFilter: 'all' };
+const ui = { hubTab: 'home', leadCat: 'py', leadCareer: false, rosterTeam: null, pbSlot: 0, pbFilter: 'all', pbLeft: false };
 
 // ---------------- sound: effects, crowd, original chiptune music ----------------
 // Everything is synthesized live with Web Audio; no audio files.
@@ -159,7 +159,7 @@ Sound.load();
 function show(fn) { Sound.setMode('menu'); cur = fn; callEl.innerHTML = ''; callEl.hidden = true; screenEl.hidden = false; stageEl.classList.remove('live'); screenEl.innerHTML = fn(); screenEl.scrollTop = 0; afterRender(); }
 function rerender() { if (cur) { const y = screenEl.scrollTop; screenEl.innerHTML = cur(); screenEl.scrollTop = y; afterRender(); } }
 function afterRender() {
-  for (const c of screenEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play]);
+  for (const c of screenEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play], cur === pbScreen && ui.pbLeft);
   const ta = screenEl.querySelector('canvas.titleart'); if (ta) drawTitleArt(ta);
 }
 addEventListener('resize', () => { const ta = screenEl.querySelector('canvas.titleart'); if (ta) drawTitleArt(ta); });
@@ -193,7 +193,7 @@ function titleScreen() {
   const saved = L || loadLeague();
   return `<div class="title"><canvas class="titleart" aria-hidden="true"></canvas>
     <div class="logo"><span>HASHMARK</span><span>HEROES</span></div>
-    <p class="tag">16-bit football · call the play, read the blitz, run the franchise</p>
+    <p class="tag">Football fun · call the play, read the blitz, run the franchise</p>
     <div class="menu">
       ${btn('exhSetup', 'Exhibition vs CPU', undefined, 'big')}
       ${saved ? btn('contFranchise', 'Continue franchise <small>' + esc(teamById(saved, saved.user).ab) + ' · season ' + saved.season + ' of ' + MAX_SEASONS + '</small>', undefined, 'big') : ''}
@@ -269,12 +269,14 @@ function pbScreen() {
   return `<div class="page"><h2>${esc(t.city + ' ' + t.name)} playbook</h2>
   <p class="muted">Your 8 slots are what the defense guesses from. Pick a slot, then pick any of the 60 plays to put in it.</p>
   <div class="grid8">${t.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'pbSlot', i, i === ui.pbSlot)).join('')}</div>
+  <div class="row"><span class="muted small">Show plays driving:</span>${seg('pbDir', [['right', 'Right →'], ['left', '← Left']], ui.pbLeft ? 'left' : 'right')}</div>
   <div class="row between"><h3>Library: replacing slot ${ui.pbSlot + 1}</h3>${seg('pbFilter', [['all', 'All 60'], ['run', 'Runs'], ['pass', 'Passes']], ui.pbFilter)}</div>
   <div class="lib">${lib.map(p => playCard(p.id, inPb.has(p.id) ? '<em class="in">in book</em>' : '', 'pbPick', p.id)).join('')}</div>
   <div class="row sticky">${btn('pbBack', 'Done', undefined, 'go')}${btn('pbReset', 'Reset to default', undefined, 'ghost')}</div></div>`;
 }
 ACT.pbSlot = a => { ui.pbSlot = +a; rerender(); };
 ACT.pbFilter = a => { ui.pbFilter = a; rerender(); };
+ACT.pbDir = a => { ui.pbLeft = a === 'left'; rerender(); };
 ACT.pbPick = a => {
   const t = pbCtx.team, id = +a, j = t.pb.indexOf(id);
   if (j >= 0) t.pb[j] = t.pb[ui.pbSlot]; // swap if already in the book
@@ -624,12 +626,13 @@ function updateCallUI(s) {
   callEl.dataset.key = key; callEl.hidden = false;
   if (picked) { callEl.innerHTML = `<div class="waiting">Waiting for ${guestMode || (matchOpts && matchOpts.net) ? 'your friend' : 'the other sideline'}…</div>`; return; }
   const ord = ['', '1st', '2nd', '3rd', '4th'][s.dn], yt = s.x === 50 ? '50' : s.x < 50 ? 'own ' + Math.round(s.x) : 'opp ' + Math.round(100 - s.x);
+  const drive = `<i class="drive">${s.dir < 0 ? '← Driving left' : 'Driving right →'}</i>`;
   const head = s.call.conv ? (offense ? `<b>Extra point</b><span>Kick it for 1 point, or run any play from the 2 for 2 points</span>`
     : `<b>Stop the try</b><span>If ${esc(s.tm[s.pos].ab)} goes for 2, guess the play. Call it right and your blitz gets home.</span>`)
     : offense ? `<b>Call your play</b><span>${ord} & ${s.fdx >= 100 ? 'goal' : s.tg} on the ${yt}</span>`
     : `<b>Guess their play</b><span>Pick the play you think ${esc(s.tm[s.pos].ab)} is running. Call it right and your blitz gets home.</span>`;
   const sp = offense && s.call.conv ? `<div class="row">${btn('callSp', 'Kick the extra point', 'pat', 'go')}<span class="muted small">or go for 2:</span></div>` : offense && s.call.fourth ? `<div class="row">${btn('callSp', 'Punt', 'punt', 'ghost')}${s.call.fgd <= 60 ? btn('callSp', 'Field goal · ' + s.call.fgd + ' yds', 'fg', 'ghost') : ''}<span class="muted small">or go for it:</span></div>` : '';
-  callEl.innerHTML = `<div class="callbox ${offense ? 'off' : 'def'}"><div class="callhead">${head}</div>${sp}<div class="grid8">${s.call.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'callPlay', i)).join('')}</div></div>`;
+  callEl.innerHTML = `<div class="callbox ${offense ? 'off' : 'def'}"><div class="callhead">${head}${drive}</div>${sp}<div class="grid8">${s.call.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'callPlay', i)).join('')}</div></div>`;
   for (const c of callEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play], s.dir < 0);
 }
 callEl.addEventListener('click', e => {
