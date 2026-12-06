@@ -9,6 +9,7 @@ An original 8-bit football game for phones and desktop browsers. You call the pl
 - **Franchise mode capped at 20 seasons.** Each season has a 14-game schedule and four-team playoffs. Players age, improve and retire. There's a salary cap, a 3-round draft, and season history with champions and MVPs.
 - **League-wide stats.** Every player in the league has stats tracked, whether a game is played or simulated: passing, rushing, receiving, tackles, sacks, interceptions and field goals. You get league leaders for the season and for careers.
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
+- **Sound:** original chiptune music for the menus and for games, crowd noise that swells on big plays, sacks, picks and touchdowns, a referee's whistle after every play, kick sounds, an end-of-quarter buzzer, and arcade sound effects. Everything is synthesized live, with no audio files. Music and effects can be turned off separately from the pause menu.
 - Rain and snow, three difficulty levels, four quarter lengths, touch controls and keyboard controls.
 
 ## Play it

@@ -9,7 +9,9 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 class Game {
   constructor(o) {
     this.teams = o.teams; this.ctrl = o.ctrl; this.qlen = o.qlen || 150; this.diff = o.diff || 'pro';
-    this.playoff = !!o.playoff; this.weather = o.weather || 'clear'; this.onEnd = o.onEnd || (() => {}); this.sfx = o.sfx || (() => {});
+    this.playoff = !!o.playoff; this.weather = o.weather || 'clear'; this.onEnd = o.onEnd || (() => {}); const play = o.sfx || (() => {});
+    this.fx = []; this.fxId = 0;
+    this.sfx = n => { this.fxId++; this.fx.push([this.fxId, n]); if (this.fx.length > 16) this.fx.shift(); play(n); };
     this.inputs = [newInput(), newInput()];
     this.score = [0, 0]; this.quarter = 1; this.clock = this.qlen;
     this.box = {}; // pid -> stats for this game
@@ -27,6 +29,7 @@ class Game {
     if (rng() < 0.25) this.x = rng.int(18, 38);
     this.phase = 'dead'; this.deadT = 1.3; this.after = 'call';
     this.setMsg(label || 'Kickoff', this.teams[team].ab + ' ball on the ' + this.yardText(this.x), 1.3);
+    this.sfx('kick');
     this.setupFormationPreview();
   }
   yardText(x) { x = Math.round(x); return x === 50 ? '50' : x < 50 ? 'own ' + x : 'opp ' + (100 - x); }
@@ -289,7 +292,7 @@ class Game {
       B.s = 0; P.carrier = r; P.caught = { r, x: r.x }; this.stat(qb, 'pc', 1); this.stat(r, 'rec', 1); this.sfx('catch');
       this.target[this.poss] = this.eligibles().indexOf(r);
     } else if (outcome === 'int') {
-      B.s = 0; P.carrier = df; P.intBy = df; df.face = -1; this.stat(qb, 'pint', 1); this.stat(df, 'int', 1); this.sfx('whistle');
+      B.s = 0; P.carrier = df; P.intBy = df; df.face = -1; this.stat(qb, 'pint', 1); this.stat(df, 'int', 1); this.sfx('int');
       for (const t of [0, 1]) if (t !== this.poss) this.userDef[t] = df.k;
       this.setMsg('INTERCEPTED!', '', 1.2);
     } else this.endPlay({ type: 'inc' });
@@ -534,6 +537,8 @@ class Game {
       if (r.type === 'tackle') this.sfx('tackle');
     }
     if (clockRun && !P.preview) { P.runoff = 16; }
+    this.sfx('whistle');
+    if (r.type !== 'td' && r.type !== 'deftd' && (gain >= 15 || r.type === 'intend')) this.sfx('cheer');
     this.setMsg(text, sub, 1.7);
     this.after = () => { const nn = next; if (P.runoff) this.clock = Math.max(0, this.clock - P.runoff); this.ballY = clamp(P.carrier.y, CY - 7, CY + 7); nn(); };
   }
@@ -562,6 +567,7 @@ class Game {
   nextSnap() { this.checkClockThen(() => { this.startCall(); }); }
   checkClockThen(fn) {
     if (this.clock > 0) return fn();
+    this.sfx('buzzer');
     // quarter over
     if (this.quarter === 2) { this.quarter = 3; this.clock = this.qlen; this.setMsg('Halftime', '', 1.5); return this.kickoffTo(1 - this.recvFirst, 'Second half'); }
     if (this.quarter < 4) { this.quarter++; this.clock = this.qlen; this.setMsg('End of Q' + (this.quarter - 1), '', 1.2); return fn(); }
@@ -573,7 +579,7 @@ class Game {
   }
   doPunt() {
     const o = this.poss, k = lineup(this.teams[o]).K[0];
-    const net = Math.round(rng.norm(34 + k.kck * 0.1, 5));
+    const net = Math.round(rng.norm(34 + k.kck * 0.1, 5)); this.sfx('kick');
     const land = this.x + net; const nx = land >= 100 ? 20 : 100 - land;
     this.clock = Math.max(0, this.clock - 12);
     this.phase = 'dead'; this.deadT = 1.6;
@@ -583,14 +589,14 @@ class Game {
   doFG() {
     const o = this.poss, k = lineup(this.teams[o]).K[0], dist2 = Math.round(100 - this.x + 17);
     const p = clamp(1.08 - (dist2 - 20) * 0.014 + (k.kck - 70) * 0.004, 0.03, 0.99);
-    const good = rng() < p;
+    const good = rng() < p; this.sfx('kick');
     this.clock = Math.max(0, this.clock - 6);
     this.phase = 'dead'; this.deadT = 1.6;
     this.stat(k, 'fga', 1);
     if (good) { this.score[o] += 3; this.stat(k, 'fgm', 1); this.setMsg('Field goal is GOOD', dist2 + ' yards', 1.6); this.sfx('td'); this.after = () => this.afterScore(o, false); }
     else { this.setMsg('No good', dist2 + ' yard try misses', 1.6); this.after = () => this.changePoss(Math.max(20, 100 - this.x)); }
   }
-  endGame() { this.phase = 'over'; this.msg = { t: 'FINAL', s: this.teams[0].ab + ' ' + this.score[0] + '  ' + this.teams[1].ab + ' ' + this.score[1], time: 99 }; this.onEnd(this); }
+  endGame() { if (this.clock > 0) this.sfx('buzzer'); this.sfx('cheer'); this.phase = 'over'; this.msg = { t: 'FINAL', s: this.teams[0].ab + ' ' + this.score[0] + '  ' + this.teams[1].ab + ' ' + this.score[1], time: 99 }; this.onEnd(this); }
   stat(a, key, v) {
     if (!a || !a.p || a.p.temp) return;
     const s = this.box[a.p.id] || (this.box[a.p.id] = { team: a.team });
@@ -613,7 +619,7 @@ class Game {
         return [Math.round(a.x * 100) / 100, Math.round(a.y * 100) / 100, a.team, POSCODE[a.k], f, a.p.num, a.face, Math.round(a.anim * 10) / 10];
       }),
       b: [Math.round(this.ball.x * 100) / 100, Math.round(this.ball.y * 100) / 100, Math.round(this.ball.z * 100) / 100, this.ball.s],
-      msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null,
+      msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
     };
     if (this.phase === 'call') {
       S.call = { pb: this.teams[o].pb.slice(), picks: this.picks.map(p => !!p), fourth: this.down === 4, fgd: Math.round(100 - this.x + 17) };

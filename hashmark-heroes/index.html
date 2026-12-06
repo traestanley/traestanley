@@ -297,7 +297,9 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 class Game {
   constructor(o) {
     this.teams = o.teams; this.ctrl = o.ctrl; this.qlen = o.qlen || 150; this.diff = o.diff || 'pro';
-    this.playoff = !!o.playoff; this.weather = o.weather || 'clear'; this.onEnd = o.onEnd || (() => {}); this.sfx = o.sfx || (() => {});
+    this.playoff = !!o.playoff; this.weather = o.weather || 'clear'; this.onEnd = o.onEnd || (() => {}); const play = o.sfx || (() => {});
+    this.fx = []; this.fxId = 0;
+    this.sfx = n => { this.fxId++; this.fx.push([this.fxId, n]); if (this.fx.length > 16) this.fx.shift(); play(n); };
     this.inputs = [newInput(), newInput()];
     this.score = [0, 0]; this.quarter = 1; this.clock = this.qlen;
     this.box = {}; // pid -> stats for this game
@@ -315,6 +317,7 @@ class Game {
     if (rng() < 0.25) this.x = rng.int(18, 38);
     this.phase = 'dead'; this.deadT = 1.3; this.after = 'call';
     this.setMsg(label || 'Kickoff', this.teams[team].ab + ' ball on the ' + this.yardText(this.x), 1.3);
+    this.sfx('kick');
     this.setupFormationPreview();
   }
   yardText(x) { x = Math.round(x); return x === 50 ? '50' : x < 50 ? 'own ' + x : 'opp ' + (100 - x); }
@@ -577,7 +580,7 @@ class Game {
       B.s = 0; P.carrier = r; P.caught = { r, x: r.x }; this.stat(qb, 'pc', 1); this.stat(r, 'rec', 1); this.sfx('catch');
       this.target[this.poss] = this.eligibles().indexOf(r);
     } else if (outcome === 'int') {
-      B.s = 0; P.carrier = df; P.intBy = df; df.face = -1; this.stat(qb, 'pint', 1); this.stat(df, 'int', 1); this.sfx('whistle');
+      B.s = 0; P.carrier = df; P.intBy = df; df.face = -1; this.stat(qb, 'pint', 1); this.stat(df, 'int', 1); this.sfx('int');
       for (const t of [0, 1]) if (t !== this.poss) this.userDef[t] = df.k;
       this.setMsg('INTERCEPTED!', '', 1.2);
     } else this.endPlay({ type: 'inc' });
@@ -822,6 +825,8 @@ class Game {
       if (r.type === 'tackle') this.sfx('tackle');
     }
     if (clockRun && !P.preview) { P.runoff = 16; }
+    this.sfx('whistle');
+    if (r.type !== 'td' && r.type !== 'deftd' && (gain >= 15 || r.type === 'intend')) this.sfx('cheer');
     this.setMsg(text, sub, 1.7);
     this.after = () => { const nn = next; if (P.runoff) this.clock = Math.max(0, this.clock - P.runoff); this.ballY = clamp(P.carrier.y, CY - 7, CY + 7); nn(); };
   }
@@ -850,6 +855,7 @@ class Game {
   nextSnap() { this.checkClockThen(() => { this.startCall(); }); }
   checkClockThen(fn) {
     if (this.clock > 0) return fn();
+    this.sfx('buzzer');
     // quarter over
     if (this.quarter === 2) { this.quarter = 3; this.clock = this.qlen; this.setMsg('Halftime', '', 1.5); return this.kickoffTo(1 - this.recvFirst, 'Second half'); }
     if (this.quarter < 4) { this.quarter++; this.clock = this.qlen; this.setMsg('End of Q' + (this.quarter - 1), '', 1.2); return fn(); }
@@ -861,7 +867,7 @@ class Game {
   }
   doPunt() {
     const o = this.poss, k = lineup(this.teams[o]).K[0];
-    const net = Math.round(rng.norm(34 + k.kck * 0.1, 5));
+    const net = Math.round(rng.norm(34 + k.kck * 0.1, 5)); this.sfx('kick');
     const land = this.x + net; const nx = land >= 100 ? 20 : 100 - land;
     this.clock = Math.max(0, this.clock - 12);
     this.phase = 'dead'; this.deadT = 1.6;
@@ -871,14 +877,14 @@ class Game {
   doFG() {
     const o = this.poss, k = lineup(this.teams[o]).K[0], dist2 = Math.round(100 - this.x + 17);
     const p = clamp(1.08 - (dist2 - 20) * 0.014 + (k.kck - 70) * 0.004, 0.03, 0.99);
-    const good = rng() < p;
+    const good = rng() < p; this.sfx('kick');
     this.clock = Math.max(0, this.clock - 6);
     this.phase = 'dead'; this.deadT = 1.6;
     this.stat(k, 'fga', 1);
     if (good) { this.score[o] += 3; this.stat(k, 'fgm', 1); this.setMsg('Field goal is GOOD', dist2 + ' yards', 1.6); this.sfx('td'); this.after = () => this.afterScore(o, false); }
     else { this.setMsg('No good', dist2 + ' yard try misses', 1.6); this.after = () => this.changePoss(Math.max(20, 100 - this.x)); }
   }
-  endGame() { this.phase = 'over'; this.msg = { t: 'FINAL', s: this.teams[0].ab + ' ' + this.score[0] + '  ' + this.teams[1].ab + ' ' + this.score[1], time: 99 }; this.onEnd(this); }
+  endGame() { if (this.clock > 0) this.sfx('buzzer'); this.sfx('cheer'); this.phase = 'over'; this.msg = { t: 'FINAL', s: this.teams[0].ab + ' ' + this.score[0] + '  ' + this.teams[1].ab + ' ' + this.score[1], time: 99 }; this.onEnd(this); }
   stat(a, key, v) {
     if (!a || !a.p || a.p.temp) return;
     const s = this.box[a.p.id] || (this.box[a.p.id] = { team: a.team });
@@ -901,7 +907,7 @@ class Game {
         return [Math.round(a.x * 100) / 100, Math.round(a.y * 100) / 100, a.team, POSCODE[a.k], f, a.p.num, a.face, Math.round(a.anim * 10) / 10];
       }),
       b: [Math.round(this.ball.x * 100) / 100, Math.round(this.ball.y * 100) / 100, Math.round(this.ball.z * 100) / 100, this.ball.s],
-      msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null,
+      msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
     };
     if (this.phase === 'call') {
       S.call = { pb: this.teams[o].pb.slice(), picks: this.picks.map(p => !!p), fourth: this.down === 4, fgd: Math.round(100 - this.x + 17) };
@@ -1350,27 +1356,125 @@ let cur = null; // current screen fn
 const ACT = {};
 const ui = { hubTab: 'home', leadCat: 'py', leadCareer: false, rosterTeam: null, pbSlot: 0, pbFilter: 'all' };
 
-// ---------------- sound ----------------
+// ---------------- sound: effects, crowd, original chiptune music ----------------
+// Everything is synthesized live with Web Audio; no audio files.
+const n2f = m => 440 * Math.pow(2, (m - 69) / 12);
+const NOTE = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+const midi = t => { const m = t.match(/^([A-G]#?)(\d)$/); return m ? 12 * (+m[2] + 1) + NOTE[m[1]] : 0; };
+// Songs: one token per eighth note. Note = play, "." = hold, "-" = rest. Bass roots are one per bar.
+const SONGS = {
+  menu: { bpm: 128, lead: 'square', bass: ['C3', 'A2', 'F2', 'G2', 'C3', 'A2', 'F2', 'C3'],
+    mel: 'E5 . G5 . C6 . B5 A5  G5 . E5 . A5 . . -  F5 . A5 . C6 . A5 F5  G5 . . . D5 . G5 .  E5 G5 C6 . E6 . D6 C6  B5 . A5 . E5 . A5 .  A5 . F5 . B5 . G5 D5  C6 . . . - - - -' },
+  game: { bpm: 152, lead: 'square', bass: ['A2', 'F2', 'C3', 'G2', 'A2', 'F2', 'G2', 'E2'],
+    mel: 'A4 . C5 . E5 . A5 G5  F5 . E5 . C5 . A4 .  G4 . C5 . E5 . G5 .  F5 . D5 . B4 . G4 .  A5 . A5 G5 E5 . A5 .  C6 . A5 . F5 . A5 .  B5 . G5 . D5 . G5 B5  G#5 . . . E5 . B4 .' },
+};
+for (const k in SONGS) SONGS[k].steps = SONGS[k].mel.trim().split(/\s+/);
 const Sound = {
-  ctx: null, on: true,
-  init() { if (this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} },
-  tone(f, d, type, vol, when) { const c = this.ctx; if (!c || !this.on) return; const o = c.createOscillator(), g = c.createGain(); o.type = type || 'square'; o.frequency.value = f; g.gain.value = vol || 0.05; o.connect(g); g.connect(c.destination); const t = c.currentTime + (when || 0); g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.start(t); o.stop(t + d + 0.02); },
-  noise(d, vol) { const c = this.ctx; if (!c || !this.on) return; const b = c.createBuffer(1, c.sampleRate * d, c.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length); const s = c.createBufferSource(), g = c.createGain(); g.gain.value = vol || 0.08; s.buffer = b; s.connect(g); g.connect(c.destination); s.start(); },
+  ctx: null, on: true, musicOn: true, want: 'menu', song: null, step: 0, next: 0, timer: null, level: 1,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    const c = this.ctx;
+    this.master = c.createGain(); this.master.connect(c.destination);
+    this.sfx = c.createGain(); this.sfx.gain.value = 1; this.sfx.connect(this.master);
+    this.mus = c.createGain(); this.mus.gain.value = 0; this.mus.connect(this.master);
+    // crowd bed: looping noise through band filters
+    const len = c.sampleRate * 3, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    let b = 0; for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 6 + (Math.random() * 2 - 1) * 0.15; }
+    this.noiseBuf = buf;
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
+    this.crowd = c.createGain(); this.crowd.gain.value = 0;
+    src.connect(bp); bp.connect(this.crowd); this.crowd.connect(this.master); src.start();
+    this.crowdBase = 0; this.timer = setInterval(() => this.tick(), 40);
+    this.setMode(this.want);
+  },
+  load() { try { const o = JSON.parse(localStorage.getItem('hh_sound') || '{}'); if (o.on === false) this.on = false; if (o.music === false) this.musicOn = false; } catch (e) {} },
+  save() { try { localStorage.setItem('hh_sound', JSON.stringify({ on: this.on, music: this.musicOn })); } catch (e) {} },
+  // mode: 'menu' (title + menus), 'game' (a match is on screen)
+  setMode(m) {
+    this.want = m; if (!this.ctx) return;
+    const s = SONGS[m] || null;
+    if (s !== this.song) { this.song = s; this.step = 0; this.next = this.ctx.currentTime + 0.08; }
+    this.crowdBase = m === 'game' && this.on ? 0.05 : 0;
+    this.ramp(this.crowd.gain, this.crowdBase, 0.6);
+    this.applyMusic();
+  },
+  setLevel(x) { if (this.level !== x) { this.level = x; this.applyMusic(); } }, // duck music during live plays
+  applyMusic() { if (this.ctx) this.ramp(this.mus.gain, this.musicOn && this.song ? 0.5 * this.level : 0, 0.4); },
+  ramp(param, v, t) { const now = this.ctx.currentTime; param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); param.linearRampToValueAtTime(v, now + t); },
+  tick() { // music scheduler: queue notes a little ahead of time
+    const c = this.ctx, s = this.song; if (!c || !s) return;
+    if (!this.musicOn) { this.next = c.currentTime + 0.05; return; }
+    const dur = 60 / s.bpm / 2;
+    while (this.next < c.currentTime + 0.2) {
+      const i = this.step % s.steps.length, t = this.next, tok = s.steps[i];
+      if (tok !== '.' && tok !== '-') { let h = 1; while (s.steps[(i + h) % s.steps.length] === '.') h++; this.voice(n2f(midi(tok)), t, dur * h * 0.92, s.lead, 0.05, this.mus); }
+      const bar = Math.floor(i / 8), beat = i % 8, root = midi(s.bass[bar % s.bass.length]);
+      if (beat % 2 === 0) this.voice(n2f(root + (beat === 4 ? 7 : beat === 6 ? 12 : 0)), t, dur * 1.7, 'triangle', 0.12, this.mus);
+      if (beat === 0 || beat === 4) this.drum(t, 'kick'); if (beat === 2 || beat === 6) this.drum(t, 'snare'); if (beat % 2) this.drum(t, 'hat');
+      this.step++; this.next += dur;
+    }
+  },
+  voice(f, t, d, type, vol, out) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.setValueAtTime(vol, t + Math.max(0.02, d - 0.04)); g.gain.linearRampToValueAtTime(0, t + d);
+    o.connect(g); g.connect(out || this.sfx); o.start(t); o.stop(t + d + 0.02);
+  },
+  drum(t, kind) {
+    const c = this.ctx;
+    if (kind === 'kick') { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); o.connect(g); g.connect(this.mus); o.start(t); o.stop(t + 0.16); return; }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseBuf;
+    f.type = 'highpass'; f.frequency.value = kind === 'hat' ? 7000 : 1500; const d = kind === 'hat' ? 0.04 : 0.12, v = kind === 'hat' ? 0.05 : 0.12;
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(f); f.connect(g); g.connect(this.mus); s.start(t, Math.random() * 2); s.stop(t + d + 0.01);
+  },
+  tone(f, d, type, vol, when, f2) {
+    const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + (when || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'square'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + d + 0.02);
+  },
+  noise(d, vol, freq, when) {
+    const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + (when || 0), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuf; f.type = 'lowpass'; f.frequency.value = freq || 1200; g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    s.connect(f); f.connect(g); g.connect(this.sfx); s.start(t, Math.random() * 2); s.stop(t + d + 0.02);
+  },
+  whistle(when) { // referee pea whistle: high tone with a fast warble
+    const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + (when || 0);
+    for (const [st, d] of [[0, 0.16], [0.2, 0.32]]) {
+      const o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = 2900; lfo.frequency.value = 38; lg.gain.value = 180; lfo.connect(lg); lg.connect(o.frequency);
+      g.gain.setValueAtTime(0, t + st); g.gain.linearRampToValueAtTime(0.045, t + st + 0.02); g.gain.setValueAtTime(0.045, t + st + d - 0.04); g.gain.linearRampToValueAtTime(0, t + st + d);
+      o.connect(g); g.connect(this.sfx); o.start(t + st); lfo.start(t + st); o.stop(t + st + d + 0.02); lfo.stop(t + st + d + 0.02);
+    }
+  },
+  swell(peak, secs) { // crowd reaction rises then settles back to the bed level
+    const c = this.ctx; if (!c || !this.on || !this.crowdBase) return; const g = this.crowd.gain, t = c.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(peak, t + 0.25); g.linearRampToValueAtTime(peak * 0.8, t + secs * 0.5); g.linearRampToValueAtTime(this.crowdBase, t + secs);
+  },
   play(n) {
-    if (n === 'snap') Sound.tone(220, 0.08, 'square', 0.04);
-    else if (n === 'throw') Sound.tone(660, 0.12, 'triangle', 0.05);
-    else if (n === 'catch') Sound.tone(880, 0.08, 'square', 0.04);
-    else if (n === 'tackle' || n === 'bump') Sound.noise(n === 'bump' ? 0.08 : 0.18, 0.1);
-    else if (n === 'sack') { Sound.noise(0.25, 0.14); Sound.tone(110, 0.2, 'sawtooth', 0.05); }
-    else if (n === 'td') [523, 659, 784, 1046].forEach((f, i) => Sound.tone(f, 0.18, 'square', 0.05, i * 0.12));
-    else if (n === 'blitz') [880, 660, 440].forEach((f, i) => Sound.tone(f, 0.1, 'square', 0.05, i * 0.07));
-    else if (n === 'whistle') Sound.tone(1800, 0.3, 'sine', 0.04);
-    else if (n === 'tick') Sound.tone(1200, 0.03, 'square', 0.02);
+    if (!this.ctx || !this.on) return;
+    switch (n) {
+      case 'snap': this.tone(180, 0.07, 'square', 0.05); this.noise(0.05, 0.08, 600); break;
+      case 'throw': this.tone(500, 0.18, 'triangle', 0.06, 0, 1100); break;
+      case 'catch': this.tone(880, 0.07, 'square', 0.04); this.tone(1320, 0.07, 'square', 0.03, 0.06); this.swell(0.09, 1.2); break;
+      case 'tackle': this.noise(0.2, 0.22, 500); this.tone(90, 0.12, 'sine', 0.12, 0, 50); break;
+      case 'bump': this.noise(0.08, 0.12, 900); break;
+      case 'sack': this.noise(0.3, 0.28, 400); this.tone(120, 0.25, 'sawtooth', 0.05, 0, 60); this.swell(0.16, 2.2); break;
+      case 'td': [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.tone(f, i > 3 ? 0.3 : 0.14, 'square', 0.05, i * 0.11)); this.swell(0.32, 4.5); break;
+      case 'blitz': [880, 660, 440].forEach((f, i) => this.tone(f, 0.1, 'square', 0.05, i * 0.07)); this.swell(0.12, 1.5); break;
+      case 'int': this.tone(330, 0.12, 'square', 0.05); this.tone(220, 0.2, 'square', 0.05, 0.1); this.swell(0.2, 2.5); break;
+      case 'cheer': this.swell(0.2, 2.6); break;
+      case 'whistle': this.whistle(0.05); break;
+      case 'kick': this.tone(160, 0.14, 'sine', 0.2, 0, 50); this.noise(0.06, 0.18, 2500); this.swell(0.1, 1.6); break;
+      case 'buzzer': this.tone(220, 0.9, 'sawtooth', 0.05); this.tone(233, 0.9, 'square', 0.035); break;
+      case 'tick': this.tone(1200, 0.03, 'square', 0.02); break;
+    }
   },
 };
+Sound.load();
 
 // ---------------- generic screen plumbing ----------------
-function show(fn) { cur = fn; callEl.innerHTML = ''; callEl.hidden = true; screenEl.hidden = false; stageEl.classList.remove('live'); screenEl.innerHTML = fn(); screenEl.scrollTop = 0; afterRender(); }
+function show(fn) { Sound.setMode('menu'); cur = fn; callEl.innerHTML = ''; callEl.hidden = true; screenEl.hidden = false; stageEl.classList.remove('live'); screenEl.innerHTML = fn(); screenEl.scrollTop = 0; afterRender(); }
 function rerender() { if (cur) { const y = screenEl.scrollTop; screenEl.innerHTML = cur(); screenEl.scrollTop = y; afterRender(); } }
 function afterRender() { for (const c of screenEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play]); }
 document.addEventListener('click', e => {
@@ -1410,6 +1514,7 @@ function titleScreen() {
       ${btn('newFranchise', saved ? 'New franchise' : 'Franchise mode', undefined, 'big' + (saved ? ' ghost' : ''))}
       ${btn('wifi', 'Play a friend on Wi-Fi', undefined, 'big')}
       ${btn('howto', 'How to play', undefined, 'ghost')}
+      ${btn('titleAudio', Sound.on && Sound.musicOn ? 'Sound and music: on' : 'Sound and music: off', undefined, 'ghost')}
     </div></div>`;
 }
 ACT.home = () => { leaveNet(); show(titleScreen); };
@@ -1765,7 +1870,7 @@ ACT.join = () => {
 function guestWait() { return `<div class="page narrow"><h2>Joined</h2><p>Waiting for the host to kick off…</p>${btn('wifi', 'Leave', undefined, 'ghost')}</div>`; }
 const guest = { prev: null, cur: null, at: 0, live: false, lastIn: '', lastSend: 0 };
 function startGuest() {
-  game = null; myIdx = 1; guest.live = true; guest.prev = guest.cur = null; R.weather = 'clear';
+  game = null; myIdx = 1; guest.live = true; guest.prev = guest.cur = null; guest.fxSeen = null; R.weather = 'clear';
   enterStage(); startLoop();
 }
 
@@ -1773,6 +1878,7 @@ function startGuest() {
 let matchOpts = null, loopOn = false, lastT = 0, acc = 0, lastNetSend = 0, endTimer = 0;
 const local = { ax: 0, ay: 0, ap: 0, bp: 0, tap: -1, keys: {} };
 function enterStage() {
+  Sound.setMode('game');
   screenEl.hidden = true; stageEl.classList.add('live'); callEl.hidden = true; callEl.dataset.key = ''; paused = false; $('#pause').hidden = true;
   fitStage();
 }
@@ -1801,12 +1907,14 @@ function frame(now) {
     if (game.phase === 'over' && !endHandled) { endTimer += dt; if (endTimer > 2.6) { endHandled = true; stopLoop(); const g = game; game = null; matchOpts.onFinish(g); return requestAnimationFrame(() => {}); } }
   } else if (guestMode) {
     snap = guestSnap(now);
+    if (snap && snap.fx) { if (guest.fxSeen == null) guest.fxSeen = snap.fx.length ? snap.fx[snap.fx.length - 1][0] : 0; for (const [id, n] of snap.fx) if (id > guest.fxSeen) { guest.fxSeen = id; Sound.play(n); } }
     const st = Math.round(local.ax * 20) + ',' + Math.round(local.ay * 20);
     if (net && st !== guest.lastIn && now - guest.lastSend > 33) { net.send({ t: 'in', ax: local.ax, ay: local.ay }); guest.lastIn = st; guest.lastSend = now; }
     for (; local.ap > 0; local.ap--) net && net.send({ t: 'btn', b: 'a' });
     for (; local.bp > 0; local.bp--) net && net.send({ t: 'btn', b: 'b' });
     if (local.tap >= 0) { net && net.send({ t: 'tap', i: local.tap }); local.tap = -1; }
   }
+  Sound.setLevel(snap && snap.ph === 'live' ? 0.3 : 1);
   R.draw(snap, myIdx, dt);
   updateCallUI(snap); updateButtons(snap);
   requestAnimationFrame(frame);
@@ -1901,12 +2009,15 @@ ACT.pause = () => {
   const p = $('#pause'); p.hidden = false;
   p.innerHTML = `<div class="pausebox"><h2>${mp ? 'Menu' : 'Paused'}</h2>
     ${!mp ? btn('resume', 'Resume', undefined, 'go') : btn('resume', 'Back to the game', undefined, 'go')}
-    ${btn('sound', 'Sound: ' + (Sound.on ? 'on' : 'off'), undefined, 'ghost')}
+    ${btn('sound', 'Sound effects: ' + (Sound.on ? 'on' : 'off'), undefined, 'ghost')}
+    ${btn('music', 'Music: ' + (Sound.musicOn ? 'on' : 'off'), undefined, 'ghost')}
     ${btn('quitMatch', mp ? 'Leave game' : matchOpts && matchOpts.onFinish && L && game && game.teams.includes(userTeam(L)) ? 'Quit (game will not count)' : 'Quit to menu', undefined, 'danger')}</div>`;
 };
 $('#pauseBtn').addEventListener('click', e => { e.stopPropagation(); ACT.pause(); });
 ACT.resume = () => { paused = false; $('#pause').hidden = true; };
-ACT.sound = () => { Sound.on = !Sound.on; ACT.pause(); };
+ACT.sound = () => { Sound.on = !Sound.on; Sound.save(); Sound.setMode(Sound.want); ACT.pause(); };
+ACT.music = () => { Sound.musicOn = !Sound.musicOn; Sound.save(); Sound.applyMusic(); ACT.pause(); };
+ACT.titleAudio = () => { const both = Sound.on && Sound.musicOn; Sound.on = Sound.musicOn = !both; Sound.save(); Sound.init(); Sound.setMode('menu'); rerender(); };
 ACT.quitMatch = () => { stopLoop(); game = null; paused = false; $('#pause').hidden = true; const wasFr = L && cur && (cur === hubScreen); leaveNet(); if (wasFr) showHub(); else show(titleScreen); };
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 2600); }
 function fitStage() {
@@ -1919,7 +2030,7 @@ document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches |
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.fieldKey = null; });
 fitStage();
 show(titleScreen);
-window.__hh = { get game() { return game; }, get league() { return L; } }; // handy for testing in the console
+window.__hh = { get game() { return game; }, get league() { return L; }, get sound() { return Sound; } }; // handy for testing in the console
 
 })();
 </script>
