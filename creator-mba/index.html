@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creator MBA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a coach in your pocket, direct and practical
+   IDEA an editing timeline: each module is a clip, the playhead is where you are
+   PICTURE the course drawn as a timeline with clips filled as you finish them
+   COLOUR white ground, ink, record red for the playhead and actions, deep slate tracks
+   TYPE Archivo 800 display + Inter text
+   LAYOUT phone: title, timeline, next-up card, module list; laptop: same column, 760px max */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#141518,#f1f1f3);--mute:light-dark(#5d6069,#a3a6ae);--line:light-dark(#e3e4e8,#2b2d33);--panel:light-dark(#f4f5f7,#1b1d22);--track:light-dark(#1f2633,#0b0c0f);--clip:light-dark(#3a4459,#323a4c);--rec:#e5322d;--recink:#ffffff;--ok:light-dark(#1d7a4c,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,7vw,46px);font-weight:800;text-wrap:balance}
+h2{font-size:clamp(24px,5vw,32px);font-weight:800;text-wrap:balance}
+h3{font-size:19px;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:20px max(16px,4vw) 64px}
+p{margin:.6em 0}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+button.go{background:var(--rec);border-color:var(--rec);color:var(--recink)}
+button.go:active{transform:translateY(1px)}
+button[disabled]{opacity:.5;cursor:default}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.stat{font:800 clamp(28px,6vw,38px)/1 Archivo,sans-serif;white-space:nowrap}
+.stat small{display:block;font:500 13px Inter,sans-serif;color:var(--mute);margin-top:4px}
+/* timeline */
+.tl{background:var(--track);border-radius:14px;padding:14px 12px 12px;color:#e9ebf0;position:relative}
+.ruler{display:flex;justify-content:space-between;font-size:13px;color:#9aa3b5;padding:0 2px 8px;font-variant-numeric:tabular-nums}
+.lane{display:flex;gap:4px;align-items:stretch;position:relative}
+.lane+.lane{margin-top:6px}
+.clip{flex:var(--w) 1 0;height:58px;border-radius:7px;background:var(--clip);border:0;padding:6px 5px;color:#e9ebf0;text-align:left;font:600 13px/1.2 Inter,sans-serif;overflow:hidden;cursor:pointer;position:relative;min-height:0}
+.clip.done{background:linear-gradient(180deg,#5a6c92,#45557a)}
+.clip.done::after{content:"";position:absolute;right:6px;bottom:6px;width:10px;height:10px;border-radius:50%;background:var(--ok)}
+.clip.now{outline:2px solid var(--rec);outline-offset:-2px}
+.clip span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.audio{height:22px;border-radius:5px;background:repeating-linear-gradient(90deg,#2c3a33 0 2px,#3b5246 2px 4px);flex:1}
+.audio i{display:block;height:100%;background:repeating-linear-gradient(90deg,#3f8d64 0 2px,#5bb487 2px 4px);border-radius:5px}
+.head{position:absolute;top:6px;bottom:6px;width:2px;background:var(--rec);transition:left .6s ease}
+.head::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top:9px solid var(--rec)}
+@media(prefers-reduced-motion:reduce){.head{transition:none}}
+.next{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:16px;border-radius:14px;border:1px solid var(--line)}
+.list{list-style:none;padding:0;margin:26px 0 0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:14px 4px;cursor:pointer;min-height:56px}
+.list button:focus-visible{outline:3px solid var(--rec)}
+.num{font:800 18px Archivo,sans-serif;color:var(--mute)}
+.list .t{font-weight:600}
+.list .d{font-size:14px;color:var(--mute);display:block}
+.tick{font-size:14px;color:var(--ok);font-weight:600;white-space:nowrap}
+/* module */
+.back{all:unset;cursor:pointer;color:var(--mute);font-weight:600;padding:10px 0;display:inline-block;min-height:24px}
+.back:focus-visible{outline:3px solid var(--rec)}
+.why{background:var(--panel);border-radius:14px;padding:16px 18px;margin:18px 0}
+.ideas{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+.ideas li{padding-left:16px;border-left:3px solid var(--rec)}
+.ideas b{display:block}
+section.part{margin-top:34px}
+.lbl{display:block;font-weight:600;margin:14px 0 6px}
+input,textarea{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:92px;resize:vertical}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:4px 14px}
+.unit{position:relative}
+.unit em{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--mute);font-size:14px;pointer-events:none}
+.result{position:sticky;top:0;z-index:2;background:var(--track);color:#fff;border-radius:14px;padding:14px 16px;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.result .stat small{color:#aab2c4}
+.result .bad{color:#ff8a86}
+.result .goodc{color:#7fe0ad}
+.explain{font-size:15px;margin-top:6px}
+.quiz button{display:block;width:100%;text-align:left;margin:8px 0;font-weight:500}
+.quiz button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}
+.quiz button.wrong{border-color:var(--rec);background:color-mix(in srgb,var(--rec) 12%,var(--bg))}
+.coach{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px;white-space:pre-wrap}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.check input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--rec)}
+.note{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<main id="app"><h1>Creator MBA</h1><p class="mute">Loading your course…</p></main>
+<div class="toast" id="toast" role="status"></div>
+<script id="st" type="application/json">{"done":{},"ans":{},"quiz":{},"started":""}</script>
+<script>
+{
+const SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>isFinite(n)?(n<0?'-':'')+'$'+Math.round(Math.abs(n)).toLocaleString():'—';
+let S;try{S=JSON.parse($('#st').textContent)}catch(e){S={done:{},ans:{},quiz:{}}}
+try{const l=JSON.parse(localStorage.getItem('cmba')||'null');if(l&&(l.t||0)>(S.t||0))S=l}catch(e){}
+for(const k of['done','ans','quiz'])S[k]=S[k]||{};
+
+/* ---------- curriculum ---------- */
+const M=[
+{id:'value',t:'What you actually sell',d:'Value creation',min:12,
+why:'A business is a repeatable way of creating something people want and getting paid for it. Most creators sell one thing (their time) to one kind of buyer (whoever emails first). Naming each offer separately is the first step to choosing which ones to grow.',
+ideas:[['Offers, not skills','"I shoot video" is a skill. "A 60-second launch film for a DTC brand, delivered in 10 days" is an offer someone can say yes to.'],['Every offer has a payer and a reason','Ad revenue is paid by platforms for attention. Client work is paid by businesses for outcomes. Courses are paid by viewers for transformation. Different payers, different rules.'],['Productised beats custom','The more an offer repeats, the cheaper it gets to deliver and the easier it is to sell.']],
+ex:{type:'text',prompt:'Map your income streams.',fields:[['offers','List every way you made money in the last 12 months, one per line, with rough share of income','e.g. Client brand films — 60%\nYouTube AdSense — 15%\nSponsorships — 20%\nStock footage — 5%'],['payer','For your biggest stream: who pays, and what result are they really buying?','e.g. Marketing managers at mid-size brands. They buy content that makes their launch look bigger than their budget.'],['product','Rewrite one of your offers as a fixed package with a name, scope, timeline and price','e.g. "Launch Film": 1 shoot day, 60s hero + 3 cutdowns, 10-day delivery, $6,500']]},
+q:['Which of these is an offer rather than a skill?',['Color grading','A 3-video YouTube launch package delivered in 2 weeks','Being good with a gimbal'],1,'An offer has a defined scope, outcome and timeline a buyer can say yes to.']},
+{id:'customer',t:'Who your customer is',d:'Marketing',min:12,
+why:'You cannot market to "anyone who needs video." The narrower your ideal client, the easier it is to find them, speak their language, and charge for expertise instead of hours.',
+ideas:[['Pick a who and a problem','The best niches combine a type of buyer with a recurring problem: "SaaS companies launching features every quarter."'],['Buyers buy relief','People pay to make a problem go away: a launch deadline, a boss who wants results, a channel that is not growing.'],['Your best past client is a map','Look at who was easy to work with, paid well, and referred others. Find more of them.']],
+ex:{type:'text',prompt:'Profile your ideal client.',fields:[['best','Describe your best client ever. Why were they great?',''],['who','Ideal client in one sentence: [type of business/person] who [situation] and needs [result]',''],['where','Where do those people already spend attention? (communities, events, newsletters, platforms)',''],['words','What words do they use to describe their problem? Write 3 phrases they would actually say','']]},
+q:['Which niche statement is strongest?',['Anyone who needs video','Small businesses','Fitness coaches launching online programs who need 30 days of short-form content'],2,'It names a buyer, a moment, and a deliverable, so you know where to find them and what to say.']},
+{id:'pricing',t:'Pricing and your true hourly rate',d:'Unit economics',min:15,
+why:'A $5,000 project can pay you less than minimum wage once you count pre-production, revisions, admin and gear. Unit economics means knowing what one project actually earns you after all the hours and costs.',
+ideas:[['Count every hour','Calls, scripting, travel, editing, revisions, invoicing and chasing payment are all part of the job.'],['Gross margin','What is left after direct project costs (crew, rentals, music licences, travel). Healthy service businesses usually aim for 50% or more.'],['Price on value, check with cost','Start from what the result is worth to the client, then check the hours to make sure it pays you properly.']],
+ex:{type:'calc',calc:'pricing',prompt:'Run your last real project through this.'},
+q:['A $4,000 project took 50 hours and $1,000 in crew costs. What was your effective hourly rate?',['$80/hr','$60/hr','$100/hr'],1,'($4,000 − $1,000) ÷ 50 hours = $60/hr.']},
+{id:'money',t:'Profit, cash and runway',d:'Finance',min:15,
+why:'Profit is an opinion; cash is a fact. Creators often look profitable on paper but run out of money because clients pay late and income is lumpy. Three numbers keep you safe: monthly burn, cash in the bank, and months of runway.',
+ideas:[['The P&L','Revenue minus costs equals profit, measured over a period. It tells you if the business model works.'],['Cash flow','When money actually arrives and leaves. A Net-60 client means you fund their project for two months.'],['Runway','Cash ÷ monthly burn. Below 3 months, decisions get desperate. Aim for 6.']],
+ex:{type:'calc',calc:'runway',prompt:'Check how many months you could last.'},
+q:['You have $18,000 in the bank and spend $6,000 a month total with no income. Your runway is…',['3 months','6 months','It depends on profit'],0,'$18,000 ÷ $6,000 = 3 months. Runway ignores profit; it is just cash over burn.']},
+{id:'funnel',t:'Sales: working back from your goal',d:'Sales',min:12,
+why:'Sales is a funnel: some people see you, fewer reach out, fewer get on a call, fewer sign. If you know your rates at each step you can work backwards from an income goal to exactly how many conversations you need.',
+ideas:[['Revenue is a result of activity','You cannot directly control signed deals. You can control outreach, posts and follow-ups.'],['Fix the leakiest step','Doubling a 20% close rate is often easier than doubling your audience.'],['Follow-up wins','Most deals close after the second or third touch. Most people stop after one.']],
+ex:{type:'calc',calc:'funnel',prompt:'Work backwards from your monthly target.'},
+q:['You need 2 deals a month and close 25% of calls. How many sales calls do you need?',['4','8','25'],1,'2 ÷ 0.25 = 8 calls a month.']},
+{id:'negotiate',t:'Negotiation',d:'Deal making',min:12,
+why:'Most creators negotiate by reacting to the client\'s number. Good negotiators decide in advance what they want, what they will walk away from, and what they can trade instead of dropping price.',
+ideas:[['BATNA','Your best alternative if this deal falls through. The better it is, the calmer you negotiate.'],['Anchor first','The first number shapes the range. Lead with your package at full price, not a range.'],['Trade, don\'t cave','If they want a lower price, remove scope: fewer cutdowns, one revision round, longer timeline, credit in the video.']],
+ex:{type:'text',prompt:'Prepare for your next negotiation (a real one coming up, if you can).',fields:[['deal','What is the deal?','e.g. Sponsorship from a camera brand, 3 integrations'],['target','Your opening number and your target',''],['walk','Your walk-away number and your BATNA (what you do if it falls through)',''],['trades','3 things you can give or take away instead of changing price','']]},
+q:['A client says "Can you do it for 30% less?" The best first response is usually…',['Agree to keep the relationship','Ask what they would like to remove from the scope','Refuse and end the call'],1,'Keep the rate, adjust the scope. It protects your price and shows the client the cost of their request.']},
+{id:'ops',t:'Systems and capacity',d:'Operations',min:15,
+why:'Operations is how work gets done the same way every time without you remembering it all. Systems free your attention for creative work and are what eventually lets someone else help you.',
+ideas:[['Capacity is fixed','You have a set number of productive hours. Know how many projects fit before you say yes.'],['Write the checklist once','A standard operating procedure (SOP) is just a checklist for a recurring job: onboarding, file backup, delivery.'],['Bottlenecks set the pace','The slowest step (often you, editing) limits the whole business.']],
+ex:{type:'calc',calc:'capacity',prompt:'Find your real capacity, then write one SOP.',sop:true},
+q:['If editing takes 30 hours per project and you have 60 editing hours a month, how many projects can you take?',['2','4','As many as you sell'],0,'60 ÷ 30 = 2. Selling more than that creates delays, not income.']},
+{id:'strategy',t:'Strategy and positioning',d:'Strategy',min:15,
+why:'Strategy is mostly choosing what not to do. A clear position (who you serve and how you are different) makes marketing easier and lets you charge more than generalists.',
+ideas:[['Positioning','The space you own in a buyer\'s mind. "The guy who makes beautiful product launch films for hardware startups."'],['Moats','Things that are hard to copy: a niche reputation, an audience you own, relationships, a unique style or process.'],['Say no on purpose','Every yes to an off-strategy job is a no to building your position.']],
+ex:{type:'text',prompt:'Write a one-page strategy.',fields:[['position','Positioning: For [who], I am the [what] that [unique result]',''],['moat','What do you have that is hard for others to copy?',''],['no','3 kinds of work you will say no to this year',''],['bet','Your one big bet for the next 12 months','']]},
+q:['Which is the clearest example of a moat for a creator?',['Owning a newer camera than competitors','An email list of 20,000 people in your niche','Low prices'],1,'An owned audience compounds and cannot be bought quickly. Gear and low prices are easy to match.']},
+{id:'legal',t:'Contracts, rights and risk',d:'Legal and risk',min:10,
+why:'One bad contract can erase a year of profit. You do not need to be a lawyer, but you do need to know which clauses protect you, and when to pay a professional. This is general education, not legal advice.',
+ideas:[['Scope and revisions in writing','Most disputes are about what was included. Define deliverables and revision rounds.'],['Usage rights are a product','Paid ads, broadcast, and perpetual use are worth more than organic social. License them separately.'],['Get paid safely','Deposits (often 50%), payment terms, late fees and a kill fee if the project is cancelled.']],
+ex:{type:'checklist',prompt:'Tick what your current contract or process already covers.',items:['Clear deliverables, formats and lengths','Number of revision rounds included, and the cost of extras','Deposit before work starts','Payment terms and late fees','Kill fee if the client cancels','Usage rights: platforms, territory and duration','Who owns the raw footage','Music and talent releases handled','Liability or gear insurance in place','A separate business bank account','Taxes set aside each month (ask an accountant what percentage)']},
+q:['A brand wants to run your organic video as a paid ad. You should…',['Let them, it is good exposure','License paid usage separately for an additional fee','Ask them to credit you'],1,'Paid media usage is worth more to them, so it is priced separately.']},
+{id:'team',t:'Your time and when to hire',d:'Leadership',min:12,
+why:'You become a business owner, not just a freelancer, when work gets done without you doing it. The first step is knowing what your hour is worth and handing off tasks that are worth less.',
+ideas:[['Value your hour','Use your effective hourly rate from the pricing module as the benchmark.'],['Delegate the repeatable first','Tasks with a clear checklist (from your SOPs) are the easiest to hand off.'],['Hire for the bottleneck','Your first hire should free the scarce hours, often editing or admin.']],
+ex:{type:'text',prompt:'Find what to hand off.',fields:[['tasks','List tasks you did last month and hours spent (one per line)','e.g. Editing — 60h\nEmail and invoicing — 10h\nThumbnails — 6h'],['cost','For each, what would it cost to pay someone else per hour?',''],['first','Which one will you hand off first, and what has to be true before you do?','']]},
+q:['Your effective rate is $90/hr. Which task is the clearest one to delegate first?',['Client sales calls','Footage logging at $25/hr, with a checklist','Creative direction'],1,'Low value per hour, repeatable, and already documented.']}
+];
+const SHORT=['Value','Customer','Pricing','Cash','Sales','Deals','Ops','Strategy','Legal','Team'];M.forEach((m,i)=>m.s=SHORT[i]);
+const TOTAL=M.reduce((a,m)=>a+m.min,0);
+
+/* ---------- saving ---------- */
+let artifact=null,timer=null;
+(async()=>{try{artifact=await claude.use('artifact')}catch(e){}})();
+let sample=null;
+(async()=>{try{sample=await claude.use('sample')}catch(e){};document.querySelectorAll('[data-coach]').forEach(b=>b.hidden=!sample)})();
+function local(){S.t=Date.now();try{localStorage.setItem('cmba',JSON.stringify(S))}catch(e){}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
+async function save(msg){
+  local();
+  if(!artifact){toast(msg+' (saved on this device)');return}
+  const json=JSON.stringify(S).replace(/</g,'\\u003c');
+  const html=SRC.replace(/(<script id="st" type="application\/json">)[\s\S]*?(<\/script>)/,(_,a,b)=>a+json+b);
+  try{toast(msg);await artifact.publish(html)}catch(e){if(e&&e.code!=='conflict')toast('Saved on this device only')}
+}
+
+/* ---------- calculators ---------- */
+const CALC={
+pricing:{f:[['fee','Project fee','$',4500],['shoot','Shoot / production hours','h',10],['pre','Calls, planning, scripting','h',8],['edit','Editing','h',24],['rev','Revisions','h',6],['admin','Admin, travel, invoicing','h',5],['costs','Direct costs (crew, rentals, music)','$',900],['goal','Hourly rate you want','$/h',100]],
+ run(v){const h=v.shoot+v.pre+v.edit+v.rev+v.admin,net=v.fee-v.costs,rate=h?net/h:0,mar=v.fee?net/v.fee:0,should=v.goal*h+v.costs;
+ return [[money(rate)+'/h','Effective hourly rate',rate<v.goal],[Math.round(mar*100)+'%','Gross margin',mar<.5],[money(should),'Fee needed for your goal',should>v.fee]].concat([['',`${h} total hours. Only ${Math.round(v.shoot/(h||1)*100)}% of them were the shoot itself. `+(should>v.fee?`To hit ${money(v.goal)}/h, quote ${money(should)} or cut ${Math.ceil((should-v.fee)/v.goal)} hours.`:'This project pays your target rate.')]])}},
+runway:{f:[['cash','Cash in the bank','$',15000],['biz','Monthly business costs (software, gear, insurance)','$',1200],['life','Monthly personal draw (what you pay yourself)','$',4500],['rev','Average monthly revenue, last 6 months','$',5200]],
+ run(v){const burn=v.biz+v.life,run=burn?v.cash/burn:0,net=v.rev-burn;
+ return [[run.toFixed(1)+' mo','Runway with zero income',run<3],[money(net),'Monthly surplus or gap',net<0],[money(burn*6),'Six-month safety target',v.cash<burn*6],['',net<0?`You are spending ${money(-net)} more than you earn each month. At this pace the bank empties in ${(v.cash/(-net)).toFixed(0)} months.`:`You keep ${money(net)} a month. ${v.cash<burn*6?`About ${Math.ceil((burn*6-v.cash)/Math.max(net,1))} months to reach 6 months of runway.`:'You have a healthy cushion.'}`]]}},
+funnel:{f:[['goal','Monthly revenue goal','$',12000],['deal','Average deal size','$',4000],['close','Calls that become deals','%',30],['book','Leads that book a call','%',40],['reply','Outreach messages that become leads','%',10]],
+ run(v){const deals=v.deal?v.goal/v.deal:0,calls=deals/(v.close/100||1),leads=calls/(v.book/100||1),out=leads/(v.reply/100||1);
+ return [[Math.ceil(deals),'Deals a month'],[Math.ceil(calls),'Sales calls a month'],[Math.ceil(leads),'Leads a month'],['',`That means about ${Math.ceil(out)} outreach messages a month, or ${Math.ceil(out/20)} each working day. Raising your close rate to ${Math.min(100,v.close+10)}% would cut calls to ${Math.ceil(deals/((v.close+10)/100))}.`]]}},
+capacity:{f:[['hours','Working hours per week','h',45],['nonbill','Hours per week on non-project work (marketing, admin, content)','h',15],['proj','Hours per project, all in','h',53],['fee','Average project fee','$',4500]],
+ run(v){const month=(v.hours-v.nonbill)*4.3,n=v.proj?month/v.proj:0;
+ return [[n.toFixed(1),'Projects a month at most',n<1],[money(n*v.fee),'Revenue ceiling a month'],[Math.round(month)+' h','Project hours a month'],['',`Your income is capped at ${money(n*v.fee*12)} a year unless you raise prices, cut hours per project, or add help.`]]}}
+};
+function calcHTML(m){const c=CALC[m.ex.calc],a=S.ans[m.id]||{};
+ return `<p class="note">Sample numbers are filled in. Replace them with yours.</p><div class="result" id="res"></div><div class="grid">${c.f.map(([k,l,u,d])=>`<label class="lbl" for="f-${k}">${esc(l)}<div class="unit"><input id="f-${k}" data-k="${k}" type="number" inputmode="decimal" value="${esc(a[k]??d)}"><em>${esc(u)}</em></div></label>`).join('')}</div><p class="explain" id="exp"></p>`}
+function runCalc(m){const c=CALC[m.ex.calc],v={};for(const[k,,,d]of c.f){const x=parseFloat($('#f-'+k).value);v[k]=isFinite(x)?x:0}
+ const r=c.run(v),last=r.pop();$('#res').innerHTML=r.map(([n,l,bad])=>`<div class="stat"><span class="${bad===true?'bad':bad===false?'goodc':''}">${esc(n)}</span><small>${esc(l)}</small></div>`).join('');$('#exp').textContent=last[1];return {v,summary:r.map(x=>x[1]+': '+x[0]).join('; ')+'. '+last[1]}}
+
+/* ---------- views ---------- */
+function home(){
+ const done=M.filter(m=>S.done[m.id]).length,mins=M.filter(m=>S.done[m.id]).reduce((a,m)=>a+m.min,0);
+ const next=M.find(m=>!S.done[m.id]);let acc=0;const pos=next?M.slice(0,M.indexOf(next)).reduce((a,m)=>a+m.min,0)/TOTAL:1;
+ const row=ms=>ms.map(m=>`<button class="clip ${S.done[m.id]?'done':''} ${m===next?'now':''}" style="--w:${m.min}" data-go="${m.id}" aria-label="${esc(m.t)}"><span>${esc(m.s)}</span></button>`).join('');
+ $('#app').innerHTML=`<div class="top"><div><h1>Creator MBA</h1><p class="mute" style="margin:.4em 0 0">Business school for people who make videos. One module a sitting.</p></div><div class="stat">${done}/10<small>modules done</small></div></div>
+ <div class="tl" aria-label="Course timeline"><div class="ruler"><span>00:00</span><span>${Math.floor(TOTAL/2)} min</span><span>${TOTAL} min</span></div>
+ <div class="lane" id="lane">${row(M.slice(0,5))}</div><div class="lane">${row(M.slice(5))}</div>
+ <div class="lane" style="margin-top:8px"><div class="audio"><i style="width:${mins/TOTAL*100}%"></i></div></div></div>
+ ${next?`<div class="next"><div><div class="mute small">Up next · about ${next.min} min</div><h3>${esc(next.t)}</h3></div><button class="go" data-go="${next.id}">Start</button></div>`:`<div class="next"><div><h3>You finished the course.</h3><div class="mute small">Revisit any module when your numbers change. Rerun pricing and runway every quarter.</div></div></div>`}
+ <ul class="list">${M.map((m,i)=>`<li><button data-go="${m.id}"><span class="num">${i+1}</span><span><span class="t">${esc(m.t)}</span><span class="d">${esc(m.d)} · ${m.min} min</span></span>${S.done[m.id]?'<span class="tick">Done</span>':''}</button></li>`).join('')}</ul>`;
+ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>location.hash='m-'+b.dataset.go);
+}
+function mod(m){
+ const i=M.indexOf(m),a=S.ans[m.id]||{},ex=m.ex,qa=S.quiz[m.id];
+ let exh='';
+ if(ex.type==='text')exh=ex.fields.map(([k,l,ph])=>`<label class="lbl" for="f-${k}">${esc(l)}</label><textarea id="f-${k}" data-k="${k}" placeholder="${esc(ph)}">${esc(a[k]||'')}</textarea>`).join('');
+ if(ex.type==='calc')exh=calcHTML(m)+(ex.sop?`<label class="lbl" for="f-sop">Write an SOP: pick one task you repeat every project and list its steps</label><textarea id="f-sop" data-k="sop" placeholder="e.g. Footage backup&#10;1. Offload cards to SSD A&#10;2. Copy to SSD B&#10;3. Verify file counts&#10;4. Upload to cloud overnight&#10;5. Format cards only after step 4">${esc(a.sop||'')}</textarea>`:'');
+ if(ex.type==='checklist')exh=ex.items.map((t,j)=>`<label class="check"><input type="checkbox" data-k="c${j}" ${a['c'+j]?'checked':''}><span>${esc(t)}</span></label>`).join('');
+ $('#app').innerHTML=`<button class="back" id="back">← All modules</button>
+ <div class="mute small">Module ${i+1} of 10 · ${esc(m.d)} · ${m.min} min</div><h2 style="margin-top:6px">${esc(m.t)}</h2>
+ <div class="why"><p style="margin-top:0">${esc(m.why)}</p><ul class="ideas">${m.ideas.map(([b,t])=>`<li><b>${esc(b)}</b>${esc(t)}</li>`).join('')}</ul></div>
+ <section class="part"><h3>Do it</h3><p class="mute">${esc(ex.prompt)}</p><div id="ex">${exh}</div>
+ <div class="row"><button id="sv">Save answers</button><button data-coach hidden id="cb">Ask the coach</button></div><div id="coach"></div></section>
+ <section class="part quiz"><h3>Quick check</h3><p>${esc(m.q[0])}</p>${m.q[1].map((o,j)=>`<button data-q="${j}" class="${qa!=null?(j===m.q[2]?'right':j===qa?'wrong':''):''}">${esc(o)}</button>`).join('')}<p class="explain mute" id="qe">${qa!=null?esc(m.q[3]):''}</p></section>
+ <section class="part"><div class="row"><button class="go" id="fin">${S.done[m.id]?'Completed · go to next':'Mark complete'}</button>${S.done[m.id]?'<button id="undo">Mark not done</button>':''}</div></section>`;
+ $('#back').onclick=()=>location.hash='home';
+ const collect=()=>{const o=S.ans[m.id]=S.ans[m.id]||{};document.querySelectorAll('#ex [data-k]').forEach(el=>o[el.dataset.k]=el.type==='checkbox'?el.checked:el.value);local();return o};
+ let calcOut=null;
+ if(ex.type==='calc'){calcOut=runCalc(m);$('#ex').addEventListener('input',()=>{calcOut=runCalc(m);collect()})}
+ else $('#ex').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(collect,400)});
+ $('#sv').onclick=()=>{collect();save('Answers saved')};
+ document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{S.quiz[m.id]=+b.dataset.q;local();render()});
+ $('#fin').onclick=()=>{collect();if(!S.done[m.id]){S.done[m.id]=new Date().toLocaleDateString();save('Module complete');location.hash='home';render()}else{const n=M[i+1];location.hash=n?'m-'+n.id:'home'}};
+ if($('#undo'))$('#undo').onclick=()=>{delete S.done[m.id];save('Marked not done');render()};
+ const cb=$('#cb');cb.hidden=!sample;
+ cb.onclick=async()=>{
+  const o=collect();let ans;
+  if(ex.type==='text')ans=ex.fields.map(([k,l])=>`Q: ${l}\nA: ${o[k]||'(blank)'}`).join('\n\n');
+  if(ex.type==='calc')ans='Calculator results: '+calcOut.summary+'\nInputs: '+JSON.stringify(calcOut.v)+(ex.sop?'\nTheir SOP:\n'+(o.sop||'(blank)'):'');
+  if(ex.type==='checklist')ans=ex.items.map((t,j)=>(o['c'+j]?'[x] ':'[ ] ')+t).join('\n');
+  const box=$('#coach');box.innerHTML='<div class="coach mute">Thinking…</div>';cb.disabled=true;
+  try{const r=await sample(`You are a direct, encouraging business coach for an independent video creator working through a self-study MBA module titled "${m.t}" (${m.d}). Module summary: ${m.why}\n\nExercise: ${ex.prompt}\n${ans}\n\nGive feedback in plain text, no markdown headings, under 150 words: 1) what is strong, 2) the biggest gap or blind spot, 3) one concrete action to take this week. If answers are blank, say what to fill in first. For legal topics, remind them to confirm with a professional.`,{modelTier:'quick',onText:({text})=>{box.firstChild.textContent=text;box.firstChild.classList.remove('mute')}});
+   box.firstChild.textContent=r.text;box.firstChild.classList.remove('mute')}
+  catch(e){box.firstChild.textContent=e&&e.code==='rate_limited'?'The coach is busy. Try again in a minute.':'The coach is not available right now.';if(e&&e.code==='not_granted')cb.hidden=true}
+  cb.disabled=false};
+}
+function render(){const h=location.hash.slice(1),m=M.find(x=>'m-'+x.id===h);if(m){mod(m);window.scrollTo(0,0)}else home()}
+addEventListener('hashchange',render);
+render();
+}
+</script>
+</body>
+</html>
