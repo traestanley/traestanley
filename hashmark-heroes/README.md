@@ -60,5 +60,6 @@ The source lives in `src/`. `node build.js` combines it into the single-file `in
 - `render.js`: camera, goalposts, kick meter and weather
 - `sprites.js`: the 16-bit player sprites, field, stands and scoreboard
 - `cut.js`: the big-moment cut scenes
+- `menuart.js`: team helmets, the title stadium scene and the play diagrams
 - `ui.js`: menus, franchise hub, play calling and controls
 - `net.js` and `server.js`: Wi-Fi play (the host's browser runs the game, the guest streams inputs)

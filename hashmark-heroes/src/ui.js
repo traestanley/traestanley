@@ -158,7 +158,11 @@ Sound.load();
 // ---------------- generic screen plumbing ----------------
 function show(fn) { Sound.setMode('menu'); cur = fn; callEl.innerHTML = ''; callEl.hidden = true; screenEl.hidden = false; stageEl.classList.remove('live'); screenEl.innerHTML = fn(); screenEl.scrollTop = 0; afterRender(); }
 function rerender() { if (cur) { const y = screenEl.scrollTop; screenEl.innerHTML = cur(); screenEl.scrollTop = y; afterRender(); } }
-function afterRender() { for (const c of screenEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play]); }
+function afterRender() {
+  for (const c of screenEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play]);
+  const ta = screenEl.querySelector('canvas.titleart'); if (ta) drawTitleArt(ta);
+}
+addEventListener('resize', () => { const ta = screenEl.querySelector('canvas.titleart'); if (ta) drawTitleArt(ta); });
 document.addEventListener('click', e => {
   Sound.init();
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -187,9 +191,9 @@ const saveExh = () => { try { localStorage.setItem('hh_exh', JSON.stringify(exh)
 // ---------------- title ----------------
 function titleScreen() {
   const saved = L || loadLeague();
-  return `<div class="title">
+  return `<div class="title"><canvas class="titleart" aria-hidden="true"></canvas>
     <div class="logo"><span>HASHMARK</span><span>HEROES</span></div>
-    <p class="tag">8-bit football · call the play, read the blitz, run the franchise</p>
+    <p class="tag">16-bit football · call the play, read the blitz, run the franchise</p>
     <div class="menu">
       ${btn('exhSetup', 'Exhibition vs CPU', undefined, 'big')}
       ${saved ? btn('contFranchise', 'Continue franchise <small>' + esc(teamById(saved, saved.user).ab) + ' · season ' + saved.season + ' of ' + MAX_SEASONS + '</small>', undefined, 'big') : ''}
@@ -223,7 +227,7 @@ const DIFFS = [['rookie', 'Rookie'], ['pro', 'Pro'], ['legend', 'Legend']];
 const QLENS = [[90, '1:30'], [150, '2:30'], [240, '4:00'], [360, '6:00']];
 const WEATHERS = [['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['random', 'Random']];
 function teamPicker(act, sel, teams) {
-  return `<div class="teams">${teams.map((t, i) => `<button class="team ${i === sel ? 'on' : ''}" style="--c1:${t.c1};--c2:${t.c2}" data-act="${act}" data-arg="${i}"><b>${esc(t.ab)}</b><span>${esc(t.city)}<br>${esc(t.name)}</span><i>${teamOvr(t)}</i></button>`).join('')}</div>`;
+  return `<div class="teams">${teams.map((t, i) => `<button class="team ${i === sel ? 'on' : ''}" style="--c1:${t.c1};--c2:${t.c2}" data-act="${act}" data-arg="${i}"><img src="${helmetURL(t)}" alt=""><b>${esc(t.ab)}</b><span title="${esc(t.city + ' ' + t.name)}">${esc(t.name)}</span><i>${teamOvr(t)}</i></button>`).join('')}</div>`;
 }
 function seg(act, opts, sel) { return `<div class="seg">${opts.map(([v, l]) => `<button class="${v == sel ? 'on' : ''}" data-act="${act}" data-arg="${v}">${l}</button>`).join('')}</div>`; }
 ACT.exhSetup = () => show(() => {
@@ -615,7 +619,7 @@ function guestSnap(now) {
 function updateCallUI(s) {
   if (!s || s.ph !== 'call' || !s.call) { if (!callEl.hidden) { callEl.hidden = true; callEl.dataset.key = ''; } return; }
   const offense = s.pos === myIdx, picked = s.call.picks[myIdx];
-  const key = [s.sc, s.q, s.clk, s.dn, s.x, s.pos, s.conv, picked ? 'p' : 'n'].join('|');
+  const key = [s.sc, s.q, s.clk, s.dn, s.x, s.pos, s.conv, s.dir, picked ? 'p' : 'n'].join('|');
   if (callEl.dataset.key === key) return;
   callEl.dataset.key = key; callEl.hidden = false;
   if (picked) { callEl.innerHTML = `<div class="waiting">Waiting for ${guestMode || (matchOpts && matchOpts.net) ? 'your friend' : 'the other sideline'}…</div>`; return; }
@@ -626,7 +630,7 @@ function updateCallUI(s) {
     : `<b>Guess their play</b><span>Pick the play you think ${esc(s.tm[s.pos].ab)} is running. Call it right and your blitz gets home.</span>`;
   const sp = offense && s.call.conv ? `<div class="row">${btn('callSp', 'Kick the extra point', 'pat', 'go')}<span class="muted small">or go for 2:</span></div>` : offense && s.call.fourth ? `<div class="row">${btn('callSp', 'Punt', 'punt', 'ghost')}${s.call.fgd <= 60 ? btn('callSp', 'Field goal · ' + s.call.fgd + ' yds', 'fg', 'ghost') : ''}<span class="muted small">or go for it:</span></div>` : '';
   callEl.innerHTML = `<div class="callbox ${offense ? 'off' : 'def'}"><div class="callhead">${head}</div>${sp}<div class="grid8">${s.call.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'callPlay', i)).join('')}</div></div>`;
-  for (const c of callEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play]);
+  for (const c of callEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play], s.dir < 0);
 }
 callEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; e.stopPropagation(); Sound.init();

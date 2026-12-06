@@ -16,10 +16,11 @@ const POSES = {
 };
 const SKIN = '#b07a4f', PANTS = '#ececec';
 const PUP = {};
-function pupCanvas(pose, c1, c2) {
-  const key = pose + c1 + c2; if (PUP[key]) return PUP[key];
-  const P = POSES[pose], cv = document.createElement('canvas'); cv.width = cv.height = 56;
-  const g = cv.getContext('2d'), R = Math.PI / 180, dir = a => [Math.sin(a * R), Math.cos(a * R)];
+// res = detail multiplier (2 = finer 16-bit pixels); smooth = no pixel snapping (menu art)
+function pupCanvas(pose, c1, c2, res, smooth) {
+  res = res || 1; const key = pose + c1 + c2 + res + (smooth ? 's' : ''); if (PUP[key]) return PUP[key];
+  const P = POSES[pose], cv = document.createElement('canvas'); cv.width = cv.height = 56 * res;
+  const g = cv.getContext('2d'); g.scale(res, res); const R = Math.PI / 180, dir = a => [Math.sin(a * R), Math.cos(a * R)];
   const at = (p, a, len) => { const [dx, dy] = dir(a); return [p[0] + dx * len, p[1] + dy * len]; };
   const hip = [28, 32], ta = 180 - P.lean, sh = at(hip, ta, 9), hd = at(hip, ta, 13.6), low = at(hip, ta, 2);
   const limb = (from, ang, lens) => { const p1 = at(from, ang[0], lens[0]); return [from, p1, at(p1, ang[1], lens[1])]; };
@@ -40,15 +41,21 @@ function pupCanvas(pose, c1, c2) {
     arm(fa);
     if (ball) { g.fillStyle = o ? '#111' : '#8a4b1f'; g.beginPath(); g.ellipse(ball[0], ball[1], 3 + o / 2, 2 + o / 2, -0.4, 0, 7); g.fill(); if (!o) { g.fillStyle = '#fff'; g.fillRect(Math.round(ball[0] - 1), Math.round(ball[1] - 1), 2, 1); } }
   };
-  draw(2); draw(0);
-  const im = g.getImageData(0, 0, 56, 56), d = im.data; // hard pixel edges
-  for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 110 ? 0 : 255;
-  g.putImageData(im, 0, 0);
+  draw(res > 1 ? 1.6 : 2); draw(0);
+  // soft light from the upper left, then shadow to the lower right
+  g.globalCompositeOperation = 'source-atop';
+  const lit = g.createLinearGradient(16, 8, 40, 50); lit.addColorStop(0, 'rgba(255,255,255,.22)'); lit.addColorStop(0.45, 'rgba(255,255,255,0)'); lit.addColorStop(1, 'rgba(0,0,0,.32)');
+  g.fillStyle = lit; g.fillRect(0, 0, 56, 56); g.globalCompositeOperation = 'source-over';
+  if (!smooth) { // hard pixel edges
+    const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
+    for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 110 ? 0 : 255;
+    g.putImageData(im, 0, 0);
+  }
   return (PUP[key] = cv);
 }
-function drawPup(g, pose, c1, c2, x, y, sc, rot, flip) {
+function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth) {
   g.save(); g.translate(Math.round(x), Math.round(y)); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc);
-  g.drawImage(pupCanvas(pose, c1, c2), -28, -32); g.restore();
+  g.drawImage(pupCanvas(pose, c1, c2, res || 2, smooth), -28, -32, 56, 56); g.restore();
 }
 function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16), f = v => clamp(Math.round(v * k), 0, 255);

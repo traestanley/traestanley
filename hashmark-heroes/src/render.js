@@ -1,6 +1,6 @@
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
 const VW = 480, VH = 270, HUD = 18, S = 8;
-const FONT = '"Press Start 2P", ui-monospace, monospace';
+const FONT = '"Russo One", "Arial Black", Impact, sans-serif';
 const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S', 'WR3', 'OL3', 'OL4', 'OL5', 'DL3', 'DL4', 'LB3', 'S2'];
 class Renderer {
   constructor(canvas) {
@@ -176,26 +176,4 @@ class Renderer {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#fff'; g.fillText(t, VW / 2, y + 17);
     if (s) { g.font = '8px ' + FONT; g.fillStyle = '#cfd6e6'; g.fillText(s, VW / 2, y + 36); }
   }
-}
-// small play diagram used on the play-call cards
-function drawPlayDiagram(cv, play) {
-  const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
-  const sx = W / 44, sy = H / 40, X = dx => (dx + 10) * sx, Y = dy => (dy + 20) * sy;
-  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X(0), 0, 1, H);
-  const F = FORMS[play.form], dot = (p, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(p[0]), Y(p[1]), 2.6, 0, 7); g.fill(); };
-  for (const o of OL_POS) dot(o, '#9aa5b8');
-  g.lineWidth = 1.6; g.lineJoin = 'round';
-  const path = (start, pts, color, sgn) => {
-    if (!pts.length) return; g.strokeStyle = color; g.beginPath(); g.moveTo(X(start[0]), Y(start[1]));
-    let last = start, prev = start; for (const w of pts) { prev = last; last = [start[0] + w[0], start[1] + w[1] * sgn]; g.lineTo(X(last[0]), Y(last[1])); } g.stroke();
-    const ang = Math.atan2(Y(last[1]) - Y(prev[1]), X(last[0]) - X(prev[0])); g.fillStyle = color; g.beginPath();
-    g.moveTo(X(last[0]) + Math.cos(ang) * 4, Y(last[1]) + Math.sin(ang) * 4); g.lineTo(X(last[0]) + Math.cos(ang + 2.4) * 4, Y(last[1]) + Math.sin(ang + 2.4) * 4); g.lineTo(X(last[0]) + Math.cos(ang - 2.4) * 4, Y(last[1]) + Math.sin(ang - 2.4) * 4); g.fill();
-  };
-  for (const k of ['WR1', 'WR2', 'WR3', 'TE', 'RB']) {
-    const p = F[k], sgn = p[1] >= 0 ? 1 : -1;
-    if (play.kind === 'pass') { const r = ROUTES[play.routes[k]]; path(p, r.w.map(w => [w[0] * 0.55, w[1] * 0.75]), play.primary === k ? '#ffe14d' : '#ffffff', sgn); }
-    dot(p, '#ffffff');
-  }
-  if (play.kind === 'run') { const who = F[play.who]; path(who, play.path.map(w => [w[0] * 0.55 - who[0], w[1] - who[1]]), '#ff8a3d', 1); }
-  dot(F.QB, '#ffe14d');
 }
