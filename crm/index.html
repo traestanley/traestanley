@@ -41,6 +41,7 @@ nav a.on{background:var(--mist);color:var(--gink)}
 .hero .big{font-size:clamp(64px,11vw,120px);line-height:.9;font-family:"Space Grotesk";font-weight:700}
 .hero h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin-top:8px}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.45)}
+#sizeFigs{border-top-color:var(--line)}
 .figs div{padding:12px 12px 0 0}.figs .num{font-size:30px;display:block;white-space:nowrap}.figs small{font-size:13px;opacity:.9}
 .sec{margin-top:34px}.sec:first-child{margin-top:0}
 .sec h3{font-size:20px;display:flex;gap:10px;align-items:baseline}.sec h3 small{font:14px Inter;color:var(--mute)}
@@ -147,6 +148,7 @@ td.d{white-space:nowrap}
 <section class="view" id="v-pipeline"><div class="band"><div class="wrap">
   <div class="tools"><h2 style="font-size:30px;flex:1">Pipeline</h2><button class="pri" id="addDeal">+ Deal</button></div>
   <p class="note" style="margin-top:-6px">Drag a card to change its stage, or open it. When a project moves to Delivered, the client gets a check-in on your call sheet 30 days later.</p>
+  <div class="figs" id="sizeFigs" style="margin:6px 0 18px"></div>
   <div class="board" id="board"></div>
 </div></div></section>
 
@@ -178,6 +180,7 @@ const C=new Map(),D=new Map(),P=new Map();
 const PSTAGES=['To contact','Reached out','Talking','Proposal','Won','Not now'];
 const PST=[['todo','Not contacted'],['sent','Sent'],['replied','Replied'],['meeting','Meeting'],['nofit','Not a fit']];
 const WONST=['Booked','In production','Delivered'];
+const FMTS=['Single video','Package','Yearly plan'];const BIG=25000;
 let S={salary:75000,target:125000,weekly:10},pf='Active';
 const pactive=p=>!['Won','Not now'].includes(p.stage);
 const rateOf=d=>d.rate!=null&&d.rate!==''?+d.rate:(d.kind==='continuing'?3:10);
@@ -294,11 +297,19 @@ function renderProspects(){
     <div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="sm" data-p="${esc(id)}">Open</button>${pactive(p)?`<button class="sm" data-pdone="${esc(id)}">Next step done</button><button class="sm" data-pwon="${esc(id)}">Won</button><button class="sm ghost" data-psnz="${esc(id)}">Snooze 1 wk</button>`:''}</div></div>`}).join('')||`<div class="empty">${P.size?'Nothing in this stage.':'No prospects yet. Add a company you want to work with.'}</div>`;
 }
 function renderBoard(){
+  const yr=String(new Date().getFullYear()),won=[...D.values()].filter(d=>WONST.includes(d.stage)&&String(d.won||d.created||'').startsWith(yr));
+  const firsts=won.filter(d=>d.kind!=='continuing'),avg=L=>L.length?L.reduce((s,d)=>s+(+d.value||0),0)/L.length:0;
+  const pk=won.filter(d=>d.fmt&&d.fmt!=='Single video').length,big=won.filter(d=>(+d.value||0)>=BIG).length;
+  const openBig=[...D.values()].filter(d=>OPEN.includes(d.stage)&&(+d.value||0)>=BIG).length;
+  $('#sizeFigs').innerHTML=`<div><span class="num">${firsts.length?money(avg(firsts)):'—'}</span><small>average new-client first job, ${yr} (goal ${money(BIG)}+)</small></div>
+  <div><span class="num">${won.length?money(avg(won)):'—'}</span><small>average job won, ${yr}</small></div>
+  <div><span class="num">${pk} of ${won.length}</span><small>jobs won as packages or yearly plans</small></div>
+  <div><span class="num">${big}</span><small>jobs of ${money(BIG)}+ won · ${openBig} more in play</small></div>`;
   const by={};STAGES.forEach(s=>by[s]=[]);
   for(const[id,d]of D)(by[d.stage]||by.Inquiry).push([id,d]);
   $('#board').innerHTML=STAGES.map(s=>{const L=by[s].sort((a,b)=>(b[1].value||0)-(a[1].value||0));const tot=L.reduce((x,e)=>x+(+e[1].value||0),0);
     return `<div class="col" data-stage="${esc(s)}"><h4>${esc(s)} <span>${L.length}${tot?' · '+money(tot):''}</span></h4>${L.map(([id,d])=>{const c=C.get(d.contactId);
-      return `<div class="deal" draggable="true" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b><div class="meta">${esc(c?name(c):d.company||'')}${c&&c.company?' · '+esc(c.company):''}</div><div class="meta"><span class="v">${d.value?money(+d.value):''}</span>${d.value?' · '+money(+d.value*rateOf(d)/100)+' to you':''}${d.due?' · '+esc(nice(d.due)):''}</div></div>`}).join('')||'<div class="note" style="padding:4px">Empty</div>'}</div>`}).join('');
+      return `<div class="deal" draggable="true" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b>${d.fmt&&d.fmt!=='Single video'?`<span class="chip Client">${esc(d.fmt)}</span>`:''}<div class="meta">${esc(c?name(c):d.company||'')}${c&&c.company?' · '+esc(c.company):''}</div><div class="meta"><span class="v">${d.value?money(+d.value):''}</span>${d.value?' · '+money(+d.value*rateOf(d)/100)+' to you':''}${d.due?' · '+esc(nice(d.due)):''}</div></div>`}).join('')||'<div class="note" style="padding:4px">Empty</div>'}</div>`}).join('');
 }
 function renderContacts(){
   const q=$('#q').value.trim().toLowerCase();
@@ -359,6 +370,7 @@ function dealForm(id,cid){
   <div class="g2"><label>Contact<select name="contactId"><option value="">—</option>${cs.map(([k,c])=>`<option value="${esc(k)}" ${k===d.contactId?'selected':''}>${esc(name(c))}${c.company?' · '+esc(c.company):''}</option>`).join('')}</select></label>
   <label>Stage<select name="stage">${opt(STAGES,d.stage)}</select></label>
   <label>Value ($)<input name="value" type="number" min="0" step="100" value="${esc(d.value)}"></label><label>Shoot / due date<input name="due" type="date" value="${esc(d.due)}"></label>
+  <label>Job type<select name="fmt">${opt(FMTS,d.fmt||'Single video')}</select></label>
   <label>Bonus type<select name="kind" id="dKind"><option value="new" ${d.kind!=='continuing'?'selected':''}>New client, first job (10%)</option><option value="continuing" ${d.kind==='continuing'?'selected':''}>Continuing business (3%)</option></select></label>
   <label>Your rate (%)<input name="rate" id="dRate" type="number" min="0" max="100" step="0.5" value="${esc(rateOf(d))}"></label>
   <label>Bonus paid to you?<select name="paid"><option value="">Not yet</option><option value="yes" ${d.paid?'selected':''}>Yes</option></select></label></div>
@@ -433,7 +445,7 @@ function wonForm(id){
   const p=P.get(id);if(!p)return;const ppl=(p.people||[]).filter(x=>x.name);
   const warm=ppl.filter(x=>x.status==='replied'||x.status==='meeting');const pick=warm.length?warm:ppl.slice(0,1);
   openM(`<h2>${esc(p.company)} is a client</h2><form id="wf"><p class="note">This adds the people below as Client contacts, puts the first job in your Pipeline as Booked at 10%, and marks this prospect Won.</p>
-  <label>First project<input name="title" required placeholder="e.g. Recruiting video"></label><label>Value ($)<input name="value" type="number" min="0" step="100" value="${esc(p.value||'')}"></label>
+  <label>First project<input name="title" required placeholder="e.g. Recruiting video"></label><div class="g2"><label>Value ($)<input name="value" type="number" min="0" step="100" value="${esc(p.value||'')}"></label><label>Job type<select name="fmt">${opt(FMTS,'Single video')}</select></label></div>
   <p class="note" style="margin-bottom:4px">Add as client contacts:</p>${ppl.map((x,i)=>`<label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" name="p${i}" style="width:20px;height:20px;min-height:0;flex:none;margin:0" ${pick.includes(x)?'checked':''}> ${esc(x.name)} <span class="note">${esc(x.role||'')}</span></label>`).join('')||'<p class="note">No people on this prospect.</p>'}
   <div class="mfoot"><span></span><div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Make client</button></div></div></form>`);
   $('#cancel').onclick=closeM;
@@ -442,7 +454,7 @@ function wonForm(id){
       if(ex){put('contacts',ex[0],{type:'Client',company:ex[1].company||p.company},true);first=first||ex[0];continue}
       const k=uid();const parts=String(x.name).replace(/,.*$/,'').split(/\s+/);first=first||k;
       put('contacts',k,{first:parts[0]||'',lastName:parts.slice(1).join(' '),email:em,company:p.company,type:'Client',created:today(),last:today(),lastBy:'me',next:'',notes:[x.role,safeUrl(x.link)].filter(Boolean).join('\n'),source:'Prospecting: '+(p.source||''),log:[{d:today(),t:'Won from prospecting'}]})}
-    put('deals',uid(),{title:f.get('title'),value:+f.get('value')||0,stage:'Booked',kind:'new',rate:10,paid:false,contactId:first,company:p.company,created:today(),won:today(),notes:'From prospecting. '+(p.why||'')});
+    put('deals',uid(),{title:f.get('title'),value:+f.get('value')||0,fmt:f.get('fmt')||'Single video',stage:'Booked',kind:'new',rate:10,paid:false,contactId:first,company:p.company,created:today(),won:today(),notes:'From prospecting. '+(p.why||'')});
     put('prospects',id,{stage:'Won',nextDate:'',log:logEntry(p,'Won: '+f.get('title'))},true);
     closeM();toast(p.company+' is now a client. The job is in your Pipeline.');};
 }
