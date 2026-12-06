@@ -77,6 +77,21 @@ td.d{white-space:nowrap}
 .bar{height:6px;background:var(--chip);border-radius:9px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--g);width:0;transition:width .3s}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 .view{display:none}.view.on{display:block}
+.pc{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;background:var(--card)}
+.pch{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:baseline}.pc h3{font-size:21px;cursor:pointer}.pc h3:hover{color:var(--gink)}
+.pc .why{margin:4px 0 2px}.pc .meta{font-size:14px;color:var(--mute)}
+.pp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);margin-top:8px}
+.pp .meta{font-size:13px}.pp select,.pe select{width:auto;min-height:36px;padding:4px 8px;font-size:14px}
+.start{font-size:11px;font-weight:600;color:var(--gink);border:1px solid var(--g);border-radius:4px;padding:0 5px;margin-left:6px;white-space:nowrap;vertical-align:1px}
+.kpis{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:18px 28px;align-items:end}
+.kpis .num{font-size:clamp(26px,4vw,40px);display:block;line-height:1.05;white-space:nowrap}.kpis small{font-size:13px;opacity:.92}
+.hero .bar{background:rgba(255,255,255,.3)}.hero .bar i{background:#fff}
+.pe{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.pe textarea{min-height:80px}
+.callout{background:var(--mist);border-radius:10px;padding:14px 16px;margin-top:30px}
+.sets{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:26px}.sets label{width:180px;margin:0}
+.hero .wrap.kpis{grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr))}
+@media(max-width:760px){.hero .wrap.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>div:first-child{grid-column:1/-1}}
+@media(max-width:600px){.pp{grid-template-columns:minmax(0,1fr)}.pp .acts{justify-content:flex-start}}
 @media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.acts{justify-content:flex-start}.g2{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 </style>
@@ -87,6 +102,7 @@ td.d{white-space:nowrap}
   <h1>Audion <span>CRM</span></h1>
   <nav>
     <a href="#today" data-v="today">Today</a>
+    <a href="#prospects" data-v="prospects">Prospects</a>
     <a href="#pipeline" data-v="pipeline">Pipeline</a>
     <a href="#contacts" data-v="contacts">Contacts</a>
     <a href="#find" data-v="find">Find new</a>
@@ -106,10 +122,26 @@ td.d{white-space:nowrap}
       <div><span class="num" id="fClients">–</span><small>active clients</small></div>
       <div><span class="num" id="fCold">–</span><small>going cold</small></div>
       <div><span class="num" id="fOpen">–</span><small>open pipeline</small></div>
-      <div><span class="num" id="fWon">–</span><small>booked this year</small></div>
+      <div><span class="num" id="fWon">–</span><small>your bonus this year</small></div>
     </div>
   </div></div>
   <div class="band"><div class="wrap" id="todayList"></div></div>
+</section>
+
+<section class="view" id="v-prospects">
+  <div class="band hero"><div class="wrap kpis">
+    <div><small>Your bonus this year</small><span class="num" id="pBonus">–</span><div class="bar"><i id="pBonusBar"></i></div><small id="pBonusSub"></small></div>
+    <div><span class="num" id="pWeek">–</span><small>new people reached this week</small><div class="bar"><i id="pWeekBar"></i></div></div>
+    <div><span class="num" id="pActive">–</span><small>companies in play</small></div>
+    <div><span class="num" id="pReplies">–</span><small>people who replied</small></div>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <div class="tools"><h2 style="font-size:30px;flex:1">Prospects</h2><button class="pri" id="addProsp">+ Company</button></div>
+    <p class="note" style="margin-top:-6px">Companies you want as new clients. Each has a reason to reach out now, the people to contact, and a LinkedIn note ready to copy. Mark each person Sent when you reach out; the CRM sets a follow-up a week later. When one says yes, press <b>Won</b> to turn them into a client and a deal.</p>
+    <div class="tools filt" id="pfilt"></div>
+    <div id="plist"></div>
+    <div class="sets"><label>Annual salary<input id="setSalary" type="number" min="0" step="1000"></label><label>Total pay target<input id="setTarget" type="number" min="0" step="1000"></label><label>New people to reach each week<input id="setWeekly" type="number" min="0" step="1"></label><p class="note" style="flex:1;min-width:200px">Bonus: 10% of a new client's first job, 3% of continuing business. Your goal is the target minus salary.</p></div>
+  </div></div>
 </section>
 
 <section class="view" id="v-pipeline"><div class="band"><div class="wrap">
@@ -142,7 +174,13 @@ const CAD={Client:60,Prospect:21,Lead:7,Crew:0,Talent:0,Other:0};
 const STAGES=['Inquiry','Scoping','Proposal sent','Booked','In production','Delivered','Lost'];
 const OPEN=['Inquiry','Scoping','Proposal sent'];
 const ME='@audionllc.com';
-const C=new Map(),D=new Map();
+const C=new Map(),D=new Map(),P=new Map();
+const PSTAGES=['To contact','Reached out','Talking','Proposal','Won','Not now'];
+const PST=[['todo','Not contacted'],['sent','Sent'],['replied','Replied'],['meeting','Meeting'],['nofit','Not a fit']];
+const WONST=['Booked','In production','Delivered'];
+let S={salary:75000,target:125000,weekly:10},pf='Active';
+const pactive=p=>!['Won','Not now'].includes(p.stage);
+const rateOf=d=>d.rate!=null&&d.rate!==''?+d.rate:(d.kind==='continuing'?3:10);
 let db=null,mcp=null,loaded=false,ftype='All',undoFn=null;
 const $=s=>document.querySelector(s);
 const use=n=>window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null);
@@ -176,7 +214,7 @@ function touch(id,t,extra){const c=C.get(id);if(!c)return;const n=cad(c);
   put('contacts',id,{last:today(),lastBy:'me',next:n?plus(n):'',log:logEntry(c,t),...(extra||{})},true)}
 
 /* ---------- views ---------- */
-function route(){const v=(location.hash||'#today').slice(1);const ok=['today','pipeline','contacts','find'].includes(v)?v:'today';
+function route(){const v=(location.hash||'#today').slice(1);const ok=['today','prospects','pipeline','contacts','find'].includes(v)?v:'today';
   document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok))}
 addEventListener('hashchange',route);route();
@@ -205,7 +243,8 @@ function row([id,c],why){
 function renderToday(){
   if(!loaded)return;
   const{due,reply,cold,soon}=buckets();
-  const n=due.length+reply.length+cold.length;
+  const pdue=[...P].filter(([,p])=>pactive(p)&&p.nextDate&&p.nextDate<=today()).sort((a,b)=>a[1].nextDate<b[1].nextDate?-1:1);
+  const n=due.length+reply.length+cold.length+pdue.length;
   $('#dueN').textContent=n;
   $('#dueH').textContent=n===0?'Nobody is waiting on you. Go find someone new.':n===1?'person to reach out to today':'people to reach out to today';
   const act=[...C.values()].filter(c=>!c.archived);
@@ -213,21 +252,53 @@ function renderToday(){
   $('#fCold').textContent=cold.length;
   const ds=[...D.values()],yr=String(new Date().getFullYear());
   $('#fOpen').textContent=money(ds.filter(d=>OPEN.includes(d.stage)).reduce((s,d)=>s+(+d.value||0),0));
-  $('#fWon').textContent=money(ds.filter(d=>['Booked','In production','Delivered'].includes(d.stage)&&String(d.won||d.created||'').startsWith(yr)).reduce((s,d)=>s+(+d.value||0),0));
+  $('#fWon').textContent=money(bonusYTD());
   const sec=(t,sub,list,fn,emptyTxt)=>`<div class="sec"><h3>${t} <small>${list.length}</small></h3><p class="why">${sub}</p>${list.length?list.map(fn).join(''):`<div class="empty">${emptyTxt}</div>`}</div>`;
   if(!C.size){$('#todayList').innerHTML=`<div class="empty">No contacts yet. Add one with <b>+ Contact</b>, or use <b>Find new</b> to pull people from Gmail.</div>`;return}
   $('#todayList').innerHTML=
     sec('Follow-ups due','Dates you set. Clear them by clicking Done after you reach out, or snooze.',due,e=>row(e,`<span class="late">due ${esc(nice(e[1].next))}</span>${e[1].nextNote?' · '+esc(e[1].nextNote):''}`),'Nothing scheduled for today.')+
     sec('They wrote last','Their email is the most recent one in the thread. Make sure they got an answer.',reply,e=>row(e,`emailed you ${esc(ago(e[1].last))}`),'No one is waiting on a reply (as of the last Gmail sync).')+
     sec('Going cold','Past their check-in rhythm: clients every 60 days, prospects every 21, leads every 7. Change it per person.',cold,e=>row(e,`last contact ${esc(ago(e[1].last))}`),'Everyone is warm.')+
-    (soon.length?sec('Coming up this week','',soon,e=>row(e,`due ${esc(nice(e[1].next))}`),''):'');
+    (soon.length?sec('Coming up this week','',soon,e=>row(e,`due ${esc(nice(e[1].next))}`),''):'')+
+    (P.size?sec('New clients: next steps due','Outreach to companies on your Prospects list.',pdue,([id,p])=>`<div class="row"><div class="who" data-p="${esc(id)}"><b>${esc(p.company)}</b> <span class="chip">${esc(p.stage)}</span><div class="meta">${esc(p.nextAction||'Set a next step')} · <span class="late">due ${esc(nice(p.nextDate))}</span></div></div><div class="acts"><button class="sm" data-p="${esc(id)}">Open</button><button class="sm" data-pdone="${esc(id)}">Done</button><button class="sm ghost" data-psnz="${esc(id)}">Snooze 1 wk</button></div></div>`,'No prospecting steps due.'):'')+
+    (()=>{if(!P.size)return'';const wk=weekReached(),ready=[...P.values()].filter(pactive).flatMap(p=>p.people||[]).filter(x=>(x.status||'todo')==='todo'&&x.note).length;
+      return `<div class="callout"><b>${wk} of ${esc(S.weekly)} new people reached this week.</b> ${ready?`${ready} people have a LinkedIn note written and ready to send.`:''} <a href="#prospects">Open Prospects</a></div>`})();
+}
+function bonusYTD(){const yr=String(new Date().getFullYear());return [...D.values()].filter(d=>WONST.includes(d.stage)&&String(d.won||d.created||'').startsWith(yr)).reduce((s,d)=>s+(+d.value||0)*rateOf(d)/100,0)}
+function weekReached(){const t=plus(-7);let n=0;for(const p of P.values())for(const x of p.people||[])if(x.sentAt&&x.sentAt>t)n++;return n}
+const safeUrl=u=>/^https:\/\//.test(String(u||''))?String(u):'';
+function personRow(id,x,i){
+  const u=safeUrl(x.link),st=x.status||'todo';
+  return `<div class="pp"><div><b>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.name||'Unnamed')}</a>`:esc(x.name||'Unnamed')}</b>${x.first&&st==='todo'?'<span class="start">START HERE</span>':''}
+  <div class="meta">${esc(x.role||'')}${x.sentAt&&st==='sent'?' · sent '+esc(nice(x.sentAt)):''}</div></div>
+  <div class="acts"><select data-pst="${esc(id)}|${i}" aria-label="Status for ${esc(x.name)}">${PST.map(([k,l])=>`<option value="${k}" ${k===st?'selected':''}>${l}</option>`).join('')}</select>
+  ${x.note?`<button class="sm" data-copy="${esc(id)}|${i}">Copy note</button>`:''}${x.email?`<button class="sm" data-pmail="${esc(id)}|${i}">Draft email</button>`:''}</div></div>`;
+}
+function renderProspects(){
+  const goal=Math.max(0,(+S.target||0)-(+S.salary||0)),earned=bonusYTD(),gap=Math.max(0,goal-earned);
+  $('#pBonus').textContent=money(earned);$('#pBonusBar').style.width=(goal?Math.min(100,earned/goal*100):0)+'%';
+  $('#pBonusSub').textContent=goal?`of ${money(goal)} goal · ${gap?`${money(gap)} to go, about ${money(gap/0.1)} in new-client first jobs`:'goal reached'}`:'Set your salary and target below';
+  const wk=weekReached(),wg=+S.weekly||0;$('#pWeek').textContent=wk+(wg?' / '+wg:'');$('#pWeekBar').style.width=(wg?Math.min(100,wk/wg*100):0)+'%';
+  const act=[...P.values()].filter(pactive);$('#pActive').textContent=act.length;
+  $('#pReplies').textContent=act.flatMap(p=>p.people||[]).filter(x=>x.status==='replied'||x.status==='meeting').length;
+  for(const[k,v]of[['#setSalary',S.salary],['#setTarget',S.target],['#setWeekly',S.weekly]])if(document.activeElement!==$(k))$(k).value=v??'';
+  const cnt=f=>[...P.values()].filter(f).length;
+  $('#pfilt').innerHTML=['Active',...PSTAGES,'All'].map(t=>`<button class="${t===pf?'on':''}" data-pf="${t}">${t} ${cnt(p=>t==='All'||(t==='Active'?pactive(p):p.stage===t))}</button>`).join('');
+  const L=[...P].filter(([,p])=>pf==='All'||(pf==='Active'?pactive(p):p.stage===pf)).sort((a,b)=>(a[1].nextDate||'9999').localeCompare(b[1].nextDate||'9999')||String(a[1].company).localeCompare(String(b[1].company)));
+  const t=today();
+  $('#plist').innerHTML=L.map(([id,p])=>{const late=pactive(p)&&p.nextDate&&p.nextDate<=t;
+    return `<div class="pc"><div class="pch"><h3 data-p="${esc(id)}">${esc(p.company||'Untitled')}</h3><span class="chip">${esc(p.stage)}</span>${p.vertical?`<span class="chip">${esc(p.vertical)}</span>`:''}</div>
+    ${p.why?`<p class="why">${esc(p.why)}</p>`:''}
+    <div class="meta">Next: ${esc(p.nextAction||'no next step set')}${p.nextDate?` · <span class="${late?'late':''}">${late?'due ':''}${esc(nice(p.nextDate))}</span>`:''}${p.value?' · est. '+money(+p.value):''}</div>
+    ${(p.people||[]).map((x,i)=>personRow(id,x,i)).join('')}
+    <div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="sm" data-p="${esc(id)}">Open</button>${pactive(p)?`<button class="sm" data-pdone="${esc(id)}">Next step done</button><button class="sm" data-pwon="${esc(id)}">Won</button><button class="sm ghost" data-psnz="${esc(id)}">Snooze 1 wk</button>`:''}</div></div>`}).join('')||`<div class="empty">${P.size?'Nothing in this stage.':'No prospects yet. Add a company you want to work with.'}</div>`;
 }
 function renderBoard(){
   const by={};STAGES.forEach(s=>by[s]=[]);
   for(const[id,d]of D)(by[d.stage]||by.Inquiry).push([id,d]);
   $('#board').innerHTML=STAGES.map(s=>{const L=by[s].sort((a,b)=>(b[1].value||0)-(a[1].value||0));const tot=L.reduce((x,e)=>x+(+e[1].value||0),0);
     return `<div class="col" data-stage="${esc(s)}"><h4>${esc(s)} <span>${L.length}${tot?' · '+money(tot):''}</span></h4>${L.map(([id,d])=>{const c=C.get(d.contactId);
-      return `<div class="deal" draggable="true" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b><div class="meta">${esc(c?name(c):d.company||'')}${c&&c.company?' · '+esc(c.company):''}</div><div class="meta"><span class="v">${d.value?money(+d.value):''}</span>${d.due?' · '+esc(nice(d.due)):''}</div></div>`}).join('')||'<div class="note" style="padding:4px">Empty</div>'}</div>`}).join('');
+      return `<div class="deal" draggable="true" data-deal="${esc(id)}"><b>${esc(d.title||'Untitled')}</b><div class="meta">${esc(c?name(c):d.company||'')}${c&&c.company?' · '+esc(c.company):''}</div><div class="meta"><span class="v">${d.value?money(+d.value):''}</span>${d.value?' · '+money(+d.value*rateOf(d)/100)+' to you':''}${d.due?' · '+esc(nice(d.due)):''}</div></div>`}).join('')||'<div class="note" style="padding:4px">Empty</div>'}</div>`}).join('');
 }
 function renderContacts(){
   const q=$('#q').value.trim().toLowerCase();
@@ -237,7 +308,7 @@ function renderContacts(){
   $('#cCount').textContent=L.length+' shown';
   $('#ctable').innerHTML=L.map(([id,c])=>`<tr data-open="${esc(id)}"><td><b>${esc(name(c))}</b><div class="note">${esc(c.email||'')}</div></td><td>${esc(c.company||'')}</td><td><span class="chip ${esc(c.type)}">${esc(c.type||'Other')}</span></td><td class="d">${esc(ago(c.last))}</td><td class="d ${c.next&&c.next<=today()?'late':''}">${esc(c.next?nice(c.next):'')}</td></tr>`).join('')||`<tr><td colspan="5" class="note">No matches.</td></tr>`;
 }
-function renderAll(){renderToday();renderBoard();renderContacts()}
+function renderAll(){renderToday();renderProspects();renderBoard();renderContacts()}
 
 /* ---------- contact modal ---------- */
 function openM(html){$('#modal').innerHTML=html;$('#ov').classList.add('open');const f=$('#modal').querySelector('input,select,textarea');if(f)f.focus()}
@@ -280,17 +351,22 @@ function contactForm(id){
 
 /* ---------- deal modal ---------- */
 function dealForm(id,cid){
-  const d=id?D.get(id):{stage:'Inquiry',contactId:cid||''};if(!d)return;
+  const co=cid&&C.get(cid)?.company;
+  const d=id?D.get(id):{stage:'Inquiry',contactId:cid||'',kind:co&&[...D.values()].some(x=>x.company===co)?'continuing':'new'};if(!d)return;
   const cs=[...C].sort((a,b)=>name(a[1]).localeCompare(name(b[1])));
   openM(`<h2>${id?'Edit deal':'New deal'}</h2><form id="df">
   <label>Project<input name="title" required value="${esc(d.title)}" placeholder="e.g. Spring gala recap video"></label>
   <div class="g2"><label>Contact<select name="contactId"><option value="">—</option>${cs.map(([k,c])=>`<option value="${esc(k)}" ${k===d.contactId?'selected':''}>${esc(name(c))}${c.company?' · '+esc(c.company):''}</option>`).join('')}</select></label>
   <label>Stage<select name="stage">${opt(STAGES,d.stage)}</select></label>
-  <label>Value ($)<input name="value" type="number" min="0" step="100" value="${esc(d.value)}"></label><label>Shoot / due date<input name="due" type="date" value="${esc(d.due)}"></label></div>
+  <label>Value ($)<input name="value" type="number" min="0" step="100" value="${esc(d.value)}"></label><label>Shoot / due date<input name="due" type="date" value="${esc(d.due)}"></label>
+  <label>Bonus type<select name="kind" id="dKind"><option value="new" ${d.kind!=='continuing'?'selected':''}>New client, first job (10%)</option><option value="continuing" ${d.kind==='continuing'?'selected':''}>Continuing business (3%)</option></select></label>
+  <label>Your rate (%)<input name="rate" id="dRate" type="number" min="0" max="100" step="0.5" value="${esc(rateOf(d))}"></label>
+  <label>Bonus paid to you?<select name="paid"><option value="">Not yet</option><option value="yes" ${d.paid?'selected':''}>Yes</option></select></label></div>
   <label>Notes<textarea name="notes">${esc(d.notes)}</textarea></label>
   <div class="mfoot"><div>${id?'<button type="button" class="sm" id="delD">Delete</button>':''}</div><div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Save</button></div></div></form>`);
   $('#cancel').onclick=closeM;
-  $('#df').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.value=+f.value||0;
+  $('#dKind').onchange=()=>{$('#dRate').value=$('#dKind').value==='continuing'?3:10};
+  $('#df').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.value=+f.value||0;f.rate=+f.rate||0;f.paid=f.paid==='yes';
     const c=C.get(f.contactId);f.company=c?.company||d.company||'';
     if(id){setStage(id,f.stage,f)}else{const k=uid();put('deals',k,{...f,created:today()});if(c)put('contacts',f.contactId,{log:logEntry(c,'New deal: '+f.title)},true)}
     closeM();toast('Saved')};
@@ -306,16 +382,85 @@ function setStage(id,stage,extra){
     else put('contacts',patch.contactId||d.contactId,{log:logEntry(c,t)},true)}
 }
 
+/* ---------- prospects ---------- */
+let pe=[];
+function peRender(){
+  $('#peList').innerHTML=pe.map((x,i)=>`<div class="pe"><div class="g2">
+    <label>Name<input data-pe="${i}|name" value="${esc(x.name)}"></label><label>Role<input data-pe="${i}|role" value="${esc(x.role)}"></label>
+    <label>LinkedIn URL<input data-pe="${i}|link" value="${esc(x.link)}"></label><label>Email<input data-pe="${i}|email" type="email" value="${esc(x.email)}"></label></div>
+    <label>Outreach note <span id="pec${i}">${(x.note||'').length}/300</span><textarea data-pe="${i}|note" placeholder="The LinkedIn connection note or first email">${esc(x.note)}</textarea></label>
+    <div class="acts" style="justify-content:space-between"><select data-pe="${i}|status">${PST.map(([k,l])=>`<option value="${k}" ${k===(x.status||'todo')?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="sm ghost" data-perm="${i}">Remove person</button></div></div>`).join('')||'<p class="note">No people yet.</p>';
+}
+function prospectForm(id){
+  const p=id?P.get(id):{stage:'To contact',found:today(),people:[]};if(!p)return;
+  pe=JSON.parse(JSON.stringify(p.people||[]));
+  const src=safeUrl(p.sourceUrl);
+  openM(`<h2>${id?esc(p.company):'New prospect company'}</h2><form id="pf">
+  <div class="g2"><label>Company<input name="company" required value="${esc(p.company)}"></label><label>Stage<select name="stage">${opt(PSTAGES,p.stage)}</select></label></div>
+  <label>Why now (the reason to reach out)<input name="why" value="${esc(p.why)}" placeholder="e.g. opening a new Houston plant, hiring 400 people"></label>
+  <div class="g2"><label>Next step<input name="nextAction" value="${esc(p.nextAction)}"></label><label>Next step date<input name="nextDate" type="date" value="${esc(p.nextDate)}"></label>
+  <label>Industry<input name="vertical" value="${esc(p.vertical)}" placeholder="Energy, nonprofit…"></label><label>How you found them<input name="source" value="${esc(p.source)}"></label>
+  <label>Estimated first job ($)<input name="value" type="number" min="0" step="500" value="${esc(p.value)}"></label><label>Source link<input name="sourceUrl" value="${esc(p.sourceUrl)}" placeholder="https://…"></label></div>
+  ${src?`<p class="note"><a href="${esc(src)}" target="_blank" rel="noopener">Open the source article</a></p>`:''}
+  <label>Notes<textarea name="notes" style="min-height:160px">${esc(p.notes)}</textarea></label>
+  <h3 style="font-size:18px;margin-top:6px">People</h3><div id="peList"></div><button type="button" class="sm" id="peAdd" style="margin-top:8px">+ Person</button>
+  ${id?`<div class="log" style="margin-top:14px">${(p.log||[]).map(l=>`<div><time>${esc(nice(l.d))}</time>${esc(l.t)}</div>`).join('')}</div>`:''}
+  <div class="mfoot"><div class="acts">${id?`<button type="button" class="sm" id="delP">Delete</button>${pactive(p)?'<button type="button" class="sm" id="wonP">Won</button>':''}`:''}</div>
+  <div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Save</button></div></div></form>`);
+  peRender();
+  $('#peList').addEventListener('input',e=>{const k=e.target.dataset.pe;if(!k)return;const[i,f]=k.split('|');pe[+i][f]=e.target.value;if(f==='note')$('#pec'+i).textContent=e.target.value.length+'/300'});
+  $('#peList').addEventListener('change',e=>{const k=e.target.dataset.pe;if(!k)return;const[i,f]=k.split('|');pe[+i][f]=e.target.value;if(f==='status'&&e.target.value==='sent'&&!pe[+i].sentAt)pe[+i].sentAt=today()});
+  $('#peList').addEventListener('click',e=>{const r=e.target.closest('[data-perm]');if(r){pe.splice(+r.dataset.perm,1);peRender()}});
+  $('#peAdd').onclick=()=>{pe.push({name:'',role:'',link:'',email:'',status:'todo',note:''});peRender()};
+  $('#cancel').onclick=closeM;
+  $('#pf').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.value=+f.value||0;
+    f.people=pe.filter(x=>x.name||x.link||x.email).map(x=>({...x,email:String(x.email||'').trim().toLowerCase()}));
+    if(id)put('prospects',id,f,true);else put('prospects',uid(),{...f,created:today(),log:[{d:today(),t:'Added to Prospects'}]});
+    closeM();toast('Saved')};
+  if(id){let armed=false;$('#delP').onclick=e=>{if(!armed){armed=true;e.target.textContent='Click again to delete';return}const copy=JSON.parse(JSON.stringify(p));del('prospects',id);closeM();toast('Deleted '+p.company,()=>put('prospects',id,copy))};
+    if($('#wonP'))$('#wonP').onclick=()=>wonForm(id);}
+}
+function setPStatus(id,i,v){
+  const p=P.get(id);if(!p)return;const ppl=JSON.parse(JSON.stringify(p.people||[]));const x=ppl[i];if(!x)return;
+  x.status=v;if(v==='sent'&&!x.sentAt)x.sentAt=today();
+  const patch={people:ppl,log:logEntry(p,`${x.name||'Someone'}: ${PST.find(s=>s[0]===v)[1]}`)};
+  if(v==='sent'){if(p.stage==='To contact')patch.stage='Reached out';if(!p.nextDate||p.nextDate<=today()){patch.nextDate=plus(7);patch.nextAction='Follow up with anyone who hasn\'t replied'}}
+  if(v==='replied'||v==='meeting'){if(['To contact','Reached out'].includes(p.stage))patch.stage='Talking';if(v==='replied'){patch.nextDate=today();patch.nextAction=`Answer ${x.name} and ask for a 15-minute call`}}
+  put('prospects',id,patch,true);
+  toast(v==='sent'?'Marked sent. Follow-up set for a week from now.':v==='replied'?'They replied! Reply today: it\'s on your call sheet.':'Updated');
+}
+function wonForm(id){
+  const p=P.get(id);if(!p)return;const ppl=(p.people||[]).filter(x=>x.name);
+  const warm=ppl.filter(x=>x.status==='replied'||x.status==='meeting');const pick=warm.length?warm:ppl.slice(0,1);
+  openM(`<h2>${esc(p.company)} is a client</h2><form id="wf"><p class="note">This adds the people below as Client contacts, puts the first job in your Pipeline as Booked at 10%, and marks this prospect Won.</p>
+  <label>First project<input name="title" required placeholder="e.g. Recruiting video"></label><label>Value ($)<input name="value" type="number" min="0" step="100" value="${esc(p.value||'')}"></label>
+  <p class="note" style="margin-bottom:4px">Add as client contacts:</p>${ppl.map((x,i)=>`<label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" name="p${i}" style="width:20px;height:20px;min-height:0;flex:none;margin:0" ${pick.includes(x)?'checked':''}> ${esc(x.name)} <span class="note">${esc(x.role||'')}</span></label>`).join('')||'<p class="note">No people on this prospect.</p>'}
+  <div class="mfoot"><span></span><div class="acts"><button type="button" class="sm" id="cancel">Cancel</button><button class="pri sm">Make client</button></div></div></form>`);
+  $('#cancel').onclick=closeM;
+  $('#wf').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);let first='';
+    for(const[i,x]of ppl.entries()){if(!f.get('p'+i))continue;const em=String(x.email||'').toLowerCase();const ex=em&&[...C].find(([,c])=>c.email===em);
+      if(ex){put('contacts',ex[0],{type:'Client',company:ex[1].company||p.company},true);first=first||ex[0];continue}
+      const k=uid();const parts=String(x.name).replace(/,.*$/,'').split(/\s+/);first=first||k;
+      put('contacts',k,{first:parts[0]||'',lastName:parts.slice(1).join(' '),email:em,company:p.company,type:'Client',created:today(),last:today(),lastBy:'me',next:'',notes:[x.role,safeUrl(x.link)].filter(Boolean).join('\n'),source:'Prospecting: '+(p.source||''),log:[{d:today(),t:'Won from prospecting'}]})}
+    put('deals',uid(),{title:f.get('title'),value:+f.get('value')||0,stage:'Booked',kind:'new',rate:10,paid:false,contactId:first,company:p.company,created:today(),won:today(),notes:'From prospecting. '+(p.why||'')});
+    put('prospects',id,{stage:'Won',nextDate:'',log:logEntry(p,'Won: '+f.get('title'))},true);
+    closeM();toast(p.company+' is now a client. The job is in your Pipeline.');};
+}
+let setT;function saveSets(){clearTimeout(setT);setT=setTimeout(()=>{const n={salary:+$('#setSalary').value||0,target:+$('#setTarget').value||0,weekly:+$('#setWeekly').value||0};
+  if(n.salary===S.salary&&n.target===S.target&&n.weekly===S.weekly)return;S=n;put('meta','settings',n);renderAll()},700)}
+['#setSalary','#setTarget','#setWeekly'].forEach(k=>$(k).addEventListener('input',saveSets));
+
 /* ---------- email drafting ---------- */
 function tmpl(c){
   const f=c.first||'there',co=c.company?` at ${c.company}`:'';
   const last=[...D.values()].filter(d=>d.contactId&&C.get(d.contactId)===c).sort((a,b)=>(b.created||'')>(a.created||'')?1:-1)[0];
   if(c.type==='Client')return{s:`Checking in from Audion`,b:`Hi ${f},\n\nHope things are going well${co}. ${last?`It was great working with you on ${last.title}. `:''}I wanted to check in and see what's coming up for you over the next few months. If there are any events, campaigns, or stories you're planning to tell on video, I'd love to help you get ahead of them.\n\nWould you have 15 minutes for a quick call in the next couple of weeks?\n\nBest,\nTrae`};
+  if(c.pnote)return{s:`Video for ${c.company||'your team'}`,b:`Hi ${f},\n\n${c.pnote.replace(/^Hi [^,]+,\s*/,'').replace(/ Happy to connect\.?$/,'')}\n\nWould you be open to a 15-minute call in the next couple of weeks?\n\nBest,\nTrae`};
   if(c.type==='Prospect'||c.type==='Lead')return{s:`Following up: video for ${c.company||'your team'}`,b:`Hi ${f},\n\nFollowing up on our last conversation. I'd love to learn more about what you have coming up and share a few examples of similar work we've done at Audion.\n\nDo you have time for a short call this week or next?\n\nBest,\nTrae`};
   return{s:`Quick hello from Audion`,b:`Hi ${f},\n\nHope you're doing well! I wanted to reach out and see how things are going.\n\nBest,\nTrae`};
 }
-function emailForm(id){
-  const c=C.get(id);if(!c)return;
+function emailForm(id,pref){
+  const c=pref||C.get(id);if(!c)return;
   if(!c.email){toast('Add an email address first.');contactForm(id);return}
   const t=tmpl(c);
   openM(`<h2>Draft email to ${esc(name(c))}</h2><form id="ef">
@@ -329,7 +474,7 @@ function emailForm(id){
     $('#eGo').disabled=true;$('#eMsg').textContent='Saving…';
     try{const r=await mcp.callTool('Gmail','create_draft',{to:[f.to.trim()],subject:f.s,body:f.b,includeSignature:true});
       const url=r?.payload?.viewUrl;
-      put('contacts',id,{log:logEntry(c,'Drafted email: '+f.s),next:plus(2),nextNote:'Send the drafted email'},true);
+      if(pref)pref.after(f.s);else put('contacts',id,{log:logEntry(c,'Drafted email: '+f.s),next:plus(2),nextNote:'Send the drafted email'},true);
       $('#modal').innerHTML=`<h2>Draft saved</h2><p>It's in your Gmail drafts, ready to review and send. It will show on your call sheet in 2 days in case it's still sitting there.</p><div class="acts" style="justify-content:flex-start">${typeof url==='string'&&url.startsWith('https://')?`<a href="${esc(url)}" target="_blank" rel="noopener"><button class="pri sm">Open in Gmail</button></a>`:''}<button class="sm" id="cancel">Close</button></div>`;$('#cancel').onclick=closeM;
     }catch(err){$('#eGo').disabled=false;$('#eMsg').textContent=gErr(err)}};
 }
@@ -392,7 +537,18 @@ $('#found').addEventListener('click',e=>{const b=e.target.closest('[data-add]');
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-open],[data-done],[data-snooze],[data-email],[data-deal],[data-deal-open],[data-f]');if(!t)return;
+  const t=e.target.closest('[data-open],[data-done],[data-snooze],[data-email],[data-deal],[data-deal-open],[data-f],[data-p],[data-pdone],[data-psnz],[data-pwon],[data-pf],[data-copy],[data-pmail]');if(!t)return;
+  const dd=t.dataset;
+  if(dd.p){prospectForm(dd.p);return}
+  if(dd.pdone){const p=P.get(dd.pdone);if(!p)return;put('prospects',dd.pdone,{nextDate:'',log:logEntry(p,'Done: '+(p.nextAction||'next step'))},true);prospectForm(dd.pdone);toast('Nice. Now set the next step.');return}
+  if(dd.psnz){put('prospects',dd.psnz,{nextDate:plus(7)},true);toast('Snoozed one week');return}
+  if(dd.pwon){wonForm(dd.pwon);return}
+  if(dd.pf){pf=dd.pf;renderProspects();return}
+  if(dd.copy||dd.pmail){const[id,i]=(dd.copy||dd.pmail).split('|');const p=P.get(id);const x=p?.people?.[+i];if(!x)return;
+    if(dd.copy){const n=x.note;const fb=()=>openM(`<h2>Note for ${esc(x.name)}</h2><textarea id="cpT" readonly style="min-height:160px">${esc(n)}</textarea><p class="note">Select all and copy, then paste into LinkedIn.</p><div class="mfoot"><span></span><button class="sm" id="cancel">Close</button></div>`)||($('#cancel').onclick=closeM,$('#cpT').select());
+      try{navigator.clipboard.writeText(n).then(()=>toast('Note copied. Paste it into LinkedIn, then mark them Sent.'),fb)}catch(err){fb()}}
+    else{const parts=String(x.name).replace(/,.*$/,'').split(/\s+/);emailForm(null,{first:parts[0],email:x.email,company:p.company,type:'Prospect',pnote:x.note,lastName:parts.slice(1).join(' '),after:s=>{setPStatus(id,+i,'sent')}})}
+    return}
   if(t.dataset.open)contactForm(t.dataset.open);
   else if(t.dataset.done){const c=C.get(t.dataset.done);touch(t.dataset.done,'Reached out'+(c?.nextNote?': '+c.nextNote:''),{nextNote:''});toast('Nice. Next check-in set'+(cad(c)?` for ${cad(c)} days out.`:'.'))}
   else if(t.dataset.snooze){put('contacts',t.dataset.snooze,{next:plus(7)},true);toast('Snoozed one week')}
@@ -402,6 +558,8 @@ document.addEventListener('click',e=>{
   else if(t.dataset.f){ftype=t.dataset.f;renderContacts()}
 });
 $('#q').addEventListener('input',renderContacts);
+document.addEventListener('change',e=>{const k=e.target.dataset?.pst;if(!k)return;const[id,i]=k.split('|');setPStatus(id,+i,e.target.value)});
+$('#addProsp').onclick=()=>prospectForm(null);
 $('#addBtn').onclick=()=>contactForm(null);
 $('#addDeal').onclick=()=>dealForm(null);
 $('#syncBtn').onclick=sync;
@@ -420,6 +578,8 @@ use('db').then(x=>{db=x;
   let got=0;const ready=()=>{if(++got>=2){loaded=true;clearTimeout(tm)}};
   const sub=(col,M)=>{let first=true;db.collection(col).onSnapshot(s=>{M.clear();s.docs.forEach(d=>M.set(d.id,d.data()));if(first&&!s.metadata.fromCache){first=false;ready()}else if(first&&s.size){first=false;ready()}renderAll()},e=>{clearTimeout(tm);toast('Could not load '+col+': '+(e?.code||'error'))})};
   sub('contacts',C);sub('deals',D);
+  db.collection('prospects').onSnapshot(s=>{P.clear();s.docs.forEach(d=>P.set(d.id,d.data()));renderAll()},e=>toast('Could not load prospects: '+(e?.code||'error')));
+  db.doc('meta/settings').onSnapshot(s=>{if(s.exists){S={...S,...s.data()};renderAll()}},()=>{});
 });
 use('mcp').then(x=>{mcp=x;if(!mcp){$('#syncBtn').disabled=true;$('#syncBtn').title='Gmail is not available in this view';$('#scanBtn').disabled=true}});
 }
