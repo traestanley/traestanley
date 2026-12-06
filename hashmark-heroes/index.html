@@ -446,7 +446,7 @@ class Game {
     mk('OL2', o, Lo.OL[1], los + OL_POS[1][0], cy + OL_POS[1][1]);
     const recs = A.filter(a => ['WR1', 'WR2', 'TE'].includes(a.k)).sort((a, b) => a.y - b.y);
     const left = recs[0], right = recs[recs.length - 1], mid = recs[1];
-    const blitzGap = match ? 0.5 : 1.1;
+    const blitzGap = match ? 0.5 : 1.6;
     mk('DL1', d, Ld.DL[0], los + blitzGap, cy - 1.9);
     mk('DL2', d, Ld.DL[1], los + blitzGap, cy + 1.9);
     mk('LB1', d, Ld.LB[0], los + 4.5, cy - 3.5);
@@ -542,7 +542,7 @@ class Game {
       if (a.down > 0) { a.vx *= 0.8; a.vy *= 0.8; }
       else {
         let dx = a.tx - a.x, dy = a.ty - a.y, dd = Math.hypot(dx, dy);
-        let sp = this.speed(a) * a.mult; if (a.eng) sp *= 0.22; if (a.dive > 0) sp *= 1.55;
+        let sp = this.speed(a) * a.mult; if (a.eng) sp *= 0.15; if (a.dive > 0) sp *= 1.55;
         const arrive = Math.min(1, dd / 0.6);
         const dvx = dd > 0.05 ? dx / dd * sp * arrive : 0, dvy = dd > 0.05 ? dy / dd * sp * arrive : 0;
         const k = Math.min(1, dt * (a.dive > 0 ? 14 : 8));
@@ -635,7 +635,7 @@ class Game {
       const r = a.dive > 0 ? 1.3 : 0.95; if (dist(a, c) > r) continue;
       a.tkT = (a.tkT || 0) - dt; if (a.tkT > 0) continue; a.tkT = 0.18;
       const sackish = c.k === 'QB' && !P.thrown && offCar && c.x < P.los;
-      let p = 0.56 + (a.p.tkl - c.p.str) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? 0.2 : 0);
+      let p = 0.56 + (a.p.tkl - c.p.str) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? (P.match ? 0.2 : -0.05) : 0);
       if (!offCar) p += 0.15;
       if (rng() < clamp(p, 0.1, 0.96)) {
         this.stat(a, 'tk', 1);
@@ -661,7 +661,7 @@ class Game {
         if (dfn.off || dfn.eng || dfn.noBlock || dfn.shedCD > 0 || dfn.down > 0 || dfn === P.carrier) continue;
         if (dist(b, dfn) < 1.15) {
           const ratio = (b.p.blk * 1.1) / (dfn.p.str * 0.6 + dfn.p.spd * 0.4);
-          dfn.shed = clamp((1.3 + rng() * 2.2) * ratio, 0.5, 5) * (P.play.kind === 'run' ? 0.8 : 1);
+          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? 0.8 : 1);
           b.eng = dfn; dfn.eng = b; break;
         }
       }
@@ -793,10 +793,10 @@ class Game {
     if (runnerLoose || (play.kind === 'run' && !P.handed)) return this.pursue(a, c);
     // pass play, ball held by QB
     const qb = this.get('QB');
-    if (a.k === 'DL1' || a.k === 'DL2') return this.pursue(a, qb, 0.0);
+    if (a.k === 'DL1' || a.k === 'DL2') { this.pursue(a, qb, 0.0); if (!P.match) a.mult = 0.9; return; }
     if (a.k === 'LB1' && P.match) return this.pursue(a, qb, 0.0);
     if (a.k === 'LB2') {
-      if (P.t > 2.6) return this.pursue(a, qb, 0);
+      if (P.t > 3.8) return this.pursue(a, qb, 0);
       a.tx = P.los + 6; a.ty = clamp(qb.y + (P.cy - qb.y) * 0.3, 4, FW - 4); a.mult = 0.6; return;
     }
     if (a.man) {
