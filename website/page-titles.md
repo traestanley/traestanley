@@ -81,8 +81,8 @@ Our five-step process: discovery, safety and site planning, on-site filming, edi
 **Title** (50 characters)  
 About Audion | Houston Video Production for Energy
 
-**Description** (139 characters)  
-Audion is a Houston video production and broadcast company with deep experience filming energy, industrial and safety-sensitive operations.
+**Description** (129 characters)  
+Audion's Houston office produces video for energy, industrial and safety-sensitive operations, backed by Audion's team in Austin.
 
 ## `/contact`
 
