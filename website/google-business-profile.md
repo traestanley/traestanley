@@ -8,7 +8,7 @@
 - **More categories:** Video editing service; Recording studio (only if clients can visit the Houston podcast studio)
 - **Phone:** a local Houston number (713/832), different from Austin's (877) number
 - **Website:** https://www.audion.energy
-- **Address:** the Houston studio or office if clients can visit; otherwise a hidden address with a service area (Houston, Katy, Sugar Land, The Woodlands, Pasadena, Baytown, Pearland, Conroe)
+- **Address:** 6128 Westline Dr, Houston, TX (add the ZIP code and any suite number exactly as they appear on your lease or mail). Show the address if clients can visit; if not, hide it and list a service area: Houston, Katy, Sugar Land, The Woodlands, Pasadena, Baytown, Pearland, Conroe
 
 ## Business description (698 of 750 characters)
 
