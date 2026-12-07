@@ -416,7 +416,7 @@ HUB.save = () => `<p class="muted">The franchise saves itself on this device aft
   <textarea id="saveBox" class="savebox" ${ui.importing ? '' : 'hidden'} placeholder="Paste a save code here"></textarea>${ui.importing ? btn('importGo', 'Load save code', undefined, 'go') : ''}`;
 ACT.exportSave = async () => { const s = JSON.stringify(L); try { await navigator.clipboard.writeText(s); toast('Save code copied'); } catch (e) { ui.importing = true; rerender(); const b = $('#saveBox'); b.value = s; b.select(); toast('Select all and copy the text below'); } };
 ACT.importShow = () => { ui.importing = true; rerender(); };
-ACT.importGo = () => { try { const x = JSON.parse($('#saveBox').value); if (!x.teams || !x.schedule) throw 0; L = x; PID = L.nextPid || 99999; saveLeague(L); ui.importing = false; toast('Franchise loaded'); ui.hubTab = 'home'; rerender(); } catch (e) { toast('That save code did not load'); } };
+ACT.importGo = () => { try { const x = JSON.parse($('#saveBox').value); if (!x.teams || !x.schedule) throw 0; L = x; PID = L.nextPid || 99999; migrateLeague(L); saveLeague(L); ui.importing = false; toast('Franchise loaded'); ui.hubTab = 'home'; rerender(); } catch (e) { toast('That save code did not load'); } };
 ACT.abandon = () => { if (!ui.confirmAbandon) { ui.confirmAbandon = true; toast('Tap Delete again to erase this franchise'); return; } ui.confirmAbandon = false; clearSave(); L = null; show(titleScreen); };
 
 // --- weekly games ---
@@ -709,7 +709,7 @@ function updateHint(s, offense, passing, mineHasBall) {
   else if (km && offense) h = km.st === 'meter' ? `<b>${A}</b> sets the power${km.ty === 'ko' ? ` · <b>${B}</b> onside kick` : km.ty === 'punt' ? ' · stay out of the red' : ''}` : km.st === 'aim' ? `<b>${A}</b> stops the needle · the green zone is straight through` : '';
   else if (km) h = km.ty === 'fg' || km.ty === 'pat' ? `Mash <b>${A}</b> to block the kick` : km.ty === 'punt' ? (km.fc ? 'Fair catch called' : `<b>${B}</b> calls a fair catch`) : 'Get ready to return the kick';
   else if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
-  else if (s.ph === 'pre') h = 'Get set…';
+  else if (s.ph === 'pre') h = `<b>${B}</b> switch defender · move him with ${stick} before the snap`;
   else if (s.ph === 'live' && offense && passing) h = `<b>${B}</b> next receiver · <b>${A}</b> throw to the yellow ring${touch ? ' · or tap a receiver' : ''}`;
   else if (s.ph === 'live' && mineHasBall) h = `Steer with ${stick} · mash <b>${A}</b> to break tackles`;
   else if (s.ph === 'live' && !offense) h = `Move to take over your defender · <b>${B}</b> switch · <b>${A}</b> dive`;

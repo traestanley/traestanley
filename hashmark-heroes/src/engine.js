@@ -84,9 +84,10 @@ class Game {
       if (this.picks[o] && this.picks[d]) this.resolveCall();
     } else if (this.phase === 'pre') {
       this.preT -= dt; this.preWait += dt;
-      const o = this.poss, inp = this.inputs[o], human = this.isHuman(o);
+      const o = this.poss, d = 1 - o, inp = this.inputs[o], human = this.isHuman(o);
       if (human && inp.bp && this.play.play.kind === 'pass') { this.target[o] = (this.target[o] + inp.bp) % ELIG.length; this.sfx('tick'); }
       if (human && inp.ap) this.snapReq = true; // an early press snaps as soon as everyone is set
+      if (this.isHuman(d)) this.preSnapDefense(d, dt);
       if (this.preT <= 0 && (!human || this.snapReq || this.preWait > 15)) { this.phase = 'live'; this.snapReq = false; this.sfx('snap'); }
     } else if (this.phase === 'live') {
       this.step(dt);
@@ -105,6 +106,20 @@ class Game {
     }
     for (const inp of this.inputs) { inp.ap = 0; inp.bp = 0; inp.tap = -1; }
   }
+  preSnapDefense(t, dt) {
+    const inp = this.inputs[t], P = this.play; if (!P) return;
+    if (inp.bp) { // cycle through the defenders, nearest the ball first
+      const D = this.actors.filter(a => !a.off).sort((a, b) => dist(a, this.ball) - dist(b, this.ball));
+      const i = D.findIndex(a => a.k === this.userDef[t]); const nx = D[(i + 1) % D.length]; if (nx) this.userDef[t] = nx.k; this.sfx('tick');
+    }
+    const me = this.get(this.userDef[t]), m = Math.hypot(inp.ax, inp.ay); if (!me) return;
+    const fl = this.flipped() ? -1 : 1;
+    if (m > 0.2) {
+      const sp = 4.5 * dt / Math.max(1, m);
+      me.x = Math.max(P.los + 1, me.x + fl * inp.ax * sp); me.y = clamp(me.y + fl * inp.ay * sp * 1.2, 1, FW - 1);
+      me.anim += 4.5 * dt; me.touched = true; me.x0 = me.x; me.y0 = me.y;
+    }
+  }
   afterDead() {
     const a = this.after; this.after = null;
     if (a === 'call') this.startCall();
@@ -118,7 +133,7 @@ class Game {
     const playId = this.teams[o].pb[op.slot];
     this.matched = dp.slot === op.slot;
     this.setupPlay(PLAYS[playId], this.matched);
-    this.phase = 'pre'; this.preT = 0.7; this.preWait = 0; this.snapReq = false;
+    this.phase = 'pre'; this.preT = this.isHuman(d) && !this.isHuman(o) ? 2.7 : 0.7; this.preWait = 0; this.snapReq = false;
     if (this.matched) { this.setMsg('BLITZ!', 'Defense called ' + PLAYS[playId].name, 1.0); this.sfx('blitz'); }
   }
 
@@ -139,7 +154,9 @@ class Game {
     mk('RB', o, Lo.RB[0], los + F.RB[0], cy + F.RB[1]);
     mk('WR1', o, Lo.WR[0], los + F.WR1[0], cy + F.WR1[1]);
     mk('WR2', o, Lo.WR[1], los + F.WR2[0], cy + F.WR2[1]);
-    mk('TE', o, Lo.TE[0], los + F.TE[0], cy + F.TE[1]);
+    const runSide = play.kind === 'run' ? (play.path.find(w => w[0] >= 0) || play.path[play.path.length - 1])[1] : 0;
+    const teY = Math.abs(runSide) >= 6 && Math.sign(runSide) !== Math.sign(F.TE[1]) ? -F.TE[1] : F.TE[1]; // the tight end lines up on the side of an outside run
+    mk('TE', o, Lo.TE[0], los + F.TE[0], cy + teY);
     mk('WR3', o, Lo.WR[2], los + F.WR3[0], cy + F.WR3[1]);
     OLS.forEach((k, i) => mk(k, o, Lo.OL[i], los + OL_POS[i][0], cy + OL_POS[i][1]));
     // 4-3 defence: CBs on the two widest receivers, LB3 on the TE, S on the other inside receiver, S2 deep
@@ -194,7 +211,7 @@ class Game {
   // team 0 drives to the right in odd quarters; ends switch every quarter
   attacksRight(team) { return (this.quarter % 2 === 1) === (team === 0); }
   flipped() { return !this.attacksRight(this.poss); }
-  speed(a) { let s = 5.6 + a.p.spd * 0.035; if (a.boost) s *= a.boost; if (a === this.play.carrier) s *= 0.96; if (this.weather === 'snow') s *= 0.93; return s; }
+  speed(a) { let s = 5.0 + a.p.spd * 0.045; if (a.boost) s *= a.boost; if (a === this.play.carrier) s *= a.k === 'RB' && this.play.t - (this.play.handT || 0) < 1.6 ? 1.04 : 0.96; if (this.weather === 'snow') s *= 0.93; return s; }
 
   // which actor does a human on `team` control right now?
   controlled(team) {
@@ -287,7 +304,7 @@ class Game {
         let dx = a.tx - a.x, dy = a.ty - a.y, dd = Math.hypot(dx, dy);
         let sp = this.speed(a) * a.mult; if (a.eng) sp *= 0.15; if (a.dive > 0) sp *= 1.55;
         const arrive = Math.min(1, dd / 0.6);
-        const dvx = dd > 0.05 ? dx / dd * sp * arrive : 0, dvy = dd > 0.05 ? dy / dd * sp * arrive : 0;
+        const dvx = dd > 0.05 ? dx / dd * sp * arrive : 0, dvy = dd > 0.05 ? dy / dd * sp * arrive * 1.2 : 0; // cross-field moves are a little quicker
         const k = Math.min(1, dt * (a.dive > 0 ? 14 : 8));
         a.vx += (dvx - a.vx) * k; a.vy += (dvy - a.vy) * k;
       }
@@ -306,7 +323,7 @@ class Game {
     const P = this.play; if (P.handed) return;
     const rb = this.get('RB'), qb = this.get('QB');
     if (P.t >= 0.45 + (P.play.delay || 0) || dist(rb, qb) < 0.9 && P.t > 0.25) {
-      P.handed = true; P.carrier = rb; this.sfx('tick');
+      P.handed = true; P.handT = P.t; P.carrier = rb; this.sfx('tick');
     }
   }
   throwTo(r) {
@@ -365,7 +382,7 @@ class Game {
       const r = a.dive > 0 ? 1.3 : 0.95; if (dist(a, c) > r) continue;
       a.tkT = (a.tkT || 0) - dt; if (a.tkT > 0) continue; a.tkT = 0.18;
       const sackish = c.k === 'QB' && !P.thrown && offCar && c.x < P.los;
-      let p = 0.56 + (a.p.tkl - c.p.str) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? (P.match ? 0.2 : -0.05) : 0);
+      let p = 0.71 + (a.p.tkl - c.p.str) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? (P.match ? 0.2 : -0.05) : 0);
       if (!offCar) p += 0.15;
       if (rng() < clamp(p, 0.1, 0.96)) {
         this.stat(a, 'tk', 1);
@@ -393,7 +410,7 @@ class Game {
         if (mine && dfn !== mine) continue;
         if (dist(b, dfn) < 1.15) {
           const ratio = (b.p.blk * 1.1) / (dfn.p.str * 0.6 + dfn.p.spd * 0.4);
-          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? 1.25 : P.ret ? 0.7 : 1);
+          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? 0.95 : P.ret ? 0.7 : 1);
           b.eng = dfn; dfn.eng = b; break;
         }
       }
@@ -481,7 +498,7 @@ class Game {
         a.tx = tx; a.ty = clamp(ty, 1.5, FW - 1.5);
         if (Math.hypot(tx - a.x, a.ty - a.y) < 1) a.pw++;
         // bail off the path if someone is right in front
-        let threat = false; for (const d of this.actors) if (!d.off && !d.eng && d.down <= 0 && d.x > a.x - 0.5 && dist(a, d) < 2.4) threat = true;
+        let threat = false; for (const d of this.actors) if (!d.off && !d.eng && d.down <= 0 && d.x > a.x - 0.5 && dist(a, d) < 1.7) threat = true;
         if (!threat || a.pw === 0) return;
       }
     }
@@ -490,7 +507,7 @@ class Game {
     for (const d of this.actors) {
       if (d.off === a.off || d.down > 0) continue;
       const dx = a.x - d.x, dy = a.y - d.y, dd = Math.hypot(dx, dy);
-      if (dd < 5 && (d.x > a.x - 1 || !a.off)) { const w = (5 - dd) / 5; fy += (dy / (dd + 0.01)) * w * 1.6; fx -= w * 0.3; }
+      if (dd < 5 && (d.x > a.x - 1 || !a.off)) { const w = (5 - dd) / 5; fy += (dy / (dd + 0.01)) * w * 1.15; fx -= w * 0.15; }
     }
     if (!a.off) fx = -1; // INT return heads the other way
     if (a.y < 4) fy += 0.8; if (a.y > FW - 4) fy -= 0.8;

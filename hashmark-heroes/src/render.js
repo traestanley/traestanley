@@ -4,7 +4,7 @@ const HUD = 18, S = 6;
 let VH = HUD + Math.round((FW + 4) * S), VW = Math.round(VH * 16 / 9);
 // the field always fits sideline to sideline (S is the cross-field scale); along the field the camera
 // shows about VIEW_YDS yards, so wide phone screens zoom in rather than showing the whole length
-const VIEW_YDS = 50; let SX = Math.max(S, VW / VIEW_YDS);
+const VIEW_YDS = 65; let SX = Math.max(S, VW / VIEW_YDS);
 const FONT = '"Russo One", "Arial Black", Impact, sans-serif';
 const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S', 'WR3', 'OL3', 'OL4', 'OL5', 'DL3', 'DL4', 'LB3', 'S2'];
 class Renderer {

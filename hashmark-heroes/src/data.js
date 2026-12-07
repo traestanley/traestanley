@@ -67,11 +67,15 @@ function ovr(p) { const w = POS_ATTR[p.pos]; let s = 0; for (const k in w) s += 
 function salaryFor(p) { const o = ovr(p); return Math.max(1, Math.round((o * o) / 650 - 2 + (p.age < 25 ? -1 : 0))); }
 
 let PID = 1;
+// speed by position, relative to a player's overall quality: backs and receivers are the burners,
+// quarterbacks vary (a few scramblers), linemen are slowest
+const SPD_OFS = { QB: -5, RB: 13, WR: 10, TE: -4, OL: -22, DL: -5, LB: 4, CB: 9, S: 6 };
 function makePlayer(pos, q, age) {
   const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0 };
   const w = POS_ATTR[pos];
   for (const a of ATTRS) p[a] = clamp(Math.round(w[a] ? rng.norm(q, 7) : rng.norm(q - 22, 10)), 25, 99);
   if (pos === 'K') { for (const a of ATTRS) if (a !== 'kck') p[a] = clamp(Math.round(rng.norm(40, 8)), 20, 60); }
+  else p.spd = clamp(Math.round(rng.norm(q + SPD_OFS[pos], pos === 'QB' ? 10 : 7)), 25, 99);
   p.pot = clamp(Math.round(q + rng.norm(6, 6) - (p.age - 22) * 1.5), 40, 99);
   p.sal = salaryFor(p);
   p.car = {}; // career stats

@@ -10,10 +10,12 @@ An original 16-bit-style football game for phones and desktop browsers. You call
 - **Franchise mode capped at 20 seasons.** Each season has a 17-game schedule and an 8-team playoff. Players age, improve and retire. There's a salary cap, a 3-round draft, and season history with champions and MVPs.
 - **League-wide stats.** Every player in the league has stats tracked, whether a game is played or simulated: passing, rushing, receiving, tackles, sacks, interceptions and field goals. You get league leaders for the season and for careers.
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
-- **Whole field on screen:** the camera always fits the field from sideline to sideline and shows about 50 yards of its length, following the ball.
+- **Whole field on screen:** the camera always fits the field from sideline to sideline and shows about 65 yards of its length, following the ball.
 - **Quarter breaks:** at the end of each quarter a card shows "End of the 1st quarter" (halftime after the 2nd), the score by quarter, and the three players having the best games so far with their stat lines. Press A or tap to continue.
+- **Pre-snap defense:** when you're on defense the offense waits a couple of seconds before snapping. Press B to switch defenders and move the one you control (up to the line) before the snap.
+- **Speed matters:** running backs and receivers are the fastest players (some backs reach the 90s), quarterbacks vary, and linemen are slowest. Older franchise saves get the same speed spread when loaded.
 - **Tips that get out of the way:** on-screen control hints fade after a moment, and quicker once you've seen them a few times.
-- **16-bit look and sound:** shaded pixel players in shoulder pads, numbered jerseys, pants and striped socks, with a 4-frame run, a textured field with a midfield logo, striped end zones, padded walls and a crowd in the stands that bobs and gets louder on big plays.
+- **16-bit look and sound:** football players in helmets with facemasks, shoulder pads, numbered jerseys, pants and striped socks, with an 8-frame run cycle seen from the side, front or back depending on which way they run (ball carriers tuck the ball), a textured field with a midfield logo, striped end zones, padded walls and a crowd in the stands that bobs and gets louder on big plays.
 - **Sound:** original 16-bit-style music (layered lead, filtered bass, chord pads, drums and echo) for the menus and for games, crowd noise that swells on big plays, sacks, picks and touchdowns, a referee's whistle after every play, kick sounds, an end-of-quarter buzzer, and arcade sound effects. Everything is synthesized live, with no audio files. Music and effects can be turned off separately from the pause menu.
 - **Real 11-on-11 football.** Five offensive linemen and a 4-3 defense. On runs, linemen block down, the tight end and fullback climb to the linebackers, and receivers block their corners, so holes open where the play is designed to go.
 - **Real kicking game.** Kickoffs, punts, field goals and extra points all happen on the field. A kick meter sets the power, and for field goals the aim too. You run back kickoffs and punts yourself, call a fair catch, or try an onside kick when you're behind late. After a touchdown you can kick for 1 or run any play from the 2 for 2. On defense, mash A to try to block a kick.
@@ -61,7 +63,8 @@ The source lives in `src/`. `node build.js` combines it into the single-file `in
 - `engine.js`: the on-field simulation (blocking, routes, coverage, tackling, the blitz rule)
 - `league.js`: schedule, play-by-play simulator for other games, stats, playoffs, off-season and the 20-season cap
 - `render.js`: camera, goalposts, kick meter and weather
-- `sprites.js`: the 16-bit player sprites, field, stands and scoreboard
+- `sprites.js`: the field, stands and scoreboard
+- `runner.js`: the on-field player figures and their run cycle
 - `cut.js`: the big-moment cut scenes
 - `menuart.js`: team helmets, the title stadium scene and the play diagrams
 - `ui.js`: menus, franchise hub, play calling and controls

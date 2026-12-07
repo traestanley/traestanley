@@ -6,7 +6,7 @@ const SAVE_KEY = 'hashmark_heroes_franchise_v1';
 function newLeague(userTeam, opts) {
   rng = RNG((opts.seed || Date.now()) & 0xffffffff); PID = 1;
   const teams = TEAM_DEFS.map((d, i) => makeTeam(d, i, 64 + rng.norm(0, 3)));
-  const L = { v: 1, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
+  const L = { v: 2, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
     history: [], career: { w: 0, l: 0, t: 0, titles: 0, playoffs: 0 }, nextPid: PID };
   startSeason(L);
   return L;
@@ -251,5 +251,13 @@ function finishOffseason(L) {
 
 // ---- save / load ----
 function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(SAVE_KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
-function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
+// older saves: give speed ratings the same position spread new players get (contracts are left alone)
+function migrateLeague(L) {
+  if ((L.v || 1) >= 2) return;
+  const fix = p => { if (p.pos !== 'K' && p.pos !== 'OL' && SPD_OFS[p.pos] !== undefined) p.spd = clamp(p.spd + SPD_OFS[p.pos], 25, 99); };
+  for (const t of L.teams) t.players.forEach(fix);
+  if (L.offseason) { (L.offseason.draft || []).forEach(fix); (L.offseason.fa || []).forEach(fix); }
+  L.v = 2;
+}
+function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }

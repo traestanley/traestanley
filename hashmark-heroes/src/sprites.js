@@ -125,17 +125,25 @@ Object.assign(Renderer.prototype, {
       g.strokeStyle = '#141418'; g.lineWidth = 3; g.beginPath(); g.ellipse(0.5, 0.5, 11 * K, 4.8 * K, 0, 0, 7); g.stroke();
       g.strokeStyle = '#ffe14d'; g.lineWidth = 1.6; g.stroke();
     }
-    const W = SPR_W * K, H = SPR_H * K;
+    const FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
     if (f & 2) { // knocked down: lying on his back
-      g.save(); g.translate(face > 0 ? H * 0.45 : -H * 0.45, -W * 0.2); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
-      g.drawImage(playerSprite(T.c1, T.c2, 'stand', face), -W / 2, -H, W, H); g.restore(); return;
+      g.save(); g.translate(face > 0 ? -12 * FK : 12 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', false, face), dx, dy, FW2, FH2); g.restore(); return;
     }
-    const frame = (this.moveT[i] || 0) > 0 ? 'run' + (Math.floor(anim * 2.4) % 4) : 'stand', bob = frame === 'run1' || frame === 'run3' ? K : 0;
-    const spr = playerSprite(T.c1, T.c2, frame, face);
-    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 0.9); g.drawImage(spr, -W / 2, -H, W, H); g.restore(); }
-    else g.drawImage(spr, Math.round(-W / 2), Math.round(-H + bob), W, H);
-    const top = -H + bob;
-    if (f & 1) drawFootball(g, face > 0 ? W * 0.36 : -W * 0.36, top + 13 * K, 1.15);
+    // which way is he running? side view toward an end zone, front / back view toward a sideline
+    this.vel = this.vel || []; this.view = this.view || [];
+    const lp = this.lastPos && this.lastPos[i], v = this.vel[i] || (this.vel[i] = [0, 0]);
+    if (lp) { const k = 0.25; v[0] += ((a[0] - lp[0]) * 60 - v[0]) * k; v[1] += ((a[1] - lp[1]) * 60 - v[1]) * k; }
+    (this.lastPos || (this.lastPos = []))[i] = [a[0], a[1]];
+    const sp = Math.hypot(v[0], v[1]); let view = this.view[i] || 'side';
+    if (sp > 1.2) { const want = Math.abs(v[1]) > Math.abs(v[0]) * 1.35 ? (v[1] > 0 ? 'front' : 'back') : Math.abs(v[0]) > Math.abs(v[1]) * 1.1 ? 'side' : view; view = want; }
+    else if (sp < 0.4 && !((this.moveT[i] || 0) > 0)) view = 'side';
+    this.view[i] = view;
+    const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
+    const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face);
+    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face), dx, dy, FW2, FH2); g.restore(); }
+    else g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
+    const top = -26 * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
     if (mine || other) {
       const col = mine ? '#ffe14d' : '#ff5a8a', y = top - 10;
@@ -208,7 +216,7 @@ Renderer.prototype.drawBreak = function (b, snap) {
   b.stars.forEach((st, i) => {
     const ry = py + i * (rh + 4), C = T[st.tm];
     g.fillStyle = i ? 'rgba(255,255,255,.07)' : 'rgba(255,210,63,.16)'; g.fillRect(rx, ry, rw, rh);
-    g.drawImage(playerSprite(C.c1, C.c2, 'stand', 1), rx + 4, ry + rh / 2 - 13, SPR_W * 1.08, SPR_H * 1.08);
+    g.drawImage(figSprite(C.c1, C.c2, 'front', 's', false, 1), rx + 2, ry + rh / 2 - 17, FIG_W * 1.0, FIG_H * 1.0);
     g.textAlign = 'left'; g.font = '11px ' + FONT; g.fillStyle = '#fff';
     g.fillText('#' + st.num + ' ' + st.name, rx + 30, ry + rh * 0.34);
     const nw = g.measureText('#' + st.num + ' ' + st.name).width;

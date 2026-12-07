@@ -1,0 +1,145 @@
+// ---------- runner.js : on-field football players drawn as posable figures ----------
+// Each figure is drawn once per team / view / frame into a small canvas and cached.
+// view: 'side' (running toward an end zone), 'front' (running down the screen), 'back' (running up the screen)
+// frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
+const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
+const FIG_SKIN = '#b9825a', FIG_SKIN_D = '#8f5e3c';
+function figSprite(c1, c2, view, frame, carry, face) {
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r'); if (FIG[key]) return FIG[key];
+  const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
+  const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
+  const pal = { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
+    pant: mixHex(c2, 0.82, 255), pantD: mixHex(c2, 0.45, 255), sock: c1, sockD: mixHex(c1, 0.62), ol: '#121318' };
+  (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
+  // crisp edges: snap the alpha so the figure reads as clean 16-bit art
+  const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 100 ? 0 : 255;
+  g.putImageData(im, 0, 0);
+  return (FIG[key] = cv);
+}
+const D2R = Math.PI / 180;
+function figAt(p, deg, len) { return [p[0] + Math.sin(deg * D2R) * len, p[1] + Math.cos(deg * D2R) * len]; } // 0 = straight down, +90 = forward
+function figLine(g, a, b, w, c) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+function figDot(g, p, r, c) { g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); }
+// side view, facing right. Angles in degrees: 0 = down, positive = toward the front.
+function figSide(g, C, frame, carry) {
+  const run = frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0;
+  const legAng = p => { // thigh and shin angles for a leg at phase p
+    if (!run) return [p ? 8 : -8, p ? 0 : -14];
+    const th = 42 * Math.sin(p), sw = Math.cos(p); // sw > 0: leg swinging forward
+    const bend = 18 + 78 * Math.pow(Math.max(0, sw), 1.3) + 26 * Math.max(0, -Math.sin(p)) * Math.max(0, -sw);
+    return [th, th - bend];
+  };
+  const lean = run ? 14 : 3, TH = 5.4, SH = 5.6;
+  const legs = [ph, ph + Math.PI].map(legAng);
+  // place the hip so the lowest foot touches the ground (gives a natural bounce)
+  const footY = a => Math.cos(a[0] * D2R) * TH + Math.cos(a[1] * D2R) * SH;
+  const hip = [0, -Math.max(footY(legs[0]), footY(legs[1])) - 1.1];
+  const sh = figAt(hip, 180 - lean, 7.4), neck = figAt(hip, 180 - lean, 8.6), head = figAt(hip, 180 - lean, 11.4);
+  const leg = (a, far) => {
+    const knee = figAt(hip, a[0], TH), ankle = figAt(knee, a[1], SH), o = far ? 0.75 : 1;
+    const pant = far ? C.pantD : C.pant, sock = far ? C.sockD : C.sock;
+    figLine(g, hip, knee, 4.6, C.ol); figLine(g, knee, ankle, 3.7, C.ol);
+    figLine(g, hip, knee, 3.4, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6, pant);
+    figLine(g, figAt(knee, a[1], SH * 0.42), ankle, 2.4, sock);
+    figLine(g, figAt(knee, a[1], SH * 0.62), figAt(knee, a[1], SH * 0.76), 2.4, far ? '#c8c8c8' : '#f4f4f4');
+    const toe = figAt(ankle, a[1] + 90, 2.4); figLine(g, ankle, toe, 2.6, C.ol); figLine(g, ankle, toe, 1.5, far ? '#2a2a30' : '#3a3b44');
+    return o;
+  };
+  const arm = (up, fore, far, ball) => {
+    const elb = figAt(sh, up, 3.9), hand = figAt(elb, fore, 3.6);
+    figLine(g, sh, elb, 3.6, C.ol); figLine(g, elb, hand, 3, C.ol);
+    figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? FIG_SKIN_D : FIG_SKIN);
+    figDot(g, hand, 1.3, far ? FIG_SKIN_D : FIG_SKIN);
+    if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 2.5, 1.65, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 1.9, 1.1, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.6, -0.3, 1.2, 0.5); g.restore(); }
+  };
+  // arms swing opposite the legs; the ball carrier tucks it in the near arm
+  const swing = run ? 50 * Math.sin(ph) : 0;
+  const farArm = run ? [-swing + 10, -swing + 95] : [6, 30], nearArm = carry ? [18, 125] : run ? [swing + 10, swing + 95] : [-4, 24];
+  arm(farArm[0], farArm[1], true);
+  leg(legs[1], true);
+  // torso: jersey with shoulder pads
+  const low = figAt(hip, 180 - lean, 1.2);
+  figLine(g, low, sh, 7.6, C.ol); figLine(g, low, sh, 6.2, C.jer);
+  figLine(g, figAt(low, 90 - lean, 1.6), figAt(sh, 90 - lean, 1.6), 1.6, C.jerL); // light down the chest
+  figDot(g, hip, 3.0, C.ol); figDot(g, hip, 2.4, C.pant);
+  figLine(g, figAt(hip, 180 - lean, 0.9).map((v, i) => v + (i ? 0 : -2)), figAt(hip, 180 - lean, 0.9).map((v, i) => v + (i ? 0 : 2)), 1, '#1d1d22'); // belt
+  const pad = figAt(sh, 180 - lean, 0.4);
+  g.fillStyle = C.ol; g.beginPath(); g.ellipse(pad[0], pad[1], 4.6, 2.9, -lean * D2R, 0, 7); g.fill();
+  g.fillStyle = C.jer; g.beginPath(); g.ellipse(pad[0], pad[1], 3.8, 2.2, -lean * D2R, 0, 7); g.fill();
+  g.fillStyle = C.jerL; g.beginPath(); g.ellipse(pad[0] - 0.8, pad[1] - 0.8, 2.2, 0.9, -lean * D2R, 0, 7); g.fill();
+  // sleeve number patch
+  const num = figAt(sh, 180 - lean - 90, -0.2); g.fillStyle = C.hel; g.fillRect(num[0] - 1, num[1] + 0.6, 2, 2);
+  leg(legs[0], false);
+  // helmet with stripe and facemask
+  figLine(g, sh, neck, 2.4, FIG_SKIN_D);
+  figDot(g, head, 3.6, C.ol); figDot(g, head, 2.95, C.hel);
+  g.fillStyle = C.helL; g.beginPath(); g.ellipse(head[0] - 0.9, head[1] - 1.3, 1.3, 0.8, -0.5, 0, 7); g.fill();
+  g.strokeStyle = C.jer; g.lineWidth = 0.9; g.beginPath(); g.arc(head[0], head[1], 2.4, Math.PI * 1.12, Math.PI * 1.62); g.stroke(); // stripe
+  const mask = figAt(head, 180 - lean - 90, -2.2); // front of the helmet
+  figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 1.6, C.ol); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 1.6, C.ol);
+  figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 0.6, '#c8ccd4'); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 0.6, '#c8ccd4');
+  figDot(g, [head[0] + 0.2, head[1] + 0.4], 0.7, C.ol); // ear hole
+  arm(nearArm[0], nearArm[1], false, carry);
+}
+// front / back view: knees drive up toward (or away from) the camera, arms pump, hips sway
+function figFront(g, C, frame, carry, back) {
+  const run = frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0;
+  const lift = p => run ? Math.pow(Math.max(0, Math.sin(p)), 0.8) : 0;
+  const L = [lift(ph), lift(ph + Math.PI)], bob = run ? -0.9 * Math.abs(Math.cos(ph)) : 0, sway = run ? 0.5 * Math.cos(ph) : 0;
+  const hipY = -11.4 + bob, shY = hipY - 7.2, headY = shY - 3.6;
+  const leg = (x, l) => {
+    const footY = -0.6 - l * 5.2, kneeY = hipY + 2.6 + (1 - l) * 2.4;
+    if (l > 0.25 && !back) { // knee driving at the camera: big rounded knee, shin tucked below it
+      figLine(g, [x, kneeY], [x, footY], 3.8, C.ol); figLine(g, [x, kneeY], [x, footY], 2.5, C.sock);
+      figLine(g, [x, footY - 1.6], [x, footY - 0.8], 2.5, '#f4f4f4');
+      g.fillStyle = C.ol; g.beginPath(); g.ellipse(x, footY + 0.4, 1.9, 1.2, 0, 0, 7); g.fill();
+      figLine(g, [x, hipY], [x, kneeY], 4.8, C.ol); figDot(g, [x, kneeY], 2.7, C.ol);
+      figLine(g, [x, hipY], [x, kneeY], 3.6, C.pant); figDot(g, [x, kneeY], 2.05, C.pant); figDot(g, [x - 0.6, kneeY - 0.6], 0.8, '#ffffff');
+      return;
+    }
+    if (l > 0.25 && back) { // heel kicking up behind: sole of the cleat shows
+      figLine(g, [x, hipY], [x, kneeY], 4.4, C.ol); figLine(g, [x, kneeY], [x, footY], 3.6, C.ol);
+      figLine(g, [x, hipY], [x, kneeY], 3.3, C.pant); figLine(g, [x, kneeY], [x, footY], 2.5, C.sock);
+      g.fillStyle = C.ol; g.fillRect(x - 1.8, footY - 1.2, 3.6, 2.4); g.fillStyle = '#5b5d66'; g.fillRect(x - 1.2, footY - 0.7, 2.4, 1.3);
+      return;
+    }
+    const kY = hipY + (footY - hipY) * 0.48;
+    figLine(g, [x, hipY], [x, kY], 4.4, C.ol); figLine(g, [x, kY], [x, footY], 3.6, C.ol);
+    figLine(g, [x, hipY], [x, kY], 3.3, C.pant); figLine(g, [x, kY], [x, kY + (footY - kY) * 0.4], 2.6, C.pant);
+    figLine(g, [x, kY + (footY - kY) * 0.4], [x, footY], 2.4, C.sock);
+    figLine(g, [x, kY + (footY - kY) * 0.6], [x, kY + (footY - kY) * 0.75], 2.4, '#f4f4f4');
+    g.fillStyle = C.ol; g.beginPath(); g.ellipse(x, footY + 0.6, 1.9, 1.1, 0, 0, 7); g.fill(); g.fillStyle = '#3a3b44'; g.beginPath(); g.ellipse(x, footY + 0.5, 1.3, 0.6, 0, 0, 7); g.fill();
+  };
+  const arm = (sx, p, ball) => { // the hand swings from the hip up to chest height
+    const pump = run ? Math.sin(p) : -0.3, elbY = shY + 3.4 - pump * 0.8, handY = ball ? shY + 4 : shY + 5.2 - pump * 3.4;
+    const ex = sx * 1.12, hx = ball ? sx * 0.3 : sx * (0.95 - Math.max(0, pump) * 0.35);
+    figLine(g, [sx, shY + 0.6], [ex, elbY], 3.5, C.ol); figLine(g, [ex, elbY], [hx, handY], 3, C.ol);
+    figLine(g, [sx, shY + 0.6], [ex, elbY], 2.6, C.jer); figLine(g, [ex, elbY], [hx, handY], 2.1, FIG_SKIN); figDot(g, [hx, handY], 1.25, FIG_SKIN);
+  };
+  g.translate(sway, 0);
+  // the planted leg first, then the moving one
+  const lo = L[0] >= L[1] ? [1, 0] : [0, 1];
+  for (const i of lo) leg(i ? 2 : -2, L[i]);
+  // torso
+  g.fillStyle = C.ol; g.fillRect(-4, shY - 0.5, 8, hipY - shY + 1.6);
+  g.fillStyle = C.jer; g.fillRect(-3.3, shY, 6.6, hipY - shY + 0.6);
+  g.fillStyle = C.jerL; g.fillRect(-3.3, shY, 1.1, hipY - shY);
+  g.fillStyle = C.pant; g.fillRect(-3.3, hipY - 0.4, 6.6, 1.6); g.fillStyle = '#1d1d22'; g.fillRect(-3.3, hipY - 0.6, 6.6, 0.7);
+  // number on the chest / back
+  g.fillStyle = C.hel; g.fillRect(-1.7, shY + 1.8, 1.2, 3.2); g.fillRect(0.5, shY + 1.8, 1.2, 3.2);
+  // shoulder pads
+  g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, shY + 0.4, 6, 2.6, 0, 0, 7); g.fill();
+  g.fillStyle = C.jer; g.beginPath(); g.ellipse(0, shY + 0.4, 5.3, 2, 0, 0, 7); g.fill();
+  g.fillStyle = C.jerL; g.beginPath(); g.ellipse(-2, shY - 0.2, 2.2, 0.7, 0, 0, 7); g.fill();
+  arm(-4.7, ph, false); arm(4.7, ph + Math.PI, carry && !back);
+  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 4.1, 2.3, 1.75, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 4.1, 1.7, 1.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.9, 1, 0.4); }
+  // helmet
+  figDot(g, [0, headY], 3.5, C.ol); figDot(g, [0, headY], 2.85, C.hel);
+  g.fillStyle = C.jer; g.fillRect(-0.45, headY - 2.85, 0.9, back ? 5 : 2.6); // centre stripe
+  if (!back) { // facemask
+    g.strokeStyle = C.ol; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-2, headY + 0.6); g.lineTo(2, headY + 0.6); g.moveTo(-1.6, headY + 2); g.lineTo(1.6, headY + 2); g.stroke();
+    g.strokeStyle = '#c8ccd4'; g.lineWidth = 0.6; g.stroke();
+  } else { g.fillStyle = C.helL; g.beginPath(); g.ellipse(-1, headY - 1.2, 1.1, 0.7, 0, 0, 7); g.fill(); }
+}
