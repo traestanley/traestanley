@@ -10,7 +10,7 @@ An original 16-bit-style football game for phones and desktop browsers. You call
 - **Franchise mode capped at 20 seasons.** Each season has a 17-game schedule and an 8-team playoff. Players age, improve and retire. There's a salary cap, a 3-round draft, and season history with champions and MVPs.
 - **League-wide stats.** Every player in the league has stats tracked, whether a game is played or simulated: passing, rushing, receiving, tackles, sacks, interceptions and field goals. You get league leaders for the season and for careers.
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
-- **Whole field on screen:** in landscape the camera fits the field from sideline to sideline, and it widens to fit wide phone screens.
+- **Whole field on screen:** the camera always fits the field from sideline to sideline and shows about 50 yards of its length, following the ball.
 - **Quarter breaks:** at the end of each quarter a card shows "End of the 1st quarter" (halftime after the 2nd), the score by quarter, and the three players having the best games so far with their stat lines. Press A or tap to continue.
 - **Tips that get out of the way:** on-screen control hints fade after a moment, and quicker once you've seen them a few times.
 - **16-bit look and sound:** shaded pixel players in shoulder pads, numbered jerseys, pants and striped socks, with a 4-frame run, a textured field with a midfield logo, striped end zones, padded walls and a crowd in the stands that bobs and gets louder on big plays.

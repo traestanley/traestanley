@@ -46,24 +46,24 @@ function drawFootball(g, x, y, k, spin) { // shaded ball, k = size multiplier
 }
 Object.assign(Renderer.prototype, {
   buildField(snap) { // pre-render the field, sidelines and stands (two crowd frames so the fans bob)
-    const key = snap.tm[0].ab + '|' + snap.tm[1].ab; if (this.fieldKey === key) return; this.fieldKey = key;
-    const W = 140 * S, H = Math.ceil((FW + 32) * S), X = x => (x + 20) * S, Y = y => (y + 16) * S;
+    const key = snap.tm[0].ab + '|' + snap.tm[1].ab + '|' + SX; if (this.fieldKey === key) return; this.fieldKey = key;
+    const W = Math.ceil(140 * SX), H = Math.ceil((FW + 32) * S), X = x => (x + 20) * SX, Y = y => (y + 16) * S;
     const base = document.createElement('canvas'); base.width = W; base.height = H; const g = base.getContext('2d');
     const home = snap.tm[0], away = snap.tm[1];
     // apron and track around the field
     g.fillStyle = '#1f4d22'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#7a5a3a'; g.fillRect(0, Y(-6.5), W, 2.5 * S); g.fillRect(0, Y(FW + 4), W, 2.5 * S);
     // mowed grass: 5-yard bands, each split in a light and dark half
-    for (let i = -4; i < 24; i++) { g.fillStyle = i % 2 ? '#3d8f3a' : '#37833a'; g.fillRect(X(i * 5), Y(-4), 5 * S, (FW + 8) * S); }
+    for (let i = -4; i < 24; i++) { g.fillStyle = i % 2 ? '#3d8f3a' : '#37833a'; g.fillRect(X(i * 5), Y(-4), 5 * SX, (FW + 8) * S); }
     // fine grass texture
     const im = g.getImageData(0, Y(-4), W, (FW + 8) * S), d = im.data;
     for (let i = 0; i < d.length; i += 4) { const px = (i / 4) % W, py = Math.floor(i / 4 / W), n = ((px * 7919 + py * 104729) ^ (px * py)) % 13; const v = n === 0 ? -16 : n === 1 ? 12 : n < 4 ? -6 : 0; if (v) { d[i] += v; d[i + 1] += v; d[i + 2] += v; } }
     g.putImageData(im, 0, Y(-4));
     // end zones with diagonal stripes
     for (const [t, x] of [[home, -10], [away, 100]]) {
-      g.fillStyle = t.c1; g.fillRect(X(x), Y(0), 10 * S, FW * S);
-      g.save(); g.beginPath(); g.rect(X(x), Y(0), 10 * S, FW * S); g.clip(); g.fillStyle = mixHex(t.c1, 0.82);
-      for (let s = -FW * S; s < 10 * S + FW * S; s += 14) { g.beginPath(); g.moveTo(X(x) + s, Y(0)); g.lineTo(X(x) + s + 7, Y(0)); g.lineTo(X(x) + s + 7 + FW * S, Y(FW)); g.lineTo(X(x) + s + FW * S, Y(FW)); g.fill(); }
+      g.fillStyle = t.c1; g.fillRect(X(x), Y(0), 10 * SX, FW * S);
+      g.save(); g.beginPath(); g.rect(X(x), Y(0), 10 * SX, FW * S); g.clip(); g.fillStyle = mixHex(t.c1, 0.82);
+      for (let s = -FW * S; s < 10 * SX + FW * S; s += 14) { g.beginPath(); g.moveTo(X(x) + s, Y(0)); g.lineTo(X(x) + s + 7, Y(0)); g.lineTo(X(x) + s + 7 + FW * S, Y(FW)); g.lineTo(X(x) + s + FW * S, Y(FW)); g.fill(); }
       g.restore();
       g.save(); g.translate(X(x + 5), Y(CY)); g.rotate(x < 0 ? -Math.PI / 2 : Math.PI / 2);
       g.font = '30px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -77,7 +77,7 @@ Object.assign(Renderer.prototype, {
     // lines, hash marks and numbers
     g.fillStyle = '#f4f4f0';
     for (let x = 0; x <= 100; x += 5) g.fillRect(X(x) - (x % 50 === 0 ? 1 : 0), Y(0), x % 10 === 0 ? 2 : 1, FW * S);
-    g.fillRect(X(-10), Y(0) - 3, 120 * S, 3); g.fillRect(X(-10), Y(FW), 120 * S, 3); g.fillRect(X(-10) - 3, Y(0) - 3, 3, FW * S + 6); g.fillRect(X(110), Y(0) - 3, 3, FW * S + 6);
+    g.fillRect(X(-10), Y(0) - 3, 120 * SX, 3); g.fillRect(X(-10), Y(FW), 120 * SX, 3); g.fillRect(X(-10) - 3, Y(0) - 3, 3, FW * S + 6); g.fillRect(X(110), Y(0) - 3, 3, FW * S + 6);
     for (let x = 1; x < 100; x++) if (x % 5) for (const y of [1.2, CY - 3.1, CY + 3.1, FW - 1.2]) g.fillRect(X(x), Y(y) - 2, 1, 4);
     g.font = '12px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let x = 10; x < 100; x += 10) {
