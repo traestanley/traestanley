@@ -18,7 +18,8 @@ An original 16-bit-style football game for phones and desktop browsers. You call
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
 - **Whole field on screen:** the camera always fits the field from sideline to sideline and shows about 65 yards of its length, following the ball.
 - **Quarter breaks:** at the end of each quarter a card shows "End of the 1st quarter" (halftime after the 2nd), the score by quarter, and the three players having the best games so far with their stat lines. Press A or tap to continue.
-- **Aim your kickoffs:** while the power meter runs, press up or down to aim the kick toward a sideline (an arrow shows where it's going).
+- **Aim your kickoffs:** an arrow sweeps smoothly from sideline to sideline; press A to lock the direction, then A again to set the power. B kicks it onside: the ball is driven into the turf, takes one hop and pops high into the air for both teams to fight over.
+- **Kicking animations:** kickers approach, plant and swing through with a high follow-through; on field goals the holder kneels and spots the ball; punters catch the snap, step, drop the ball and boot it.
 - **Lobs and darts:** tap A (or quickly touch a receiver) to lob it, hold A (or hold on a receiver) to fire a dart. Lobs float over underneath defenders with a high arc that grows with distance; darts get there fast and flat but can be tipped or picked by a defender in the lane.
 - **Pre-snap defense:** when you're on defense the offense waits a couple of seconds before snapping. Press B to switch defenders and move the one you control (up to the line) before the snap.
 - **Speed matters:** running backs and receivers are the fastest players (some backs reach the 90s), quarterbacks vary, and linemen are slowest. Older franchise saves get the same speed spread when loaded.

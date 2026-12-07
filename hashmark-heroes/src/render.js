@@ -69,13 +69,13 @@ class Renderer {
       // a ball in the air is drawn at the players' hands (about chest high), and rises from there
       const up = Math.max(0, bz - 0.8), hand = 25 * clamp((bz - 0.3) / 0.5, 0, 1), bk = 1 + Math.min(1.6, bz / 9);
       const by = Math.max(HUD + 8, sy - Math.round(hand + 135 * (1 - Math.exp(-up / 16)))); // high balls ease off so they stay on screen
-      if (bs === 1 && snap.km) { // kicks tumble end over end
+      if (bs === 1 && snap.km && snap.km.st === 'air') { // kicks tumble end over end
         g.save(); g.translate(sx, by); g.rotate(performance.now() / 1000 * 13); drawFootball(g, 0, 0, bk, false); g.restore();
       } else drawFootball(g, sx, by, bk, bs === 1 && Math.floor(performance.now() / 70) % 2); // passes spiral
     }
     this.drawWeather(dt);
     this.drawHUD(snap);
-    if (snap.km) { this.drawMeter(snap.km); if (snap.km.ty === 'ko' && !snap.km.ons && ['ready', 'meter'].includes(snap.km.st)) this.drawKickAim(snap); }
+    if (snap.km) { this.drawMeter(snap.km); if (snap.km.ty === 'ko' && !snap.km.ons && ['sweep', 'meter'].includes(snap.km.st)) this.drawKickAim(snap); }
     let cutOn = false;
     if (snap.cut) { if (this.cutId !== snap.cut.id) { this.cutId = snap.cut.id; this.cutT = 0; } this.cutT += dt; cutOn = this.drawCut(snap.cut, snap, this.cutT); }
     if (snap.msg && !cutOn) this.banner(snap.msg.t, snap.msg.s);

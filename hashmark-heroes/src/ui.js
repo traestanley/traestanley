@@ -759,7 +759,7 @@ function updateButtons(s) {
   const inAir = s.b[3] === 1 && !s.km, live = s.ph === 'live';
   let la = offense ? (s.ph === 'pre' || s.ph === 'call' ? 'SNAP' : passing ? 'THROW' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE';
   let lb = offense ? (live && inAir ? 'JUMP' : live && mineHasBall && !passing ? 'DIVE' : 'NEXT') : mineHasBall && live ? 'DIVE' : 'SWITCH';
-  if (s.km) { const place = s.km.ty === 'fg' || s.km.ty === 'pat'; la = offense ? 'KICK' : place ? 'BLOCK' : '–'; lb = offense ? (s.km.ty === 'ko' ? 'ONSIDE' : '–') : s.km.ty === 'punt' ? 'FAIR' : '–'; }
+  if (s.km) { const place = s.km.ty === 'fg' || s.km.ty === 'pat'; la = offense ? (s.km.st === 'sweep' ? 'AIM' : 'KICK') : place ? 'BLOCK' : '–'; lb = offense ? (s.km.ty === 'ko' ? 'ONSIDE' : '–') : s.km.ty === 'punt' ? 'FAIR' : '–'; }
   if (s.cut) la = 'SKIP';
   const showTO = s.ph === 'dead' && !!(s.toOK && s.toOK[myIdx]); if ($('#toBtn').hidden === showTO) $('#toBtn').hidden = !showTO;
   updateHint(s, offense, passing, mineHasBall);
@@ -772,7 +772,7 @@ function updateHint(s, offense, passing, mineHasBall) {
   const km = s.km;
   if (s.brk) h = '';
   else if (s.cut) h = `<b>${A}</b> or tap to skip the replay`;
-  else if (km && offense) h = km.st === 'meter' ? `<b>${A}</b> sets the power${km.ty === 'ko' ? ` · up/down aims · <b>${B}</b> onside kick` : km.ty === 'punt' ? ' · stay out of the red' : ''}` : km.st === 'aim' ? `<b>${A}</b> stops the needle · the green zone is straight through` : '';
+  else if (km && offense) h = km.st === 'sweep' ? `<b>${A}</b> locks the direction · <b>${B}</b> onside kick` : km.st === 'meter' ? `<b>${A}</b> sets the power${km.ty === 'punt' ? ' · stay out of the red' : ''}` : km.st === 'aim' ? `<b>${A}</b> stops the needle · the green zone is straight through` : '';
   else if (km) h = km.ty === 'fg' || km.ty === 'pat' ? `Mash <b>${A}</b> to block the kick` : km.ty === 'punt' ? (km.fc ? 'Fair catch called' : `<b>${B}</b> calls a fair catch`) : 'Get ready to return the kick';
   else if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
   else if (s.ph === 'pre') h = `<b>${B}</b> switch defender · move him with ${stick} before the snap`;
@@ -822,4 +822,4 @@ document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches |
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.fieldKey = null; });
 fitStage();
 show(titleScreen);
-window.__hh = { get game() { return game; }, get league() { return L; }, get sound() { return Sound; } }; // handy for testing in the console
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; } }; // handy for testing in the console

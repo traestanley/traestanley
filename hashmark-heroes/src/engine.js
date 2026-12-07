@@ -1,6 +1,8 @@
 // ---------- engine.js : on-field game simulation (host-authoritative) ----------
 const FW = 53.33, CY = FW / 2;
 const KNEEL_RUN = 30;
+const KICK_Z = 0.38; // a ball on the tee / spotted by the holder sits at the height of the kicker's toe
+const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd']; // fixed body poses sent to the renderer
 const POSCODE = { QB: 0, RB: 1, WR1: 2, WR2: 3, TE: 4, OL1: 5, OL2: 6, DL1: 7, DL2: 8, LB1: 9, LB2: 10, CB1: 11, CB2: 12, S: 13, WR3: 14, OL3: 15, OL4: 16, OL5: 17, DL3: 18, DL4: 19, LB3: 20, S2: 21, K: 22, P: 23, H: 24, KR: 25 };
 for (let i = 1; i <= 11; i++) { POSCODE['C' + i] = 25 + i; POSCODE['R' + i] = 36 + i; }
 const ELIG = ['RB', 'WR1', 'WR2', 'TE', 'WR3'];
@@ -954,7 +956,7 @@ class Game {
       this.stPlayers(Td, 2, block, ud).forEach((p, i) => mk('R' + (i + 9), d, p, los + 14, cy + (i ? 8 : -8)));
       mk('KR', d, kr, Math.min(los + 42, 96), cy);
     } else { // field goal or extra point: snap to the holder 7 yards back
-      mk('K', o, Lo.K[0], los - 9.5, cy - 2); mk('H', o, Lo.QB[0], los - 7, cy);
+      mk('K', o, Lo.K[0], los - 9.5, cy - 2); mk('H', o, Lo.QB[0], los - 7, cy).pose = 'kn';
       const line = Lo.OL.concat(Lo.TE).filter(p => !uo.has(p.id)); line.forEach(p => uo.add(p.id));
       const L9 = line.concat(this.stPlayers(To, Math.max(0, 9 - line.length), block, uo));
       for (let i = 0; i < 9; i++) mk('C' + (i + 1), o, L9[i], los, cy + (i - 4) * 2.2);
@@ -965,7 +967,7 @@ class Game {
     }
     this.x = los;
     this.actors = A;
-    this.ball = { x: los, y: cy, z: 0.2, s: 2 };
+    this.ball = { x: los, y: cy, z: KICK_Z, s: 2 };
     this.kick = { type, stage: 'ready', t: 0, pw: 0, aim: 0, pwSet: null, aimSet: null, mash: 0, onside: false, fc: false, fl: null, side: 0, stickY: 0 };
     this.play = { play: { kind: 'kick', name: type }, t: 0, los, cy, holeY: cy, fdx: 100, handed: false, carrier: A[0], kick: true, preview: false };
     this.phase = 'kick';
@@ -987,18 +989,18 @@ class Game {
     K.t += dt; P.t += dt;
     const human = this.isHuman(o), inp = this.inputs[o], dinp = this.inputs[d], place = K.type === 'fg' || K.type === 'pat';
     for (const a of this.actors) { a.tx = a.x; a.ty = a.y; a.mult = 1; if (a.down > 0) a.down -= dt; }
-    if (K.stage === 'ready') { if (K.t > 0.9) { K.stage = 'meter'; K.t = 0; } }
+    if (K.stage === 'ready') { if (K.t > 0.9) { K.stage = human && K.type === 'ko' ? 'sweep' : 'meter'; K.t = 0; } }
+    else if (K.stage === 'sweep') { // kickoff: the arrow sweeps sideline to sideline, A locks the direction, B kicks it onside
+      K.side = Math.sin(K.t * 2.1);
+      if (inp.bp) { K.onside = true; K.side = 0; K.pwSet = 0.2; K.stage = 'go'; K.t = 0; this.sfx('tick'); }
+      else if (inp.ap || K.t > 15) { this.sfx('tick'); K.stage = 'meter'; K.t = 0; }
+    }
     else if (K.stage === 'meter') { // A sets the power (the bar sweeps up and back down)
       const ph = (K.t * 0.95) % 2; K.pw = ph < 1 ? ph : 2 - ph;
-      if (human && K.type === 'ko') { // up / down aims the kickoff toward a sideline (one step per press)
-        const sy = Math.abs(inp.ay) > 0.5 ? Math.sign(inp.ay) * (this.flipped() ? -1 : 1) : 0;
-        if (sy && sy !== K.stickY) { K.side = clamp(K.side + sy, -1, 1); this.sfx('tick'); }
-        K.stickY = sy;
-      }
       if (human) {
         if (K.type === 'ko' && inp.bp) { K.onside = true; K.pwSet = 0.2; K.stage = 'go'; K.t = 0; this.sfx('tick'); }
         else if (inp.ap || K.t > 15) { K.pwSet = K.pw; this.sfx('tick'); K.stage = place ? 'aim' : 'go'; K.t = 0; }
-      } else if (K.t > 0.8) { K.pwSet = this.cpuPower(); K.onside = K.type === 'ko' && this.cpuOnside(); if (K.type === 'ko') K.side = rng.int(-1, 1); K.stage = place ? 'aim' : 'go'; K.t = 0; }
+      } else if (K.t > 0.8) { K.pwSet = this.cpuPower(); K.onside = K.type === 'ko' && this.cpuOnside(); if (K.type === 'ko') K.side = clamp(rng.norm(0, 0.6), -1, 1); K.stage = place ? 'aim' : 'go'; K.t = 0; }
     } else if (K.stage === 'aim') { // A stops the needle; the middle is straight through the uprights
       K.aim = Math.sin(K.t * (3.0 + (117 - P.los) * 0.045));
       if (human) { if (inp.ap || K.t > 15) { K.aimSet = K.aim; this.sfx('tick'); K.stage = 'go'; K.t = 0; } }
@@ -1008,36 +1010,47 @@ class Game {
     else if (K.stage === 'loose') this.kickLoose();
     if (place && this.isHuman(d) && dinp.ap && (K.stage === 'go' || K.stage === 'aim')) K.mash += dinp.ap; // mash A to get a hand on it
     if (K.type === 'punt' && this.isHuman(d) && dinp.bp && (K.stage === 'air' || K.stage === 'go')) { K.fc = true; this.sfx('tick'); }
+    for (const a of this.actors) if (a.kickT != null) { // contact, then the follow-through with the leg up high
+      a.kickT += dt; a.pose = a.kickT < 0.1 ? 'k2' : a.kickT < 0.7 ? 'k3' : ''; a.tx = a.x; a.ty = a.y;
+      if (a.kickT >= 0.7) a.kickT = null;
+    }
     this.move(dt);
   }
   kickGo() {
     const K = this.kick, P = this.play, B = this.ball, los = P.los, cy = P.cy;
     if (K.type === 'ko') {
-      const k = this.get('K'); k.tx = los - 0.4; k.ty = cy; k.mult = 0.8;
+      const k = this.get('K'); k.tx = los - 0.9; k.ty = cy; k.mult = 0.8;
+      const d = Math.hypot(k.tx - k.x, k.ty - k.y); if (d < 1.1) k.pose = 'k1'; // plant foot, leg back
       for (const a of this.actors) if (a.k[0] === 'C' && K.t > 0.25) { a.tx = a.x + 2; a.mult = 0.5; }
-      if (K.t > 0.75) this.launch();
+      if (d < 0.15 || K.t > 3) this.launch(); // contact only once he reaches the ball
       return;
     }
     const holder = this.get(K.type === 'punt' ? 'P' : 'H'), snapT = K.type === 'punt' ? 0.45 : 0.35;
-    const f = Math.min(1, K.t / snapT); B.s = 1; B.x = los + (holder.x - los) * f; B.y = cy + (holder.y - cy) * f; B.z = 0.6;
+    const spot = K.type === 'punt' ? holder.x : holder.x + 0.6; // the holder spots it just in front of him
+    const f = Math.min(1, K.t / snapT); B.s = 1; B.x = los + (spot - los) * f; B.y = cy + (holder.y - cy) * f; B.z = f < 1 ? 0.6 : KICK_Z;
     if (K.t === 0 || P.snapped !== true) { P.snapped = true; this.sfx('snap'); }
     for (const a of this.actors) if (a.k[0] === 'R' && a.k !== 'R11') { a.tx = holder.x; a.ty = holder.y; a.mult = 0.3; }
     if (K.type === 'punt') {
       for (const k of ['C8', 'C9']) { const g = this.get(k); g.tx = g.x + 3; }
       for (const [r, g] of [['R7', 'C8'], ['R8', 'C9']]) { const a = this.get(r), b = this.get(g); a.tx = b.x + 0.8; a.ty = b.y; a.mult = 0.8; }
+      if (K.t >= snapT) { // catch, two steps holding the ball out, drop it onto the foot
+        holder.tx = holder.x + 2; holder.ty = holder.y; holder.mult = 0.3; holder.pose = K.t < 1.0 ? 'ph' : 'pd';
+        B.x = holder.x + 0.55; B.y = holder.y; B.z = K.t < 1.0 ? 0.9 : 0.9 - Math.min(1, (K.t - 1.0) / 0.15) * (0.9 - KICK_Z);
+      }
       if (K.t > 1.15) this.launch();
     } else {
-      const k = this.get('K'); if (K.t > 0.35) { k.tx = holder.x - 0.6; k.ty = holder.y - 0.4; k.mult = 0.5; }
-      if (K.t > 0.85) this.launch();
+      const k = this.get('K'); if (K.t > 0.2) { k.tx = B.x - 0.9; k.ty = holder.y + 0.3; k.mult = 0.75; }
+      const d = K.t > 0.2 ? Math.hypot(k.tx - k.x, k.ty - k.y) : 9; if (d < 1.1) k.pose = 'k1';
+      if ((K.t > 0.85 && d < 0.4) || K.t > 1.6) { this.kickAt = K.t; this.launch(); }
     }
   }
   launch() {
     const K = this.kick, P = this.play, B = this.ball, los = P.los, cy = P.cy, o = this.poss, d = 1 - o, human = this.isHuman(o);
     const kicker = this.get(K.type === 'punt' ? 'P' : 'K'), kck = kicker.p.kpw, kac = kicker.p.kac; // power sets distance, accuracy the spray
-    const F = { t: 0 }; K.fl = F; K.stage = 'air'; K.t = 0; this.sfx('kick');
+    const F = { t: 0 }; K.fl = F; K.stage = 'air'; K.t = 0; this.sfx('kick'); kicker.kickT = 0; kicker.pose = 'k2';
     if (K.type === 'fg' || K.type === 'pat') {
       const dist2 = 117 - los, hold = this.get('H');
-      F.fx = hold.x; F.fy = hold.y;
+      F.fx = B.x; F.fy = B.y; // off the toe, from where the holder spotted it
       const blocked = rng() < (this.isHuman(d) ? 0.012 + Math.min(K.mash, 16) * 0.011 : 0.025);
       let lat, short;
       if (human) {
@@ -1063,12 +1076,11 @@ class Game {
       if (human) gross = K.pwSet > 0.96 ? 18 + rng() * 12 : 28 + K.pwSet * (20 + kck * 0.1);
       else { gross = rng.norm(40 + kck * 0.08, 5); if (los + gross > 97 && rng() < 0.65) gross = 100 - los - rng.int(3, 12); }
       gross = Math.round(clamp(gross, 10, 75));
-      F.fx = kicker.x; F.fy = kicker.y; F.lx = Math.min(110, los + gross); F.ly = clamp(cy + rng.norm(0, 6), 4, FW - 4);
+      F.fx = B.x; F.fy = B.y; F.lx = Math.min(110, los + gross); F.ly = clamp(cy + rng.norm(0, 6), 4, FW - 4);
       F.T = 3.0 + gross * 0.03; F.h = (8 + gross * 0.12) * 1.4;
       K.res = F.lx >= 100 ? 'tb' : 'ret';
     } else if (K.onside) {
-      F.fx = los; F.fy = cy; F.lx = los + 10.5 + rng() * 3; F.ly = cy + (rng() < 0.5 ? -1 : 1) * (6 + rng() * 6); F.T = 1.3; F.h = 1.5; K.res = 'onside';
-      this.sfx('bump');
+      F.fx = los; F.fy = cy; F.lx = los + 10.5 + rng() * 3; F.ly = cy + (rng() < 0.5 ? -1 : 1) * (6 + rng() * 6); F.T = 1.75; F.h = 6.5; K.res = 'onside';
     } else {
       F.fx = los; F.fy = cy; F.lx = Math.min(110, los + 42 + K.pwSet * (22 + kck * 0.06)); F.ly = clamp(CY + K.side * 15 + rng.norm(0, 3.5), 5, FW - 5);
       F.T = (2.6 + (F.lx - los) * 0.015) * 1.15; F.h = (10 + (F.lx - los) * 0.1) * 1.4;
@@ -1086,7 +1098,11 @@ class Game {
   kickAir(dt) {
     const K = this.kick, F = K.fl, B = this.ball, P = this.play;
     F.t += dt; const f = Math.min(1, F.t / F.T);
-    B.s = 1; B.x = F.fx + (F.lx - F.fx) * f; B.y = F.fy + (F.ly - F.fy) * f; B.z = 0.3 + f * 0.5 + Math.sin(f * Math.PI) * F.h; // comes down into the returner's arms
+    B.s = 1; B.x = F.fx + (F.lx - F.fx) * f; B.y = F.fy + (F.ly - F.fy) * f; B.z = KICK_Z + f * 0.42 + Math.sin(f * Math.PI) * F.h; // leaves the toe, comes down into the returner's arms
+    if (K.res === 'onside') { // skips off the turf a few yards out, then pops high
+      const hop = 0.26; B.z = f < hop ? 0.15 + 0.25 * (1 - f / hop) : 0.15 + Math.sin((f - hop) / (1 - hop) * Math.PI) * F.h;
+      if (f >= hop && !F.hopped) { F.hopped = true; this.sfx('bump'); }
+    }
     if (K.type === 'punt') this.clock = Math.max(0, this.clock - dt);
     const place = K.type === 'fg' || K.type === 'pat';
     for (const a of this.actors) {
@@ -1197,7 +1213,7 @@ class Game {
         let f = 0; if (P && P.carrier === a && this.ball.s === 0) f |= 1; if (a.down > 0) f |= 2; if (ctl[0] === a) f |= 4; if (ctl[1] === a) f |= 8;
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16; } }
         if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
-        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10];
+        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.pose ? POSE_CODES.indexOf(a.pose) : 0];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),

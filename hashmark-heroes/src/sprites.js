@@ -130,6 +130,15 @@ Object.assign(Renderer.prototype, {
       g.save(); g.translate(face > 0 ? -9 * FK : 9 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
       g.drawImage(figSprite(T.c1, T.c2, 'side', 's', false, face), dx, dy, FW2, FH2); g.restore(); return;
     }
+    if (a[8]) { // fixed poses (kicking, holding). A kicker is lined up so his toe meets the ball at contact
+      const pose = POSE_CODES[a[8]]; this.kshift = this.kshift || [];
+      if (snap.km && ['k1', 'k2', 'pd'].includes(pose)) {
+        const toe = figToe('k2'), [bx] = this.toScreen(snap.b[0], snap.b[1]), [px] = this.toScreen(a[0], a[1]);
+        this.kshift[i] = clamp(bx - (px + face * toe[0] * FK), -16, 16);
+      } else if (pose !== 'k3') this.kshift[i] = 0;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', pose, false, face), Math.round(dx + (this.kshift[i] || 0)), Math.round(dy), FW2, FH2); return;
+    }
+    if (this.kshift) this.kshift[i] = 0;
     // leaping for a pass (B), or celebrating a touchdown: arms up, off the ground
     this.jt = this.jt || []; this.jt[i] = (f & 128) ? (this.jt[i] || 0) + 1 / 60 : 0;
     if (f & (128 | 256)) {

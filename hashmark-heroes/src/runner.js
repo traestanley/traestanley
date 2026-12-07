@@ -23,21 +23,37 @@ const D2R = Math.PI / 180;
 function figAt(p, deg, len) { return [p[0] + Math.sin(deg * D2R) * len, p[1] + Math.cos(deg * D2R) * len]; } // 0 = straight down, +90 = forward
 function figLine(g, a, b, w, c) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
 function figDot(g, p, r, c) { g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); }
+// fixed poses: near / far leg [thigh, shin], near / far arm [upper, fore], body lean, optional hip height
+const FIG_POSES = {
+  j: { lean: 2, hip: -9.2, near: [92, 8], far: [-18, -75], na: [108, 132], fa: [118, 142] }, // leaping for a pass / celebrating
+  k1: { lean: -6, near: [-45, -110], far: [8, 2], na: [-55, -30], fa: [75, 105] }, // kicker plants, kicking leg cocked back
+  k2: { lean: -8, near: [38, 22], far: [6, -4], na: [-65, -45], fa: [95, 125] }, // contact: the leg swings through low and the toe meets the ball
+  k3: { lean: -18, near: [128, 132], far: [2, -6], na: [-75, -55], fa: [140, 165] }, // follow-through, leg high
+  kn: { lean: 14, near: [85, 2], far: [2, -92], na: [62, 98], fa: [70, 104] }, // holder down on one knee
+  ph: { lean: 6, near: [18, -8], far: [-12, -30], na: [88, 92], fa: [84, 96] }, // punter: ball held out in front
+  pd: { lean: 2, near: [-30, -95], far: [10, 4], na: [70, 60], fa: [64, 56] }, // punter drops the ball onto his foot
+};
+// where the toe of the kicking (near) foot is in a fixed pose, in figure units from the feet (x forward, y down)
+function figToe(frame) {
+  const P = FIG_POSES[frame], TH = 3.4, SH = 3.5, fy = a => Math.cos(a[0] * D2R) * TH + Math.cos(a[1] * D2R) * SH;
+  const hip = P.hip ? [0, P.hip] : [0, -Math.max(fy(P.near), fy(P.far)) - 1.1];
+  const knee = figAt(hip, P.near[0], TH), ank = figAt(knee, P.near[1], SH), toe = figAt(ank, P.near[1] + 90, 2.4);
+  return toe;
+}
 // side view, facing right. Angles in degrees: 0 = down, positive = toward the front.
 function figSide(g, C, frame, carry) {
-  const jump = frame === 'j', run = frame !== 's' && !jump, ph = run ? frame / RUN_FRAMES * Math.PI * 2 : jump ? Math.PI : 0;
+  const pose = FIG_POSES[frame], run = !pose && frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0;
   const legAng = p => { // thigh and shin angles for a leg at phase p
-    if (jump) return p ? [-18, -75] : [92, 8]; // leaping: one knee driven up, the other leg trailing
     if (!run) return [p ? 8 : -8, p ? 0 : -14];
     const th = 42 * Math.sin(p), sw = Math.cos(p); // sw > 0: leg swinging forward
     const bend = 18 + 78 * Math.pow(Math.max(0, sw), 1.3) + 26 * Math.max(0, -Math.sin(p)) * Math.max(0, -sw);
     return [th, th - bend];
   };
-  const lean = run ? 14 : jump ? 2 : 3, TH = 3.4, SH = 3.5; // stocky: short legs, big pads
-  const legs = [ph, ph + Math.PI].map(legAng);
+  const lean = pose ? pose.lean : run ? 14 : 3, TH = 3.4, SH = 3.5; // stocky: short legs, big pads
+  const legs = pose ? [pose.near, pose.far] : [ph, ph + Math.PI].map(legAng);
   // place the hip so the lowest foot touches the ground (gives a natural bounce)
   const footY = a => Math.cos(a[0] * D2R) * TH + Math.cos(a[1] * D2R) * SH;
-  const hip = jump ? [0, -9.2] : [0, -Math.max(footY(legs[0]), footY(legs[1])) - 1.1];
+  const hip = pose && pose.hip ? [0, pose.hip] : [0, -Math.max(footY(legs[0]), footY(legs[1])) - 1.1];
   const sh = figAt(hip, 180 - lean, 4.9), neck = figAt(hip, 180 - lean, 5.8), head = figAt(hip, 180 - lean, 8.0);
   const leg = (a, far) => {
     const knee = figAt(hip, a[0], TH), ankle = figAt(knee, a[1], SH), o = far ? 0.75 : 1;
@@ -58,7 +74,7 @@ function figSide(g, C, frame, carry) {
   };
   // arms swing opposite the legs; the ball carrier tucks it in the near arm
   const swing = run ? 50 * Math.sin(ph) : 0;
-  const farArm = jump ? [118, 142] : run ? [-swing + 10, -swing + 95] : [6, 30], nearArm = jump ? [108, 132] : carry ? [18, 125] : run ? [swing + 10, swing + 95] : [-4, 24];
+  const farArm = pose ? pose.fa : run ? [-swing + 10, -swing + 95] : [6, 30], nearArm = pose ? pose.na : carry ? [18, 125] : run ? [swing + 10, swing + 95] : [-4, 24];
   arm(farArm[0], farArm[1], true);
   leg(legs[1], true);
   // torso: jersey with shoulder pads
@@ -79,10 +95,12 @@ function figSide(g, C, frame, carry) {
   figDot(g, head, 3.35, C.ol); figDot(g, head, 2.75, C.hel);
   g.fillStyle = C.helL; g.beginPath(); g.ellipse(head[0] - 0.9, head[1] - 1.3, 1.3, 0.8, -0.5, 0, 7); g.fill();
   g.strokeStyle = C.jer; g.lineWidth = 0.9; g.beginPath(); g.arc(head[0], head[1], 2.4, Math.PI * 1.12, Math.PI * 1.62); g.stroke(); // stripe
-  const mask = figAt(head, 180 - lean - 90, -2.2); // front of the helmet
+  const mask = figAt(head, 90 - lean, 1.6); // front of the helmet (the side he's facing)
+  g.fillStyle = FIG_SKIN; g.beginPath(); g.ellipse(mask[0] + 0.5, mask[1] + 0.3, 1.0, 1.4, 0, 0, 7); g.fill(); // face behind the bars
+  g.fillStyle = C.ol; g.fillRect(mask[0] + 0.2, mask[1] - 0.4, 0.7, 0.6); // eye
   figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 1.6, C.ol); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 1.6, C.ol);
   figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 0.6, '#c8ccd4'); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 0.6, '#c8ccd4');
-  figDot(g, [head[0] + 0.2, head[1] + 0.4], 0.7, C.ol); // ear hole
+  figDot(g, [head[0] - 0.5, head[1] + 0.4], 0.7, C.ol); // ear hole
   arm(nearArm[0], nearArm[1], false, carry);
 }
 // front / back view: knees drive up toward (or away from) the camera, arms pump, hips sway
