@@ -15,11 +15,11 @@ const DLS = ['DL1', 'DL2', 'DL3', 'DL4'], OLS = ['OL1', 'OL2', 'OL3', 'OL4', 'OL
 //  cov: how tightly CPU defenders run with receivers in man coverage
 //  edge: setting the edge and pursuit angles    help: how early a safety picks up a back running deep
 const DIFF = {
-  rookie: { guess: 0.10, rat: -4, cov: 0.97, react: 0.85, brk: -0.06, read: 0, run: 0, edge: 0.6, help: 0.6 },
-  pro:    { guess: 0.22, rat: 2,  cov: 1.04, react: 1.0,  brk: 0.03,  read: 1, run: 1, edge: 1.0, help: 1.0 },
-  legend: { guess: 0.35, rat: 6,  cov: 1.07, react: 1.15, brk: 0.07,  read: 2, run: 2, edge: 1.2, help: 1.3 },
+  rookie: { guess: 0.10, rat: -4, cov: 0.97, react: 0.85, brk: -0.06, read: 0, run: 0, edge: 0.6, help: 0.6, shed: 1.3, dsk: 0.70, slide: 0, hot: 0.15, hotD: 2.2 },
+  pro:    { guess: 0.22, rat: 2,  cov: 1.04, react: 1.0,  brk: 0.03,  read: 1, run: 1, edge: 1.0, help: 1.0, shed: 1.0, dsk: 0.60, slide: 0.3, hot: 0.3, hotD: 2.4 },
+  legend: { guess: 0.35, rat: 6,  cov: 1.07, react: 1.15, brk: 0.07,  read: 2, run: 2, edge: 1.2, help: 1.3, shed: 0.75, dsk: 0.52, slide: 0.6, hot: 0.5, hotD: 2.6 },
 };
-const DIFF_CPU = { guess: 0.125, rat: 0, cov: 1, react: 1.0, brk: 0, read: 1, run: 1, edge: 1.0, help: 1.0 }; // CPU vs CPU
+const DIFF_CPU = { guess: 0.125, rat: 0, cov: 1, react: 1.0, brk: 0, read: 1, run: 1, edge: 1.0, help: 1.0, shed: 1.0, dsk: 0.60, slide: 0, hot: 0, hotD: 3.4 }; // CPU vs CPU
 function newInput() { return { ax: 0, ay: 0, a: false, b: false, ap: 0, bp: 0, tap: -1, tapLob: false }; }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -110,7 +110,7 @@ class Game {
       if (human && inp.bp && this.play.play.kind === 'pass') { this.target[o] = (this.target[o] + inp.bp) % ELIG.length; this.sfx('tick'); }
       if (human && inp.ap) this.snapReq = true; // an early press snaps as soon as everyone is set
       if (this.isHuman(d)) this.preSnapDefense(d, dt);
-      if (this.preT <= 0 && (!human || this.snapReq || this.preWait > 15)) { this.snapReq = false; if (!this.preSnapFlag()) { this.phase = 'live'; this.play.clk0 = this.clock; this.play.hold = this.pens && !this.conv && rng() < (this.play.play.kind === 'run' ? 0.035 : 0.028); this.sfx('snap'); } }
+      if (this.preT <= 0 && (!human || this.snapReq || this.preWait > 15)) { this.snapReq = false; if (!this.preSnapFlag()) { this.phase = 'live'; this.protect(); this.play.clk0 = this.clock; this.play.hold = this.pens && !this.conv && rng() < (this.play.play.kind === 'run' ? 0.035 : 0.028); this.sfx('snap'); } }
     } else if (this.phase === 'live') {
       this.step(dt);
     } else if (this.phase === 'kick') {
@@ -364,7 +364,14 @@ class Game {
         }
         const me = this.get(this.userDef[t]);
         if (inp.ap && me) {
-          if (me.eng) { me.shed -= 0.6 * inp.ap; }
+          if (me.eng) {
+            me.mashT = (me.mashT || []).filter(x => x > P.t - 1);
+            for (let i = 0; i < inp.ap && me.mashT.length < 5; i++) {
+              me.mashT.push(P.t);
+              const bl = me.eng, br = bl.k.startsWith('OL') ? (P.play.kind === 'run' ? bl.p.rbk : bl.p.pbk) : bl.p.blk;
+              me.shed -= 0.25 * clamp(((P.play.kind === 'run' ? me.p.rst : me.p.prs) + 30) / (br + 30), 0.7, 1.35) * this.D.shed;
+            }
+          }
           else if (me.dive <= 0 && me.down <= 0) { me.dive = 0.38; this.sfx('tick'); }
         }
       }
@@ -574,12 +581,13 @@ class Game {
     const mashes = c.mash.filter(t => t > P.t - 1).length;
     for (const a of this.actors) {
       if (a.off === offCar || a.down > 0 || a.eng) continue;
-      const r = a.dive > 0 ? 1.8 : 0.95; if (dist(a, c) > r) continue;
+      const humanDive = a.dive > 0 && this.isHuman(a.team) && !this.isHuman(c.team) && c.k === 'QB' && !P.thrown && offCar;
+      const r = a.dive > 0 ? (humanDive ? 1.45 : 1.8) : 0.95; if (dist(a, c) > r) continue;
       a.tkT = (a.tkT || 0) - dt; if (a.tkT > 0) continue; a.tkT = 0.18;
       const sackish = c.k === 'QB' && !P.thrown && offCar && c.x < P.los;
       let p = 0.71 + (a.p.tkl - breakRating(c.p)) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? (P.match ? 0.2 : -0.05) : 0);
       if (!offCar) p += 0.15;
-      if (sackish && a.dive > 0) p = Math.max(p, 0.8);
+      if (sackish && a.dive > 0) p = humanDive ? clamp(this.D.dsk + (a.p.tkl - breakRating(c.p)) * 0.004, 0.35, 0.8) : Math.max(p, 0.8);
       if (c.juke > 0) p -= 0.2;
       if (this.isHuman(c.team) && !this.isHuman(a.team)) p += this.D.brk;
       if (rng() < clamp(p, 0.1, 0.96)) {
@@ -591,7 +599,7 @@ class Game {
         if (sackish) { this.stat(a, 'sk', 1); return this.endPlay({ type: 'sack', spot: c.x, by: a }); }
         if (!offCar) return this.endPlay({ type: 'intend', spot: c.x });
         return this.endPlay({ type: 'tackle', spot: c.x });
-      } else { a.down = 0.75; a.dive = 0; this.sfx('bump'); }
+      } else { a.down = humanDive ? 1.2 : 0.75; a.dive = 0; this.sfx('bump'); }
     }
   }
 
@@ -606,7 +614,7 @@ class Game {
     }
     for (const b of A) {
       if (!b.off || b.eng || b === P.carrier || !b.blocker) continue;
-      const mine = b.assign && !b.assign.eng && b.assign.down <= 0 && b.assign !== P.carrier ? b.assign : null;
+      const asg = b.assign || b.passAssign, mine = asg && !asg.eng && asg.down <= 0 && asg !== P.carrier && !this.inCoverage(asg) ? asg : null;
       for (const dfn of A) {
         if (dfn.off || dfn.eng || dfn.noBlock || dfn.shedCD > 0 || dfn.down > 0 || dfn === P.carrier) continue;
         if (mine && dfn !== mine) continue;
@@ -640,6 +648,12 @@ class Game {
       const drop = a.x0 < los - 3 ? los - 6.5 : los - 7;
       if (P.t < 0.9) { a.tx = drop; a.ty = a.y0; a.mult = 0.8; if (play.pa && P.t < 0.4) { a.tx = a.x0; } }
       else { a.tx = a.x; a.ty = a.y; }
+      const fr = this.hotRusher(a);
+      if (fr && fr.d < 5 && P.t > 0.5 && this.D.slide > 0 && P.slideRoll !== false) {
+        if (P.slideRoll == null) P.slideRoll = rng() < this.D.slide; if (!P.slideRoll) { P.slideRoll = false; } else { // step up or slide away from the free man
+        const dx = a.x - fr.a.x, dy = a.y - fr.a.y, dd = Math.hypot(dx, dy) || 1;
+        a.tx = Math.min(los - 2, a.x + dx / dd * 3 + 1); a.ty = clamp(a.y + dy / dd * 3, 3, FW - 3); a.mult = 0.55 + this.D.read * 0.1; }
+      }
       if (!this.isHuman(a.team) && P.t > 0.3) this.cpuQB(a);
       return;
     }
@@ -683,7 +697,20 @@ class Game {
   }
   inCoverage(d) { // a defender covering a receiver on a pass play (before the catch) isn't a pass-protection target
     const P = this.play; if (P.play.kind !== 'pass' || P.caught || P.ret || P.scramble || P.crossed) return false;
-    const m = d.man; return !!(m && m.route && m.route !== ROUTES.block && !(P.match && d.k === 'LB1'));
+    const m = d.man; if (!(m && m.route && m.route !== ROUTES.block && !(P.match && d.k === 'LB1'))) return false;
+    // a human-controlled defender who goes after the QB instead of his man is a rusher, and gets blocked like one
+    if (this.isHuman(d.team) && d.k === this.userDef[d.team] && P.carrier.k === 'QB' && dist(d, P.carrier) < dist(d, m)) return false;
+    return true;
+  }
+  protect() { // pass pro: each lineman takes the rusher in front of him, by where they lined up (after any pre-snap shift)
+    const P = this.play; if (!P || P.play.kind !== 'pass' || !this.isHuman(1 - this.poss)) return;
+    const ol = OLS.map(k => this.get(k)).filter(Boolean), los = P.los;
+    const rush = this.actors.filter(d => !d.off && !this.inCoverage(d) && d.x < los + 3.5 && Math.abs(d.y - P.cy) < 9);
+    // the man the human controls is picked up first, then the rest by distance
+    const me = this.get(this.userDef[1 - this.poss]);
+    rush.sort((x, y) => (y === me) - (x === me) || Math.abs(x.y - P.cy) - Math.abs(y.y - P.cy));
+    const free = ol.slice(); for (const b of ol) b.passAssign = null;
+    for (const d of rush) { if (!free.length) break; let bi = 0, bd = 1e9; free.forEach((b, i) => { const dd = Math.abs(b.y - d.y); if (dd < bd) { bd = dd; bi = i; } }); free.splice(bi, 1)[0].passAssign = d; }
   }
   aiBlock(a) {
     const P = this.play;
@@ -695,6 +722,10 @@ class Game {
     }
     if (runBlock && a.assign && !a.assign.eng && a.assign.down <= 0 && !a.assign.noBlock) { // go get your man, from the hole side
       const d = a.assign, s = d.y >= P.holeY ? 1 : -1; a.tx = d.x - 0.6; a.ty = d.y - s * 0.6; return;
+    }
+    const pa = a.passAssign; // pass pro vs a human rusher: stay between your man and the QB
+    if (!runBlock && pa && !pa.eng && pa.down <= 0 && !this.inCoverage(pa) && P.carrier.k === 'QB' && !P.thrown) {
+      const prot = P.carrier, dx = pa.x - prot.x, dy = pa.y - prot.y, dd = Math.hypot(dx, dy) || 1; a.tx = pa.x - dx / dd * 0.7; a.ty = pa.y - dy / dd * 0.7; return;
     }
     // nearest threatening defender not already engaged (on runs, the ones closest to the hole first)
     let best = null, bd = 1e9;
@@ -738,8 +769,26 @@ class Game {
     if (a.y < 4) fy += 0.8; if (a.y > FW - 4) fy -= 0.8;
     const m = Math.hypot(fx, fy) || 1; a.tx = a.x + fx / m * 3; a.ty = a.y + fy / m * 3;
   }
+  hotRusher(qb) { // the nearest unblocked defender bearing down on a CPU QB, in a game against a human
+    if (!this.vsHuman || this.isHuman(qb.team) || !this.D.hot) return null;
+    let b = null; for (const d of this.actors) if (!d.off && !d.eng && d.down <= 0 && !this.inCoverage(d) && d.x < this.play.los - 0.5) { const dd = dist(d, qb); if (!b || dd < b.d) b = { a: d, d: dd }; }
+    return b;
+  }
+  throwAway(qb) { // throw it out of bounds over everyone's head
+    const P = this.play, side = qb.y < CY ? -3 : FW + 3, B = this.ball, lx = Math.max(qb.x + 6, P.los + 2);
+    Object.assign(B, { s: 1, fx: qb.x, fy: qb.y, lx, ly: side, t: 0, T: Math.hypot(lx - qb.x, side - qb.y) / 20 + 0.1, h: 5, lob: true, tipped: {}, tgt: this.eligibles()[0] });
+    P.thrown = true; P.throwSpotX = qb.x; P.carrier = B.tgt; P.intended = null; this.stat(qb, 'pa', 1); this.sfx('throw');
+  }
   cpuQB(qb) {
     const P = this.play; if (P.thrown || P.scramble) return;
+    const fr = this.hotRusher(qb);
+    if (fr && fr.d < this.D.hotD && P.t > 0.45 && P.hotRoll == null) P.hotRoll = rng() < this.D.hot * clamp(0.55 + qb.p.poi / 200, 0.6, 1.05);
+    if (fr && fr.d < this.D.hotD && P.hotRoll) { // he sees the free rusher: get it out now
+      let best = null, bo = 0.9;
+      for (const r of this.eligibles()) { if (r.route === ROUTES.block || r === qb) continue; let open = 99; for (const d of this.actors) if (!d.off && d.down <= 0) open = Math.min(open, dist(d, r)); if (open > bo) { bo = open; best = r; } }
+      if (best) return this.throwTo(best);
+      return this.throwAway(qb);
+    }
     if (P.t < P.readT) return;
     if (P.t < P.nextRead) return; P.nextRead = P.t + 0.18;
     let pressure = 99; for (const d of this.actors) if (!d.off) pressure = Math.min(pressure, dist(d, qb));
@@ -1026,7 +1075,7 @@ class Game {
         : i < 9 ? mk('R' + (i + 1), d, p, los + 30, 12 + (i - 5) * 9.8) : mk('R10', d, p, los + 54, cy + 7));
       mk('KR', d, kr, los + 62, cy - 3);
     } else if (type === 'punt') {
-      mk('P', o, Lo.K[0], los - 13, cy);
+      mk('P', o, Lo.K[0], Math.max(los - 13, -8.5), cy); // backed up: he stays inside the end zone
       const gun = this.stPlayers(To, 2, cover, uo);
       const line = Lo.OL.filter(p => !uo.has(p.id)); line.forEach(p => uo.add(p.id));
       const rest = this.stPlayers(To, 8 - line.length, block, uo), L8 = line.concat(rest);
@@ -1090,7 +1139,7 @@ class Game {
     } else if (K.stage === 'go') this.kickGo();
     else if (K.stage === 'air') this.kickAir(dt);
     else if (K.stage === 'loose') this.kickLoose();
-    if (place && this.isHuman(d) && dinp.ap && (K.stage === 'go' || K.stage === 'aim')) K.mash += dinp.ap; // mash A to get a hand on it
+    if ((place || K.type === 'punt') && this.isHuman(d) && dinp.ap && (K.stage === 'go' || K.stage === 'aim')) K.mash += dinp.ap; // mash A to get a hand on it
     if (K.type === 'punt' && this.isHuman(d) && dinp.bp && (K.stage === 'air' || K.stage === 'go')) { K.fc = true; this.sfx('tick'); }
     for (const a of this.actors) if (a.kickT != null) { // contact, then the follow-through with the leg up high
       a.kickT += dt; a.pose = a.kickT < 0.1 ? 'k2' : a.kickT < 0.7 ? 'k3' : ''; a.tx = a.x; a.ty = a.y;
@@ -1153,6 +1202,8 @@ class Game {
         F.lx = F.fx + (110 - F.fx) * k2; F.ly = F.fy + (CY + lat - F.fy) * k2; F.T = 0.6 + tr / 24; F.h = short ? 6 + tr * 0.1 : 17;
       }
       if (K.type === 'fg') this.clock = Math.max(0, this.clock - 5);
+    } else if (K.type === 'punt' && rng() < (this.isHuman(d) ? 0.012 + Math.min(K.mash, 16) * 0.011 : 0.01) + (P.los <= 5 ? 0.04 : 0)) {
+      F.fx = B.x; F.fy = B.y; F.lx = Math.max(B.x - 1.5 - rng() * 4.5, rng() < 0.3 ? -13 : -9.5); /* in the end zone it's usually smothered; now and then it squirts out the back */ F.ly = clamp(B.y + rng.norm(0, 3), 3, FW - 3); F.T = 0.8; F.h = 2.2; K.res = 'pblock'; this.sfx('bump');
     } else if (K.type === 'punt') {
       let gross;
       if (human) gross = K.pwSet > 0.96 ? 18 + rng() * 12 : 28 + K.pwSet * (20 + kck * 0.1);
@@ -1202,6 +1253,13 @@ class Game {
     B.s = 2; B.z = 0.2;
     if (K.type === 'fg' || K.type === 'pat') return this.placeResult();
     const dead = (t, s, time, fn) => { this.phase = 'dead'; this.deadT = time; this.setMsg(t, s, time); this.after = fn; this.sfx('whistle'); };
+    if (K.res === 'pblock') { // blocked punt: the defense takes over where it stops; in the end zone it's six
+      const sx = F.lx, by = this.nearestTo(this.get('P'), false); this.sfx('sack');
+      if (sx < -10) { this.score[d] += 2; this.cutScene('block', by, 'Blocked out of the end zone'); return dead('SAFETY!', 'Blocked punt', 2.2, () => this.changePoss(35)); }
+      if (sx <= 0) { this.score[d] += 6; if (by) this.stat(by, 'dtd', 1); this.sfx('td'); this.cutScene('block', by, 'Blocks it and falls on it for six'); return dead('BLOCKED! TOUCHDOWN!', this.teams[d].ab + ' recovers in the end zone', 2.4, () => this.afterScore(d, true)); }
+      this.cutScene('block', by, 'Gets a hand on the punt');
+      return dead('BLOCKED!', this.teams[d].ab + ' ball on the ' + this.yardText(100 - sx), 2.0, () => this.changePoss(100 - Math.round(sx)));
+    }
     if (K.res === 'onside') {
       const kept = rng() < 0.22, lx = F.lx;
       if (kept) { this.sfx('cheer'); return dead('ONSIDE KICK!', this.teams[o].ab + ' recovers!', 1.8, () => { this.x = Math.round(lx); this.ballY = clamp(F.ly, CY - 7, CY + 7); this.down = 1; this.togo = 10; this.nextSnap(); }); }

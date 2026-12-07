@@ -789,7 +789,7 @@ function updateButtons(s) {
       la = setting ? (st === 'sweep' ? 'AIM' : 'KICK') : '–';
       lb = setting && s.km.ty === 'ko' ? 'ONSIDE' : '–';
     } else { // receiving team
-      la = place && !away ? 'BLOCK' : '–';
+      la = (place || s.km.ty === 'punt') && !away ? 'BLOCK' : '–';
       lb = s.km.ty === 'punt' && !place ? 'FAIR' : '–';
     }
   }
@@ -806,7 +806,7 @@ function updateHint(s, offense, passing, mineHasBall) {
   if (s.brk) h = '';
   else if (s.cut) h = `<b>${A}</b> or tap to skip the replay`;
   else if (km && offense) h = km.st === 'sweep' ? `<b>${A}</b> locks the direction · <b>${B}</b> onside kick` : km.st === 'meter' ? `<b>${A}</b> sets the power${km.ty === 'punt' ? ' · stay out of the red' : ''}` : km.st === 'aim' ? `<b>${A}</b> stops the needle · the green zone is straight through` : '';
-  else if (km) h = km.ty === 'fg' || km.ty === 'pat' ? `Mash <b>${A}</b> to block the kick` : km.ty === 'punt' ? (km.fc ? 'Fair catch called' : `<b>${B}</b> calls a fair catch`) : 'Get ready to return the kick';
+  else if (km) h = km.ty === 'fg' || km.ty === 'pat' ? `Mash <b>${A}</b> to block the kick` : km.ty === 'punt' ? (km.fc ? 'Fair catch called' : km.st === 'air' || km.st === 'loose' ? `<b>${B}</b> calls a fair catch` : `Mash <b>${A}</b> to block · <b>${B}</b> fair catch`) : 'Get ready to return the kick';
   else if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
   else if (s.ph === 'pre') h = `<b>${B}</b> switch defender · move him with ${stick} before the snap`;
   else if (s.ph === 'live' && offense && passing) h = `<b>${B}</b> next receiver · tap <b>${A}</b> to lob, hold <b>${A}</b> to fire a dart${touch ? ' · or touch a receiver' : ''}`;
