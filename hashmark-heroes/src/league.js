@@ -7,7 +7,7 @@ const saveKey = single => single ? SEASON_KEY : SAVE_KEY;
 function newLeague(userTeam, opts) {
   rng = RNG((opts.seed || Date.now()) & 0xffffffff); PID = 1;
   const teams = TEAM_DEFS.map((d, i) => makeTeam(d, i, 64 + rng.norm(0, 3)));
-  const L = { v: 3, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
+  const L = { v: 4, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
     history: [], career: { w: 0, l: 0, t: 0, titles: 0, playoffs: 0 }, nextPid: PID };
   startSeason(L);
   return L;
@@ -272,7 +272,8 @@ function migrateLeague(L) {
   const all = f => { for (const t of L.teams) t.players.forEach(f); if (L.offseason) { (L.offseason.draft || []).forEach(f); (L.offseason.fa || []).forEach(f); (L.offseason.retired || []).forEach(r => f(r.p)); } };
   if ((L.v || 1) < 2) all(p => { if (p && p.pos !== 'K' && p.pos !== 'OL' && SPD_OFS[p.pos] !== undefined) p.spd = clamp(p.spd + SPD_OFS[p.pos], 25, 99); });
   if ((L.v || 1) < 3) all(upgradePlayer);
-  L.v = 3;
+  if ((L.v || 1) >= 2 && L.v < 4) all(p => { if (p && p.pos === 'LB') p.spd = clamp(p.spd + 2, 25, 99); }); // v4: linebackers got a little faster
+  L.v = 4;
 }
 function loadLeague(single) { try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
 function clearSave(single) { try { localStorage.removeItem(saveKey(single)); } catch (e) {} }

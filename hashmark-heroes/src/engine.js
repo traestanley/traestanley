@@ -7,7 +7,18 @@ const POSCODE = { QB: 0, RB: 1, WR1: 2, WR2: 3, TE: 4, OL1: 5, OL2: 6, DL1: 7, D
 for (let i = 1; i <= 11; i++) { POSCODE['C' + i] = 25 + i; POSCODE['R' + i] = 36 + i; }
 const ELIG = ['RB', 'WR1', 'WR2', 'TE', 'WR3'];
 const DLS = ['DL1', 'DL2', 'DL3', 'DL4'], OLS = ['OL1', 'OL2', 'OL3', 'OL4', 'OL5'];
-const DIFF_GUESS = { rookie: 0.07, pro: 0.15, legend: 0.25 };
+// difficulty: what changes for the CPU team when it plays a human
+//  guess: how often the CPU defense guesses your play    rat: CPU player ratings +/-
+//  react: how fast CPU defenders break on the ball / stick to receivers    brk: harder to break tackles for you
+//  read: CPU QB (0 forces it, 1 reads the open man, 2 also rarely throws into coverage)    run: CPU runner looks for cutback lanes
+//  cov: how tightly CPU defenders run with receivers in man coverage
+//  edge: setting the edge and pursuit angles    help: how early a safety picks up a back running deep
+const DIFF = {
+  rookie: { guess: 0.10, rat: -4, cov: 0.97, react: 0.85, brk: -0.06, read: 0, run: 0, edge: 0.6, help: 0.6 },
+  pro:    { guess: 0.22, rat: 2,  cov: 1.04, react: 1.0,  brk: 0.03,  read: 1, run: 1, edge: 1.0, help: 1.0 },
+  legend: { guess: 0.35, rat: 6,  cov: 1.07, react: 1.15, brk: 0.07,  read: 2, run: 2, edge: 1.2, help: 1.3 },
+};
+const DIFF_CPU = { guess: 0.125, rat: 0, cov: 1, react: 1.0, brk: 0, read: 1, run: 1, edge: 1.0, help: 1.0 }; // CPU vs CPU
 function newInput() { return { ax: 0, ay: 0, a: false, b: false, ap: 0, bp: 0, tap: -1, tapLob: false }; }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -21,6 +32,8 @@ class Game {
     this.inputs = [newInput(), newInput()];
     this.score = [0, 0]; this.quarter = 1; this.clock = this.qlen;
     this.box = {}; // pid -> stats for this game
+    this.vsHuman = this.ctrl.some(c => c !== 'cpu') && this.ctrl.some(c => c === 'cpu');
+    this.D = this.vsHuman ? (DIFF[this.diff] || DIFF.pro) : DIFF_CPU; this.adjC = {};
     this.recvFirst = rng() < 0.5 ? 0 : 1;
     this.userDef = ['LB1', 'LB1'];
     this.target = [0, 0];
@@ -68,7 +81,7 @@ class Game {
   }
   cpuDefensePick(offSlot) {
     const humanOff = this.ctrl[this.poss] !== 'cpu';
-    const p = humanOff ? DIFF_GUESS[this.diff] : 0.125;
+    const p = humanOff ? this.D.guess : 0.125;
     if (offSlot == null) return { slot: rng.int(0, 7) };
     if (rng() < p) return { slot: offSlot };
     let s; do { s = rng.int(0, 7); } while (s === offSlot);
@@ -226,6 +239,13 @@ class Game {
     this.flag = { x: at.x + (rng() - 0.5) * 2, y: clamp(at.y + (rng() - 0.5) * 2, 1, FW - 1), call, team };
     this.setMsg('FLAG: ' + call, sub, 2.2); this.sfx('whistle');
   }
+  adjP(p, team) { // the CPU team's players get the difficulty's rating bump (a copy: the league's players are untouched)
+    if (!p || !this.vsHuman || this.isHuman(team) || !this.D.rat) return p;
+    const k = team + ':' + p.id; if (this.adjC[k]) return this.adjC[k];
+    const q = { ...p }; for (const a of ATTRS) if (typeof q[a] === 'number') q[a] = clamp(q[a] + this.D.rat, 25, 99);
+    return (this.adjC[k] = q);
+  }
+  cpuDef(a) { return !a.off && !this.isHuman(a.team); }
   setupFormationPreview() {
     const pb = this.teams[this.poss].pb;
     this.setupPlay(PLAYS[pb[0]], false, true);
@@ -235,7 +255,7 @@ class Game {
     const los = this.x, cy = clamp(this.ballY, CY - 7, CY + 7), F = FORMS[play.form];
     const A = [];
     const mk = (k, team, p, x, y) => {
-      const a = { k, team, off: team === o, p, x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [] };
+      const a = { k, team, off: team === o, p: this.adjP(p, team), x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [] };
       a.x0 = a.x; a.y0 = a.y; a.sgn = a.y0 >= cy ? 1 : -1; a.touched = false; a.assign = null; A.push(a); return a;
     };
     mk('QB', o, Lo.QB[0], los + F.QB[0], cy + F.QB[1]);
@@ -557,6 +577,7 @@ class Game {
       if (!offCar) p += 0.15;
       if (sackish && a.dive > 0) p = Math.max(p, 0.8);
       if (c.juke > 0) p -= 0.2;
+      if (this.isHuman(c.team) && !this.isHuman(a.team)) p += this.D.brk;
       if (rng() < clamp(p, 0.1, 0.96)) {
         this.stat(a, 'tk', 1);
         // big hits (a diving tackle, a strip sack, a carrier fighting for yards) can knock the ball loose
@@ -585,6 +606,7 @@ class Game {
       for (const dfn of A) {
         if (dfn.off || dfn.eng || dfn.noBlock || dfn.shedCD > 0 || dfn.down > 0 || dfn === P.carrier) continue;
         if (mine && dfn !== mine) continue;
+        if (this.inCoverage(dfn)) continue; // pass protection blocks rushers, not a defender running with a receiver
         if (dist(b, dfn) < 1.15) {
           // on runs the line holds its blocks; linebackers often slip a block and shed quickly to fill the hole
           const lb = P.play.kind === 'run' && dfn.k.startsWith('LB');
@@ -647,6 +669,10 @@ class Game {
       a.tx = a.x + clamp(ny, -1, 1) * 0 + 0; a.ty = clamp(a.y + clamp(ny, -1.5, 1.5), 2, FW - 2); a.mult = 0.35;
     }
   }
+  inCoverage(d) { // a defender covering a receiver on a pass play (before the catch) isn't a pass-protection target
+    const P = this.play; if (P.play.kind !== 'pass' || P.caught || P.ret || P.scramble || P.crossed) return false;
+    const m = d.man; return !!(m && m.route && m.route !== ROUTES.block && !(P.match && d.k === 'LB1'));
+  }
   aiBlock(a) {
     const P = this.play;
     const runBlock = P.play.kind === 'run' && !P.caught;
@@ -660,7 +686,7 @@ class Game {
     }
     // nearest threatening defender not already engaged (on runs, the ones closest to the hole first)
     let best = null, bd = 1e9;
-    for (const d of this.actors) if (!d.off && !d.eng && d.down <= 0) {
+    for (const d of this.actors) if (!d.off && !d.eng && d.down <= 0 && !this.inCoverage(d)) {
       const dd = dist(a, d) + (d.x < a.x - 1 ? 6 : 0) + Math.abs(d.x - P.carrier.x) * 0.15 + (runBlock ? Math.abs(d.y - P.holeY) * 0.12 : 0);
       if (dd < bd) { bd = dd; best = d; }
     }
@@ -692,6 +718,11 @@ class Game {
       if (dd < 5 && (d.x > a.x - 1 || !a.off)) { const w = (5 - dd) / 5; fy += (dy / (dd + 0.01)) * w * 1.3; fx -= w * 0.22; }
     }
     if (!a.off) fx = -1; // INT return heads the other way
+    if (a.off && this.vsHuman && !this.isHuman(a.team) && this.D.run > 0) { // find the open lane: look a few yards ahead and lean toward the emptiest spot
+      let by = 0, bsp = -1;
+      for (const oy of [-4, -2, 0, 2, 4]) { const px = a.x + 4, py = clamp(a.y + oy, 2, FW - 2); let near = 9; for (const d of this.actors) if (!d.off && d.down <= 0 && !d.eng) near = Math.min(near, Math.hypot(d.x - px, d.y - py)); const sc = near - Math.abs(oy) * 0.15; if (sc > bsp) { bsp = sc; by = oy; } }
+      fy += by * 0.12 * this.D.run;
+    }
     if (a.y < 4) fy += 0.8; if (a.y > FW - 4) fy -= 0.8;
     const m = Math.hypot(fx, fy) || 1; a.tx = a.x + fx / m * 3; a.ty = a.y + fy / m * 3;
   }
@@ -704,10 +735,13 @@ class Game {
     for (const r of this.eligibles()) {
       if (r.route === ROUTES.block) continue;
       let open = 99; for (const d of this.actors) if (!d.off && d.down <= 0) open = Math.min(open, dist(d, r));
-      const s = Math.min(open, 6) + (r.x - P.los) * 0.05 + (P.play.primary === r.k ? 0.6 : 0) - (r.x < P.los && this.togo > 5 ? 1 : 0);
+      let s = Math.min(open, 6) + (r.x - P.los) * 0.05 + (P.play.primary === r.k ? 0.6 : 0) - (r.x < P.los && this.togo > 5 ? 1 : 0);
+      if (!this.isHuman(qb.team) && this.vsHuman && this.D.read === 0) s += rng() * 3; // rookie: the CPU QB doesn't always find the open man
       r._open = open; if (s > bs) { bs = s; best = r; }
     }
     if (!best) return;
+    const careful = this.vsHuman && !this.isHuman(qb.team) && this.D.read >= 2; // legend: won't throw into a crowd unless he has to
+    if (careful && best._open < 1.4 && P.t < 3.6 && pressure > 1.4) return;
     if (best._open > 2.8 || P.t > 3.0 || (pressure < 2.4 && best._open > 1.0)) this.throwTo(best);
     else if (pressure < 1.6 && P.t > 2.0) { P.scramble = true; }
   }
@@ -725,7 +759,10 @@ class Game {
     // ball in the air: break on it
     if (B.s === 1) {
       const dl = Math.hypot(a.x - B.lx, a.y - B.ly);
-      if (dl < 9 || a.man === B.tgt) { a.tx = B.lx; a.ty = B.ly; a.mult = 0.95 + a.p.cov / 1000; return; }
+      const rx = this.cpuDef(a) ? this.D.react : 1;
+      const po = this.passOff(), mine = a.man === B.tgt || (po && po.by === a.k && po.r === B.tgt);
+      const reach = B.T ? Math.max(9, this.speed(a) * Math.max(0, B.T - B.t) * 0.9) : 9; // a long lob gives far-off defenders time to get there
+      if (dl < reach * rx || mine) { a.tx = B.lx; a.ty = B.ly; a.mult = (0.95 + a.p.cov / 1000) * (0.9 + 0.1 * rx); return; }
       a.tx = B.lx; a.ty = B.ly; a.mult = 0.7; return;
     }
     const runnerLoose = P.handed && (play.kind === 'run' || P.caught || P.crossed || P.scramble || P.intBy);
@@ -736,10 +773,19 @@ class Game {
     if (play.kind === 'run' && !P.handed && !P.match && !DLS.includes(a.k)) { // read step: linebackers and DBs fill toward the hole
       a.tx = P.los + (a.k.startsWith('LB') ? 3.5 : 7); a.ty = a.y + (P.holeY - a.y) * 0.3; a.mult = 0.35; return;
     }
-    if (runnerLoose || (play.kind === 'run' && !P.handed)) { this.pursue(a, c, 0.85); if (a.x > c.x + 4) a.mult = 1.05; return; } // take good angles, deep help comes downhill // take good angles, deep help comes downhill
+    if (play.kind === 'run' && P.handed && !P.crossed && !P.caught && a === this.edgeMan()) { // set the edge: stay outside the runner and turn him back inside
+      const side = Math.sign(P.holeY - P.cy), E = this.D.edge;
+      a.tx = Math.max(c.x + 0.8, P.los + 0.3); a.ty = clamp(c.y + side * (0.6 + 1.2 * E), 1, FW - 1); a.mult = 0.9 + 0.12 * E; return;
+    }
+    if (runnerLoose || (play.kind === 'run' && !P.handed)) { this.pursue(a, c, 0.85 + 0.15 * (this.D.edge - 1), 1.2 + 0.5 * (this.D.edge - 1)); if (a.x > c.x + 4) a.mult = 1.05; return; } // take good angles, deep help comes downhill
     // pass play, ball held by QB
     const qb = this.get('QB');
     if (DLS.includes(a.k)) { this.pursue(a, qb, 0.0); if (!P.match) a.mult = 0.9; return; }
+    const po = this.passOff();
+    if (po && a.k === po.by) { // switched onto the back running up the sideline: stay on top of him
+      const r = po.r, lag = 0.3 / this.D.react; a.tx = r.x + r.vx * lag + 1.0; a.ty = r.y + r.vy * lag; a.mult = 1.0 + 0.2 * (this.D.react - 1); return;
+    }
+    if (po && a.k === po.lb && dist(this.get(po.by), po.r) < 3.5) { a.tx = P.los + 7; a.ty = clamp(qb.y + (P.cy - qb.y) * 0.4, 4, FW - 4); a.mult = 0.7; return; } // passed him off; drop underneath
     if (a.k === 'S2') { // deep middle help on the deepest route
       let deep = null; for (const e of this.eligibles()) if (e.route !== ROUTES.block && (!deep || e.x > deep.x)) deep = e;
       a.tx = Math.max(deep ? deep.x + 5 : 0, P.los + 13); a.ty = deep ? deep.y * 0.6 + P.cy * 0.4 : P.cy; a.mult = 0.85; return;
@@ -756,15 +802,39 @@ class Game {
         let deep = null; for (const e of this.eligibles()) if (e.route !== ROUTES.block && (!deep || e.x > deep.x)) deep = e;
         if (deep) { a.tx = Math.max(deep.x + 4, P.los + 10); a.ty = deep.y; a.mult = 0.8; } return;
       }
-      const lag = P.match ? 0.15 : 0.3 + (100 - a.p.cov) / 250 - (r.p.rte - 65) / 250; // crisp routes leave the defender guessing
+      const lag = (P.match ? 0.15 : 0.3 + (100 - a.p.cov) / 250 - (r.p.rte - 65) / 250) / (this.cpuDef(a) ? this.D.react : 1); // crisp routes leave the defender guessing
       const cushion = P.match ? 0.3 : (a.k === 'S' ? 2 : a.k === 'LB3' ? 1 : 1.2);
       a.tx = r.x + r.vx * lag + (r.x < a.x0 - 1 ? 0 : cushion); a.ty = r.y + r.vy * lag;
-      a.mult = (P.match ? 1.1 : 0.97) + a.p.cov / 1200;
+      a.mult = ((P.match ? 1.1 : 0.97) + a.p.cov / 1200) * (this.cpuDef(a) ? this.D.cov : 1);
     }
   }
-  pursue(a, c, lead) {
+  passOff() { // a back (or tight end) on a linebacker who heads up the sideline gets switched to a defensive back:
+    // the corner on that side if his receiver broke inside, otherwise the deep safety
+    const P = this.play; if (P.po) return P.po; if (P.match || P.play.kind !== 'pass' || P.caught) return null;
+    for (const lb of ['LB1', 'LB3']) {
+      const a = this.get(lb), r = a && a.man; if (!r || r.route === ROUTES.block || !['RB', 'TE', 'FB'].includes(r.k)) continue;
+      const side = Math.sign(r.y - P.cy) || 1, wide = Math.abs(r.y - P.cy) > 6;
+      if (!(r.x > P.los + 2.5 / this.D.help && wide && r.vx > 2) && !(r.x > P.los + 10 / this.D.help && r.x > a.x - 0.5)) continue;
+      let by = null;
+      for (const k of ['CB1', 'CB2', 'S']) { // a DB on that side whose own man went inside is free to switch
+        const d = this.get(k); if (!d || d.eng || d.down > 0 || Math.sign(d.y0 - P.cy) !== side) continue;
+        const m = d.man; if (!m || m.route === ROUTES.block || Math.abs(m.y - P.cy) < Math.abs(m.y0 - P.cy) - 2.5) { by = k; break; }
+      }
+      if (!by && r.x > P.los + 5 / this.D.help && r.x > a.x - 1) by = 'S2'; // the deep safety comes over the top
+      if (by) { P.po = { r, by, lb: lb }; return P.po; }
+    }
+    return null;
+  }
+  edgeMan() { // on an outside run, the defender lined up widest on that side (a DE or OLB) sets the edge
+    const P = this.play; if (P.edgeK !== undefined) return P.edgeK && this.get(P.edgeK);
+    P.edgeK = null; if (Math.abs(P.holeY - P.cy) < 8) return null;
+    const side = Math.sign(P.holeY - P.cy); let best = null;
+    for (const a of this.actors) if (!a.off && (DLS.includes(a.k) || a.k.startsWith('LB')) && (!best || (a.y0 - best.y0) * side > 0)) best = a;
+    P.edgeK = best ? best.k : null; return best;
+  }
+  pursue(a, c, lead, cap) {
     lead = lead === undefined ? 0.45 : lead;
-    const sp = this.speed(a), dd = dist(a, c), t = Math.min(1.2, dd / sp) * lead;
+    const sp = this.speed(a), dd = dist(a, c), t = Math.min(cap || 1.2, dd / sp) * lead;
     a.tx = c.x + c.vx * t; a.ty = c.y + c.vy * t;
   }
 
@@ -929,7 +999,7 @@ class Game {
     const o = this.poss, d = 1 - o, To = this.teams[o], Td = this.teams[d], Lo = lineup(To), Ld = lineup(Td);
     const uo = new Set([Lo.K[0].id, Lo.QB[0].id]), ud = new Set(), A = [];
     const mk = (k, team, p, x, y) => {
-      const a = { k, team, off: team === o, p, x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [], tx: 0, ty: 0, mult: 1 };
+      const a = { k, team, off: team === o, p: this.adjP(p, team), x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [], tx: 0, ty: 0, mult: 1 };
       a.x0 = a.x; a.y0 = a.y; a.touched = false; a.assign = null; A.push(a); return a;
     };
     const cover = p => p.spd + p.tkl * 0.7, block = p => p.blk + p.spd * 0.5 + p.str * 0.3, rush = p => p.str + p.spd * 0.6 + (p.pos === 'DL' ? 30 : p.pos === 'LB' ? 15 : 0);

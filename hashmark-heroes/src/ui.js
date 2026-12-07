@@ -220,6 +220,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
   <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 17-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
+  <h3>Difficulty</h3>
+  <p><b>Rookie</b>, <b>Pro</b> and <b>Legend</b> change how often the CPU guesses your play, its player ratings, how quickly and tightly its defenders cover, how hard it is to break tackles, and how smart its quarterback and runners are.</p>
   <h3>Single season</h3>
   <p>One season and the playoffs with the team of your choice, with no off-season. It saves separately from your franchise.</p>
   <h3>Skipping games</h3>
