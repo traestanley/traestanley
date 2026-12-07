@@ -172,3 +172,49 @@ Object.assign(Renderer.prototype, {
     g.fillText(txt, VW - 55, HUD / 2 + 2); g.fillStyle = '#ffe14d'; g.fillText(txt, VW - 56, HUD / 2 + 1);
   },
 });
+
+// between-quarters card: END OF THE 1ST QUARTER, the score by quarter, and the top three players so far
+Renderer.prototype.drawBreak = function (b, snap) {
+  const g = this.g, T = snap.tm, ord = ['', '1ST', '2ND', '3RD', '4TH'][b.q];
+  const k = Math.min(1, (b.t || 0) / 0.35), W = Math.min(VW - 24, 460), H = Math.min(VH - HUD - 12, 300), x = (VW - W) / 2, y = HUD + (VH - HUD - H) / 2 + (1 - k) * 30;
+  g.save(); g.globalAlpha = 0.6 * k; g.fillStyle = '#05060a'; g.fillRect(0, HUD, VW, VH - HUD); g.globalAlpha = k;
+  const panel = g.createLinearGradient(0, y, 0, y + H); panel.addColorStop(0, '#1c2340'); panel.addColorStop(1, '#0b0e1c');
+  g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, W + 6, H + 6); g.fillStyle = panel; g.fillRect(x, y, W, H);
+  g.fillStyle = '#ffd23f'; g.fillRect(x, y, W, 3); g.fillRect(x, y + H - 3, W, 3);
+  g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.font = '22px ' + FONT; g.fillStyle = '#000'; g.fillText('END OF THE ' + ord + ' QUARTER', VW / 2 + 1, y + 25);
+  g.fillStyle = '#ffe14d'; g.fillText('END OF THE ' + ord + ' QUARTER', VW / 2, y + 24);
+  if (b.q === 2) { g.font = '10px ' + FONT; g.fillStyle = '#9fb0d6'; g.fillText('HALFTIME', VW / 2, y + 44); }
+  // scoreboard by quarter
+  const sy = y + 56, cols = 4, cw = 34, nameW = 150, tw = nameW + cols * cw + 52, sx = (VW - tw) / 2;
+  g.font = '9px ' + FONT; g.fillStyle = '#9fb0d6';
+  for (let q = 0; q < cols; q++) g.fillText(String(q + 1), sx + nameW + q * cw + cw / 2, sy);
+  g.fillText('T', sx + nameW + cols * cw + 26, sy);
+  for (let t = 0; t < 2; t++) {
+    const ry = sy + 12 + t * 26, lead = snap.sc[t] > snap.sc[1 - t];
+    g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(sx, ry, tw, 22);
+    g.fillStyle = T[t].c1; g.fillRect(sx, ry, 6, 22); g.fillStyle = T[t].c2; g.fillRect(sx + 6, ry, 3, 22);
+    g.textAlign = 'left'; g.font = '11px ' + FONT; g.fillStyle = '#fff';
+    let nm = T[t].n; while (g.measureText(nm).width > nameW - 20 && nm.length > 4) nm = nm.slice(0, -1);
+    g.fillText(nm === T[t].n ? nm : nm + '…', sx + 14, ry + 12);
+    g.textAlign = 'center'; g.font = '11px ' + FONT;
+    for (let q = 0; q < cols; q++) { g.fillStyle = q < b.qs.length ? '#dfe6f5' : '#4a5372'; g.fillText(q < b.qs.length ? String(b.qs[q][t]) : '-', sx + nameW + q * cw + cw / 2, ry + 12); }
+    g.fillStyle = lead ? '#ffe14d' : '#fff'; g.font = '14px ' + FONT; g.fillText(String(snap.sc[t]), sx + nameW + cols * cw + 26, ry + 12);
+  }
+  // players having a good game
+  let py = sy + 70; g.textAlign = 'center'; g.font = '10px ' + FONT; g.fillStyle = '#ffd23f';
+  g.fillText(b.stars.length ? '★  PLAYERS OF THE GAME SO FAR  ★' : 'No standouts yet: still anyone\'s game', VW / 2, py); py += 14;
+  const rw = Math.min(W - 30, 400), rx = (VW - rw) / 2, rh = Math.min(30, (y + H - 30 - py) / 3 - 4);
+  b.stars.forEach((st, i) => {
+    const ry = py + i * (rh + 4), C = T[st.tm];
+    g.fillStyle = i ? 'rgba(255,255,255,.07)' : 'rgba(255,210,63,.16)'; g.fillRect(rx, ry, rw, rh);
+    g.drawImage(playerSprite(C.c1, C.c2, 'stand', 1), rx + 4, ry + rh / 2 - 13, SPR_W * 1.08, SPR_H * 1.08);
+    g.textAlign = 'left'; g.font = '11px ' + FONT; g.fillStyle = '#fff';
+    g.fillText('#' + st.num + ' ' + st.name, rx + 30, ry + rh * 0.34);
+    const nw = g.measureText('#' + st.num + ' ' + st.name).width;
+    g.font = '8px ' + FONT; g.fillStyle = '#9fb0d6'; g.fillText(C.ab + ' ' + (st.pos || ''), rx + 36 + nw, ry + rh * 0.34 + 1);
+    g.fillStyle = '#ffe14d'; g.fillText(st.line, rx + 30, ry + rh * 0.74);
+  });
+  if ((b.t || 0) > 1.2) { g.textAlign = 'center'; g.font = '8px ' + FONT; g.fillStyle = Math.floor(performance.now() / 500) % 2 ? '#cfd6e6' : '#7d88a8'; g.fillText(document.body.classList.contains('touch') ? 'TAP OR PRESS A TO CONTINUE' : 'PRESS Z TO CONTINUE', VW / 2, y + H - 13); }
+  g.restore();
+};

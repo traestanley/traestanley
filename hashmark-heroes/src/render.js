@@ -71,6 +71,7 @@ class Renderer {
     let cutOn = false;
     if (snap.cut) { if (this.cutId !== snap.cut.id) { this.cutId = snap.cut.id; this.cutT = 0; } this.cutT += dt; cutOn = this.drawCut(snap.cut, snap, this.cutT); }
     if (snap.msg && !cutOn) this.banner(snap.msg.t, snap.msg.s);
+    if (snap.brk) this.drawBreak(snap.brk, snap);
   }
   drawPosts() { // goalposts at the back of each end zone, drawn with a little depth so the H reads
     const g = this.g;
