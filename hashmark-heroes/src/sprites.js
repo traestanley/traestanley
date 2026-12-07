@@ -2,7 +2,7 @@
 // Player sprites are 14x22 pixel grids. Letters are palette slots, filled in with each team's colours.
 //  o outline · H/h/L helmet / shadow / highlight · s helmet stripe · F facemask · S/z skin / shadow
 //  J/j/K jersey / shadow / highlight · N jersey number block · P/p pants / shadow · O socks · B/b shoes
-const SPR_W = 18, SPR_H = 24, SPK = 1.35; // sprite grid size and how much it's scaled up on the field
+const SPR_W = 18, SPR_H = 24, SPK = 1.7; // sprite grid size and how much it's scaled up on the field
 const SPR_HEAD = [
   '......ooooo.......',
   '....ooLLHHHoo.....',
