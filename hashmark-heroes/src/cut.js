@@ -58,19 +58,19 @@ function pupCanvas(pose, c1, c2, res, smooth) {
 function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.lineCap = 'round'; g.lineJoin = 'round';
-  const OL = '#111218', ow = 1.15, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 8.4), neck = at(hip, ta, 9.8), hd = at(hip, ta, 12.9), low = at(hip, ta, 1.4);
+  const OL = '#111218', ow = 1.15, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 6.2), neck = at(hip, ta, 7.3), hd = at(hip, ta, 10.0), low = at(hip, ta, 1.4);
   const pant = mixHex(c2, 0.82, 255), pantD = mixHex(c2, 0.5, 255), jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255), skin = '#b9825a', skinD = '#8f5e3c';
   const line = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
   const dot = (p, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); };
   const leg = (L, far) => {
-    const knee = at(hip, L[0], 6), ank = at(knee, L[1], 6.3), toe = at(ank, L[1] + 90, 2.6), sk = at(knee, L[1], 2.6);
+    const knee = at(hip, L[0], 4.4), ank = at(knee, L[1], 4.6), toe = at(ank, L[1] + 90, 2.6), sk = at(knee, L[1], 1.9);
     line(hip, knee, 4.6 + ow, OL); line(knee, ank, 3.6 + ow, OL); line(ank, toe, 2.6 + ow, OL);
     line(hip, knee, 4.6, far ? pantD : pant); line(knee, sk, 3.5, far ? pantD : pant);
-    line(sk, ank, 3.1, far ? jerD : c1); line(at(knee, L[1], 3.9), at(knee, L[1], 4.8), 3.1, far ? '#c8c8c8' : '#f4f4f4');
+    line(sk, ank, 3.1, far ? jerD : c1); line(at(knee, L[1], 2.85), at(knee, L[1], 3.5), 3.1, far ? '#c8c8c8' : '#f4f4f4');
     line(ank, toe, 2.6, '#26272e'); line(at(ank, L[1] + 90, 0.4), at(ank, L[1] + 90, 2.2), 0.6, '#5b5d66');
   };
   const arm = (A, far) => {
-    const elb = at(sh, A[0], 4.6), hand = at(elb, A[1], 4.4);
+    const elb = at(sh, A[0], 3.6), hand = at(elb, A[1], 3.4);
     line(sh, elb, 3.6 + ow, OL); line(elb, hand, 2.9 + ow, OL); dot(hand, 1.55 + ow / 2, OL);
     line(sh, elb, 3.6, far ? jerD : c1); line(elb, hand, 2.9, far ? skinD : skin); dot(hand, 1.55, far ? skinD : skin);
     return hand;
@@ -83,8 +83,8 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
   g.fillStyle = OL; g.beginPath(); g.ellipse(0.4, 0.6, 5.7, 3.1, 0, 0, 7); g.fill(); g.fillStyle = c1; g.beginPath(); g.ellipse(0.4, 0.6, 5.0, 2.45, 0, 0, 7); g.fill();
   g.fillStyle = jerL; g.beginPath(); g.ellipse(-0.6, -0.3, 2.8, 0.9, 0, 0, 7); g.fill();
   if (num != null) { // jersey number on the side of the chest
-    g.font = 'bold 4.6px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 0.9; g.strokeStyle = OL;
-    g.save(); g.translate(0.6, 4.3); if (flip) g.scale(-1, 1); g.strokeText(String(num), 0, 0); g.fillStyle = c2; g.fillText(String(num), 0, 0); g.restore();
+    g.font = 'bold 4.2px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 0.9; g.strokeStyle = OL;
+    g.save(); g.translate(0.6, 3.1); if (flip) g.scale(-1, 1); g.strokeText(String(num), 0, 0); g.fillStyle = c2; g.fillText(String(num), 0, 0); g.restore();
   }
   g.restore();
   leg(P.fl, false);
@@ -147,7 +147,7 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
     g.fillStyle = 'rgba(255,255,255,.07)'; const n = 24, rot = t * 0.25;
     for (let i = 0; i < n; i += 2) { const a0 = rot + i / n * Math.PI * 2, a1 = rot + (i + 1) / n * Math.PI * 2; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + Math.cos(a0) * 700, fy + Math.sin(a0) * 700); g.lineTo(fx + Math.cos(a1) * 700, fy + Math.sin(a1) * 700); g.fill(); }
   }
-  const S4 = 3.7, ground = y1 - 50, hy = ground - 12.6 * S4;
+  const S4 = 3.7, ground = y1 - 50, hy = ground - 9.2 * S4;
   // the field they stand on
   const turf = g.createLinearGradient(0, ground - 6, 0, y1); turf.addColorStop(0, '#3f9a3b'); turf.addColorStop(1, '#2a6d28');
   g.fillStyle = turf; g.fillRect(-40, ground - 4, CW + 80, y1 - ground + 44);

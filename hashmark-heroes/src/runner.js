@@ -33,12 +33,12 @@ function figSide(g, C, frame, carry) {
     const bend = 18 + 78 * Math.pow(Math.max(0, sw), 1.3) + 26 * Math.max(0, -Math.sin(p)) * Math.max(0, -sw);
     return [th, th - bend];
   };
-  const lean = run ? 14 : jump ? 2 : 3, TH = 5.4, SH = 5.6;
+  const lean = run ? 14 : jump ? 2 : 3, TH = 3.4, SH = 3.5; // stocky: short legs, big pads
   const legs = [ph, ph + Math.PI].map(legAng);
   // place the hip so the lowest foot touches the ground (gives a natural bounce)
   const footY = a => Math.cos(a[0] * D2R) * TH + Math.cos(a[1] * D2R) * SH;
-  const hip = jump ? [0, -14] : [0, -Math.max(footY(legs[0]), footY(legs[1])) - 1.1];
-  const sh = figAt(hip, 180 - lean, 7.4), neck = figAt(hip, 180 - lean, 8.6), head = figAt(hip, 180 - lean, 11.4);
+  const hip = jump ? [0, -9.2] : [0, -Math.max(footY(legs[0]), footY(legs[1])) - 1.1];
+  const sh = figAt(hip, 180 - lean, 4.9), neck = figAt(hip, 180 - lean, 5.8), head = figAt(hip, 180 - lean, 8.0);
   const leg = (a, far) => {
     const knee = figAt(hip, a[0], TH), ankle = figAt(knee, a[1], SH), o = far ? 0.75 : 1;
     const pant = far ? C.pantD : C.pant, sock = far ? C.sockD : C.sock;
@@ -50,7 +50,7 @@ function figSide(g, C, frame, carry) {
     return o;
   };
   const arm = (up, fore, far, ball) => {
-    const elb = figAt(sh, up, 3.9), hand = figAt(elb, fore, 3.6);
+    const elb = figAt(sh, up, 2.8), hand = figAt(elb, fore, 2.6);
     figLine(g, sh, elb, 3.6, C.ol); figLine(g, elb, hand, 3, C.ol);
     figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? FIG_SKIN_D : FIG_SKIN);
     figDot(g, hand, 1.3, far ? FIG_SKIN_D : FIG_SKIN);
@@ -76,7 +76,7 @@ function figSide(g, C, frame, carry) {
   leg(legs[0], false);
   // helmet with stripe and facemask
   figLine(g, sh, neck, 2.4, FIG_SKIN_D);
-  figDot(g, head, 3.6, C.ol); figDot(g, head, 2.95, C.hel);
+  figDot(g, head, 3.35, C.ol); figDot(g, head, 2.75, C.hel);
   g.fillStyle = C.helL; g.beginPath(); g.ellipse(head[0] - 0.9, head[1] - 1.3, 1.3, 0.8, -0.5, 0, 7); g.fill();
   g.strokeStyle = C.jer; g.lineWidth = 0.9; g.beginPath(); g.arc(head[0], head[1], 2.4, Math.PI * 1.12, Math.PI * 1.62); g.stroke(); // stripe
   const mask = figAt(head, 180 - lean - 90, -2.2); // front of the helmet
@@ -90,9 +90,9 @@ function figFront(g, C, frame, carry, back) {
   const run = frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0;
   const lift = p => run ? Math.pow(Math.max(0, Math.sin(p)), 0.8) : 0;
   const L = [lift(ph), lift(ph + Math.PI)], bob = run ? -0.9 * Math.abs(Math.cos(ph)) : 0, sway = run ? 0.5 * Math.cos(ph) : 0;
-  const hipY = -11.4 + bob, shY = hipY - 7.2, headY = shY - 3.6;
+  const hipY = -7.4 + bob, shY = hipY - 4.9, headY = shY - 3.0;
   const leg = (x, l) => {
-    const footY = -0.6 - l * 5.2, kneeY = hipY + 2.6 + (1 - l) * 2.4;
+    const footY = -0.6 - l * 3.4, kneeY = hipY + 1.7 + (1 - l) * 1.6;
     if (l > 0.25 && !back) { // knee driving at the camera: big rounded knee, shin tucked below it
       figLine(g, [x, kneeY], [x, footY], 3.8, C.ol); figLine(g, [x, kneeY], [x, footY], 2.5, C.sock);
       figLine(g, [x, footY - 1.6], [x, footY - 0.8], 2.5, '#f4f4f4');
@@ -115,7 +115,7 @@ function figFront(g, C, frame, carry, back) {
     g.fillStyle = C.ol; g.beginPath(); g.ellipse(x, footY + 0.6, 1.9, 1.1, 0, 0, 7); g.fill(); g.fillStyle = '#3a3b44'; g.beginPath(); g.ellipse(x, footY + 0.5, 1.3, 0.6, 0, 0, 7); g.fill();
   };
   const arm = (sx, p, ball) => { // front: the hand swings from the hip up to chest height. back: arms stay down at his sides
-    const pump = run ? Math.sin(p) * (back ? 0.45 : 1) : -0.3, elbY = shY + 3.4 - pump * 0.8, handY = ball ? shY + 4 : shY + (back ? 6.6 : 5.2) - pump * 3.4;
+    const pump = run ? Math.sin(p) * (back ? 0.45 : 1) : -0.3, elbY = shY + 2.6 - pump * 0.6, handY = ball ? shY + 3.1 : shY + (back ? 5.0 : 4.0) - pump * 2.6;
     const ex = sx * (back ? 1.18 : 1.12), hx = ball ? sx * 0.3 : sx * (back ? 1.12 : 0.95 - Math.max(0, pump) * 0.35);
     figLine(g, [sx, shY + 0.6], [ex, elbY], 3.5, C.ol); figLine(g, [ex, elbY], [hx, handY], 3, C.ol);
     figLine(g, [sx, shY + 0.6], [ex, elbY], 2.6, C.jer); figLine(g, [ex, elbY], [hx, handY], 2.1, FIG_SKIN); figDot(g, [hx, handY], 1.25, FIG_SKIN);
@@ -131,24 +131,24 @@ function figFront(g, C, frame, carry, back) {
   g.fillStyle = C.pant; g.fillRect(-3.3, hipY - 0.4, 6.6, 1.6); g.fillStyle = '#1d1d22'; g.fillRect(-3.3, hipY - 0.6, 6.6, 0.7);
   if (C.ref) { g.fillStyle = '#16161a'; for (const x of [-2.6, -0.5, 1.6]) g.fillRect(x, shY, 1, hipY - shY); } // referee stripes
   else if (back) { // the back: nameplate across the shoulders and a big number
-    g.fillStyle = C.jerD; g.fillRect(-2.9, shY + 1.0, 5.8, 1.1);
-    g.fillStyle = C.ol; g.fillRect(-3.0, shY + 2.4, 2.6, 4.6); g.fillRect(0.4, shY + 2.4, 2.6, 4.6);
-    g.fillStyle = C.hel; g.fillRect(-2.6, shY + 2.7, 1.9, 4.0); g.fillRect(0.7, shY + 2.7, 1.9, 4.0);
-    g.fillStyle = C.jer; g.fillRect(-1.95, shY + 3.6, 0.6, 2.2); g.fillRect(1.35, shY + 3.6, 0.6, 2.2);
-  } else { g.fillStyle = C.hel; g.fillRect(-1.7, shY + 1.8, 1.2, 3.2); g.fillRect(0.5, shY + 1.8, 1.2, 3.2); } // small chest number
+    g.fillStyle = C.jerD; g.fillRect(-2.9, shY + 0.7, 5.8, 0.9);
+    g.fillStyle = C.ol; g.fillRect(-3.0, shY + 1.8, 2.6, 3.4); g.fillRect(0.4, shY + 1.8, 2.6, 3.4);
+    g.fillStyle = C.hel; g.fillRect(-2.6, shY + 2.05, 1.9, 2.9); g.fillRect(0.7, shY + 2.05, 1.9, 2.9);
+    g.fillStyle = C.jer; g.fillRect(-1.95, shY + 2.7, 0.6, 1.6); g.fillRect(1.35, shY + 2.7, 0.6, 1.6);
+  } else { g.fillStyle = C.hel; g.fillRect(-1.7, shY + 1.4, 1.2, 2.6); g.fillRect(0.5, shY + 1.4, 1.2, 2.6); } // small chest number
   // shoulder pads
   g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, shY + 0.4, 6, 2.6, 0, 0, 7); g.fill();
   g.fillStyle = C.jer; g.beginPath(); g.ellipse(0, shY + 0.4, 5.3, 2, 0, 0, 7); g.fill();
   g.fillStyle = C.jerL; g.beginPath(); g.ellipse(-2, shY - 0.2, 2.2, 0.7, 0, 0, 7); g.fill();
   arm(-4.7, ph, false); arm(4.7, ph + Math.PI, carry && !back);
-  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 4.1, 2.3, 1.75, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 4.1, 1.7, 1.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.9, 1, 0.4); }
+  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.3, 1.75, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 1.7, 1.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
   if (C.ref) { // cap and face
     figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, FIG_SKIN);
     g.fillStyle = C.hel; g.fillRect(-2.6, headY - 2.4, 5.2, 2); g.fillRect(-1.6, headY - 0.6, 3.2, 0.7);
     g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.6, 0.7, 0.8); g.fillRect(0.4, headY + 0.6, 0.7, 0.8); return;
   }
-  figDot(g, [0, headY], 3.5, C.ol); figDot(g, [0, headY], 2.85, C.hel);
+  figDot(g, [0, headY], 3.3, C.ol); figDot(g, [0, headY], 2.7, C.hel);
   if (!back) { // the face behind the facemask
     g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, headY + 1.1, 2.3, 2.0, 0, 0, 7); g.fill();
     g.fillStyle = FIG_SKIN; g.beginPath(); g.ellipse(0, headY + 1.1, 1.75, 1.5, 0, 0, 7); g.fill();

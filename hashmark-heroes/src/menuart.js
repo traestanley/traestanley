@@ -93,6 +93,6 @@ function drawTitleArt(cv) {
   // two players flanking the menu
   const sc = Math.max(3.2, Math.min(6.5, H / 120));
   g.imageSmoothingEnabled = true;
-  drawPup(g, 'spikeUp', '#1d4fa8', '#f4d03f', W * 0.15, H * 0.72, sc, 0, false, 4, true);
-  drawPup(g, 'run1', '#c0392b', '#f2f2f2', W * 0.85, H * 0.74, sc, 0, true, 4, true);
+  drawPup(g, 'spikeUp', '#1d4fa8', '#f4d03f', W * 0.15, H * 0.72 + 3.4 * sc, 0, false, 4, true);
+  drawPup(g, 'run1', '#c0392b', '#f2f2f2', W * 0.85, H * 0.74 + 3.4 * sc, 0, true, 4, true);
 }

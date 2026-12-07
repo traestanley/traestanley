@@ -127,7 +127,7 @@ Object.assign(Renderer.prototype, {
     }
     const FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
     if (f & 2) { // knocked down: lying on his back
-      g.save(); g.translate(face > 0 ? -12 * FK : 12 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
+      g.save(); g.translate(face > 0 ? -9 * FK : 9 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
       g.drawImage(figSprite(T.c1, T.c2, 'side', 's', false, face), dx, dy, FW2, FH2); g.restore(); return;
     }
     // leaping for a pass (B), or celebrating a touchdown: arms up, off the ground
@@ -149,7 +149,7 @@ Object.assign(Renderer.prototype, {
     const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face);
     if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face), dx, dy, FW2, FH2); g.restore(); }
     else g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
-    const top = -26 * FK;
+    const top = -20 * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
     if (mine || other) {
       const col = mine ? '#ffe14d' : '#ff5a8a', y = top - 10;
