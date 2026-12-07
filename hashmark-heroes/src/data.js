@@ -69,7 +69,7 @@ function salaryFor(p) { const o = ovr(p); return Math.max(1, Math.round((o * o) 
 let PID = 1;
 // speed by position, relative to a player's overall quality: backs and receivers are the burners,
 // quarterbacks vary (a few scramblers), linemen are slowest
-const SPD_OFS = { QB: -5, RB: 13, WR: 10, TE: -4, OL: -22, DL: -5, LB: 4, CB: 9, S: 6 };
+const SPD_OFS = { QB: -5, RB: 11, WR: 10, TE: -4, OL: -22, DL: -5, LB: 4, CB: 9, S: 6 };
 function makePlayer(pos, q, age) {
   const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0 };
   const w = POS_ATTR[pos];

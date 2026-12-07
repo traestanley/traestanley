@@ -523,7 +523,8 @@ ACT.host = () => {
     else if (m.t === 'peer' && !m.on) { ui.lobby.friend = false; if (game && !game.over) { toast('Your friend disconnected'); } if (cur === lobbyScreen) rerender(); }
     else if (game && m.t === 'in') { const I = game.inputs[1]; I.ax = m.ax; I.ay = m.ay; }
     else if (game && m.t === 'btn') { const I = game.inputs[1]; if (m.b === 'a') I.ap++; else I.bp++; }
-    else if (game && m.t === 'tap') { game.inputs[1].tap = m.i; }
+    else if (game && m.t === 'tap') { game.inputs[1].tap = m.i; game.inputs[1].tapLob = m.lob !== false; }
+    else if (game && m.t === 'ah') { game.inputs[1].a = !!m.v; }
     else if (game && m.t === 'pick') { game.submitPick(1, m.pick); }
   });
   show(lobbyScreen);
@@ -566,7 +567,7 @@ function startGuest() {
 
 // ---------------- match runner ----------------
 let matchOpts = null, loopOn = false, lastT = 0, acc = 0, lastNetSend = 0, endTimer = 0;
-const local = { ax: 0, ay: 0, ap: 0, bp: 0, tap: -1, keys: {} };
+const local = { ax: 0, ay: 0, ap: 0, bp: 0, tap: -1, tapLob: true, a: false, keys: {} };
 function enterStage() {
   Sound.setMode('game');
   screenEl.hidden = true; stageEl.classList.add('live'); callEl.hidden = true; callEl.dataset.key = ''; paused = false; $('#pause').hidden = true;
@@ -587,7 +588,7 @@ function frame(now) {
     if (!paused) {
       acc += dt;
       while (acc >= 1 / 60) {
-        const I = game.inputs[myIdx]; I.ax = local.ax; I.ay = local.ay; I.ap += local.ap; I.bp += local.bp; if (local.tap >= 0) I.tap = local.tap;
+        const I = game.inputs[myIdx]; I.ax = local.ax; I.ay = local.ay; I.a = local.a; I.ap += local.ap; I.bp += local.bp; if (local.tap >= 0) { I.tap = local.tap; I.tapLob = local.tapLob; }
         local.ap = 0; local.bp = 0; local.tap = -1;
         game.update(1 / 60); acc -= 1 / 60;
       }
@@ -600,9 +601,10 @@ function frame(now) {
     if (snap && snap.fx) { if (guest.fxSeen == null) guest.fxSeen = snap.fx.length ? snap.fx[snap.fx.length - 1][0] : 0; for (const [id, n] of snap.fx) if (id > guest.fxSeen) { guest.fxSeen = id; Sound.play(n); } }
     const st = Math.round(local.ax * 20) + ',' + Math.round(local.ay * 20);
     if (net && st !== guest.lastIn && now - guest.lastSend > 33) { net.send({ t: 'in', ax: local.ax, ay: local.ay }); guest.lastIn = st; guest.lastSend = now; }
+    if (local.a !== guest.lastA) { guest.lastA = local.a; net && net.send({ t: 'ah', v: local.a }); }
     for (; local.ap > 0; local.ap--) net && net.send({ t: 'btn', b: 'a' });
     for (; local.bp > 0; local.bp--) net && net.send({ t: 'btn', b: 'b' });
-    if (local.tap >= 0) { net && net.send({ t: 'tap', i: local.tap }); local.tap = -1; }
+    if (local.tap >= 0) { net && net.send({ t: 'tap', i: local.tap, lob: local.tapLob }); local.tap = -1; }
   }
   Sound.setLevel(snap && (snap.ph === 'live' || snap.ph === 'kick') ? 0.3 : 1);
   R.draw(snap, myIdx, dt);
@@ -654,12 +656,12 @@ addEventListener('keydown', e => {
   if (!stageEl.classList.contains('live')) return;
   if (KEYMAP[e.code]) { local.keys[KEYMAP[e.code]] = true; keyAxes(); e.preventDefault(); return; }
   if (e.repeat) return;
-  if (['KeyZ', 'Space', 'KeyJ', 'Enter'].includes(e.code)) { local.ap++; e.preventDefault(); }
+  if (['KeyZ', 'Space', 'KeyJ', 'Enter'].includes(e.code)) { local.ap++; local.a = true; e.preventDefault(); }
   else if (['KeyX', 'KeyK', 'ShiftLeft'].includes(e.code)) { local.bp++; e.preventDefault(); }
   else if (/^Digit[1-8]$/.test(e.code) && !callEl.hidden && callEl.querySelector('.grid8')) submitCall({ slot: +e.code.slice(5) - 1 });
   else if (e.code === 'Escape' || e.code === 'KeyP') ACT.pause();
 });
-addEventListener('keyup', e => { if (KEYMAP[e.code]) { local.keys[KEYMAP[e.code]] = false; keyAxes(); } });
+addEventListener('keyup', e => { if (KEYMAP[e.code]) { local.keys[KEYMAP[e.code]] = false; keyAxes(); } if (['KeyZ', 'Space', 'KeyJ', 'Enter'].includes(e.code)) local.a = false; });
 // touch: floating joystick on the left, A/B on the right, tap a receiver to throw
 const joy = $('#joy'), knob = $('#knob'); let joyId = null, joyO = null;
 stageEl.addEventListener('pointerdown', e => {
@@ -678,8 +680,11 @@ stageEl.addEventListener('pointerdown', e => {
   const [wx, wy] = R.toWorld(px, py); let best = -1, bd = 2.3;
   if (snap.ph !== 'live') return;
   snap.a.forEach((a, i) => { if (a[4] & 64) { const d = Math.hypot(a[0] - wx, a[1] - 1.0 - wy); if (d < bd) { bd = d; best = i; } } });
-  if (best >= 0) local.tap = best;
+  if (best >= 0) tapRec = { i: best, t: performance.now(), id: e.pointerId };
 });
+let tapRec = null;
+const tapRelease = e => { if (!tapRec || e.pointerId !== tapRec.id) return; local.tap = tapRec.i; local.tapLob = performance.now() - tapRec.t < 180; tapRec = null; };
+stageEl.addEventListener('pointerup', tapRelease); stageEl.addEventListener('pointercancel', tapRelease);
 stageEl.addEventListener('pointermove', e => {
   if (e.pointerId !== joyId) return;
   const dx = e.clientX - joyO[0], dy = e.clientY - joyO[1], m = Math.hypot(dx, dy), R0 = 44, k = Math.min(1, m / R0);
@@ -688,7 +693,8 @@ stageEl.addEventListener('pointermove', e => {
 });
 const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; joy.hidden = true; local.ax = 0; local.ay = 0; keyAxes(); };
 stageEl.addEventListener('pointerup', joyEnd); stageEl.addEventListener('pointercancel', joyEnd);
-for (const [id, k] of [['#btnA', 'ap'], ['#btnB', 'bp']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sound.init(); local[k]++; $(id).classList.add('hit'); setTimeout(() => $(id).classList.remove('hit'), 90); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#btnA').addEventListener(ev, () => { local.a = false; });
+for (const [id, k] of [['#btnA', 'ap'], ['#btnB', 'bp']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sound.init(); local[k]++; if (k === 'ap') local.a = true; $(id).classList.add('hit'); setTimeout(() => $(id).classList.remove('hit'), 90); });
 function updateButtons(s) {
   if (!s) return; const offense = s.pos === myIdx;
   const passing = s.a.some(a => a[4] & 64);
@@ -710,7 +716,7 @@ function updateHint(s, offense, passing, mineHasBall) {
   else if (km) h = km.ty === 'fg' || km.ty === 'pat' ? `Mash <b>${A}</b> to block the kick` : km.ty === 'punt' ? (km.fc ? 'Fair catch called' : `<b>${B}</b> calls a fair catch`) : 'Get ready to return the kick';
   else if (s.ph === 'pre' && offense) h = s.pk === 'pass' ? `<b>${B}</b> picks your receiver · <b>${A}</b> snaps the ball` : `<b>${A}</b> snaps the ball`;
   else if (s.ph === 'pre') h = `<b>${B}</b> switch defender · move him with ${stick} before the snap`;
-  else if (s.ph === 'live' && offense && passing) h = `<b>${B}</b> next receiver · <b>${A}</b> throw to the yellow ring${touch ? ' · or tap a receiver' : ''}`;
+  else if (s.ph === 'live' && offense && passing) h = `<b>${B}</b> next receiver · tap <b>${A}</b> to lob, hold <b>${A}</b> to fire a dart${touch ? ' · or touch a receiver' : ''}`;
   else if (s.ph === 'live' && mineHasBall) h = `Steer with ${stick} · mash <b>${A}</b> to break tackles`;
   else if (s.ph === 'live' && !offense) h = `Move to take over your defender · <b>${B}</b> switch · <b>${A}</b> dive`;
   const el = $('#hintbar');

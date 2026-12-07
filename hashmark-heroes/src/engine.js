@@ -5,7 +5,7 @@ for (let i = 1; i <= 11; i++) { POSCODE['C' + i] = 25 + i; POSCODE['R' + i] = 36
 const ELIG = ['RB', 'WR1', 'WR2', 'TE', 'WR3'];
 const DLS = ['DL1', 'DL2', 'DL3', 'DL4'], OLS = ['OL1', 'OL2', 'OL3', 'OL4', 'OL5'];
 const DIFF_GUESS = { rookie: 0.07, pro: 0.15, legend: 0.25 };
-function newInput() { return { ax: 0, ay: 0, a: false, b: false, ap: 0, bp: 0, tap: -1 }; }
+function newInput() { return { ax: 0, ay: 0, a: false, b: false, ap: 0, bp: 0, tap: -1, tapLob: false }; }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 class Game {
@@ -240,8 +240,9 @@ class Game {
       const inp = this.inputs[t];
       if (t === o && P.carrier.k === 'QB' && P.carrier.off && !P.thrown && P.play.kind === 'pass' && !P.crossed && this.ball.s === 0) {
         if (inp.bp) { this.target[t] = (this.target[t] + inp.bp) % ELIG.length; this.sfx('tick'); }
-        if (inp.tap >= 0 && P.t > 0.2) { const el = this.eligibles(); const i = el.indexOf(A[inp.tap]); if (i >= 0) { this.target[t] = i; this.throwTo(el[i]); } }
-        else if (inp.ap && P.t > 0.35) this.throwTo(this.eligibles()[this.target[t]]);
+        if (inp.tap >= 0 && P.t > 0.2) { const el = this.eligibles(); const i = el.indexOf(A[inp.tap]); if (i >= 0) { this.target[t] = i; this.throwTo(el[i], inp.tapLob); } }
+        else if (inp.ap && P.t > 0.35 && P.aHold == null) { if (!inp.a) this.throwTo(this.eligibles()[this.target[t]], true); else P.aHold = P.t; } // quick tap: lob
+        else if (P.aHold != null && (!inp.a || P.t - P.aHold > 0.45)) { this.throwTo(this.eligibles()[this.target[t]], P.t - P.aHold < 0.16); P.aHold = null; } // held: dart
       } else if (t === d && this.ball.s !== 2 && !(P.carrier.team === d)) {
         if (inp.bp) { // switch to defender closest to the ball
           let best = null, bd = 1e9; for (const a of A) if (!a.off) { const dd = Math.hypot(a.x - this.ball.x, a.y - this.ball.y); if (dd < bd) { bd = dd; best = a; } }
@@ -249,7 +250,7 @@ class Game {
         }
         const me = this.get(this.userDef[t]);
         if (inp.ap && me) {
-          if (me.eng) { me.shed -= 0.3 * inp.ap; }
+          if (me.eng) { me.shed -= 0.6 * inp.ap; }
           else if (me.dive <= 0 && me.down <= 0) { me.dive = 0.38; this.sfx('tick'); }
         }
       }
@@ -288,7 +289,7 @@ class Game {
     else if (B.s === 1) {
       B.t += dt; const f = Math.min(1, B.t / B.T);
       B.x = B.fx + (B.lx - B.fx) * f; B.y = B.fy + (B.ly - B.fy) * f; B.z = 0.8 + Math.sin(f * Math.PI) * B.h;
-      if (f >= 1) this.resolveCatch();
+      if (f >= 1) this.resolveCatch(); else this.checkLane();
     }
     if (P.ended) return;
     this.handoff();
@@ -302,7 +303,7 @@ class Game {
       if (a.down > 0) { a.vx *= 0.8; a.vy *= 0.8; }
       else {
         let dx = a.tx - a.x, dy = a.ty - a.y, dd = Math.hypot(dx, dy);
-        let sp = this.speed(a) * a.mult; if (a.eng) sp *= 0.15; if (a.dive > 0) sp *= 1.55;
+        let sp = this.speed(a) * a.mult; if (a.eng) sp *= 0.15; if (a.dive > 0) sp *= 1.75;
         const arrive = Math.min(1, dd / 0.6);
         const dvx = dd > 0.05 ? dx / dd * sp * arrive : 0, dvy = dd > 0.05 ? dy / dd * sp * arrive * 1.2 : 0; // cross-field moves are a little quicker
         const k = Math.min(1, dt * (a.dive > 0 ? 14 : 8));
@@ -326,20 +327,39 @@ class Game {
       P.handed = true; P.handT = P.t; P.carrier = rb; this.sfx('tick');
     }
   }
-  throwTo(r) {
+  throwTo(r, lob) {
     const P = this.play, qb = P.carrier; if (P.thrown || !r) return;
-    const thr = qb.p.thr, bs = 19 + thr * 0.07;
+    if (lob === undefined) lob = this.cpuLob(qb, r);
+    const thr = qb.p.thr, bs = (19 + thr * 0.07) * (lob ? 0.74 : 1.12);
     let lx = r.x, ly = r.y, T = 0;
     for (let i = 0; i < 3; i++) { T = Math.hypot(lx - qb.x, ly - qb.y) / bs + 0.12; lx = r.x + r.vx * T; ly = r.y + r.vy * T; }
     // accuracy: rating, distance, pressure
     let pressure = 0; for (const a of this.actors) if (!a.off && dist(a, qb) < 2.2) pressure++;
-    const err = ((100 - thr) / 100) * (0.6 + Math.hypot(lx - qb.x, ly - qb.y) * 0.035) + pressure * 0.7 + (Math.hypot(qb.vx, qb.vy) > 3 ? 0.5 : 0);
+    const err = (((100 - thr) / 100) * (0.6 + Math.hypot(lx - qb.x, ly - qb.y) * 0.035) + pressure * 0.7 + (Math.hypot(qb.vx, qb.vy) > 3 ? 0.5 : 0)) * (lob ? 1.12 : 0.92);
     const ang = rng() * Math.PI * 2, mag = Math.abs(rng.norm(0, err));
     lx += Math.cos(ang) * mag; ly += Math.sin(ang) * mag;
-    const B = this.ball; Object.assign(B, { s: 1, fx: qb.x, fy: qb.y, lx, ly, t: 0, T, h: Math.min(6, T * 3.2), tgt: r });
+    const d = Math.hypot(lx - qb.x, ly - qb.y), h = lob ? 2.2 + d * 0.2 : 0.7 + d * 0.085; // a 50-yard lob peaks about 12 yards up
+    const B = this.ball; Object.assign(B, { s: 1, fx: qb.x, fy: qb.y, lx, ly, t: 0, T, h, lob: !!lob, tipped: {}, tgt: r });
     P.thrown = true; P.throwSpotX = qb.x; P.carrier = r; P.intended = r;
     this.stat(qb, 'pa', 1);
     this.sfx('throw');
+  }
+  cpuLob(qb, r) { // the CPU floats it over the top on deep balls with a defender trailing, otherwise fires it in
+    const d = Math.hypot(r.x - qb.x, r.y - qb.y); if (d < 16) return false;
+    let trail = false; for (const a of this.actors) if (!a.off && dist(a, r) < 3 && a.x < r.x + 1) trail = true;
+    return d > 30 || trail;
+  }
+  // a dart can be tipped or picked by a defender standing in the throwing lane
+  checkLane() {
+    const B = this.ball, P = this.play; if (B.s !== 1 || B.lob) return;
+    const f = B.t / B.T; if (f < 0.12 || f > 0.82 || B.z > 2.6) return;
+    for (const a of this.actors) {
+      if (a.off || a.down > 0 || a.eng || B.tipped[a.k] || dist(a, B) > 0.7) continue;
+      B.tipped[a.k] = true;
+      const x = rng(), pInt = 0.06 + a.p.cov * 0.001, pTip = 0.2;
+      if (x < pInt) { B.lx = a.x; B.ly = a.y; B.s = 0; P.carrier = a; P.intBy = a; a.face = -1; this.stat(P.passer, 'pint', 1); this.stat(a, 'int', 1); this.sfx('int'); for (const t of [0, 1]) if (t !== this.poss) this.userDef[t] = a.k; this.setMsg('INTERCEPTED!', '', 1.2); return; }
+      if (x < pInt + pTip) { this.sfx('bump'); return this.endPlay({ type: 'inc' }); }
+    }
   }
   resolveCatch() {
     const P = this.play, B = this.ball, pt = { x: B.lx, y: B.ly };
@@ -351,11 +371,11 @@ class Game {
     if (pt.y < 0 || pt.y > FW || pt.x > 110) return this.endPlay({ type: 'inc' });
     let outcome = 'inc';
     if (dr <= 1.6) {
-      const base = clamp(0.52 + r.p.hnd * 0.0045 - (dr > 0.9 ? 0.18 : 0) - (this.weather === 'rain' ? 0.07 : 0), 0.3, 0.97);
-      if (dd < 1.4) {
-        const pInt = clamp(0.1 + (df.p.cov - r.p.hnd) * 0.004 + (P.match ? 0.1 : 0), 0.04, 0.35);
-        const pBrk = clamp(0.24 + (df.p.cov - r.p.hnd) * 0.004 + (P.match ? 0.08 : 0), 0.08, 0.5);
-        const x = rng(); outcome = x < pInt ? 'int' : x < pInt + pBrk ? 'inc' : rng() < base * 0.92 ? 'catch' : 'inc';
+      const base = clamp(0.6 + r.p.hnd * 0.0045 - (dr > 0.9 ? 0.18 : 0) - (this.weather === 'rain' ? 0.07 : 0), 0.3, 0.97);
+      if (dd < 1.1) {
+        const pInt = clamp(0.07 + (df.p.cov - r.p.hnd) * 0.004 + (P.match ? 0.1 : 0), 0.03, 0.3);
+        const pBrk = clamp(0.13 + (df.p.cov - r.p.hnd) * 0.004 + (P.match ? 0.08 : 0), 0.08, 0.5);
+        const x = rng(); outcome = x < pInt ? 'int' : x < pInt + pBrk ? 'inc' : rng() < base ? 'catch' : 'inc';
       } else outcome = rng() < base ? 'catch' : 'inc';
     } else if (dd < 1.3) outcome = rng() < 0.3 + df.p.cov * 0.002 ? 'int' : 'inc';
     if (outcome === 'catch') {
@@ -379,11 +399,12 @@ class Game {
     const mashes = c.mash.filter(t => t > P.t - 1).length;
     for (const a of this.actors) {
       if (a.off === offCar || a.down > 0 || a.eng) continue;
-      const r = a.dive > 0 ? 1.3 : 0.95; if (dist(a, c) > r) continue;
+      const r = a.dive > 0 ? 1.8 : 0.95; if (dist(a, c) > r) continue;
       a.tkT = (a.tkT || 0) - dt; if (a.tkT > 0) continue; a.tkT = 0.18;
       const sackish = c.k === 'QB' && !P.thrown && offCar && c.x < P.los;
       let p = 0.71 + (a.p.tkl - c.p.str) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? (P.match ? 0.2 : -0.05) : 0);
       if (!offCar) p += 0.15;
+      if (sackish && a.dive > 0) p = Math.max(p, 0.8);
       if (rng() < clamp(p, 0.1, 0.96)) {
         this.stat(a, 'tk', 1);
         if (sackish) { this.stat(a, 'sk', 1); return this.endPlay({ type: 'sack', spot: c.x, by: a }); }
@@ -410,7 +431,7 @@ class Game {
         if (mine && dfn !== mine) continue;
         if (dist(b, dfn) < 1.15) {
           const ratio = (b.p.blk * 1.1) / (dfn.p.str * 0.6 + dfn.p.spd * 0.4);
-          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? 0.95 : P.ret ? 0.7 : 1);
+          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? 0.5 : P.ret ? 0.7 : 1);
           b.eng = dfn; dfn.eng = b; break;
         }
       }
@@ -453,13 +474,14 @@ class Game {
     const W = a.route.w;
     if (a.wi < W.length) {
       const w = W[a.wi], tx = a.x0 + w[0], ty = a.y0 + w[1] * a.sgn;
-      a.tx = tx; a.ty = ty; if (Math.hypot(tx - a.x, ty - a.y) < 0.7) a.wi++;
+      a.tx = Math.min(tx, 108.6); a.ty = ty; if (Math.hypot(a.tx - a.x, ty - a.y) < 0.7) a.wi++; // never run out the back of the end zone
       if (a.k === 'RB' && this.play.play.pa && this.play.t < 0.5) { a.tx = this.play.los; a.ty = a.y0; }
     } else if (a.route.cont) {
       const p0 = W.length > 1 ? W[W.length - 2] : [0, 0], p1 = W[W.length - 1];
       const dx = p1[0] - p0[0], dy = (p1[1] - p0[1]) * a.sgn, dd = Math.hypot(dx, dy) || 1;
-      a.tx = a.x + dx / dd * 3; a.ty = a.y + dy / dd * 3;
+      a.tx = Math.min(108.6, a.x + dx / dd * 3); a.ty = a.y + dy / dd * 3;
       if (a.ty < 2 || a.ty > FW - 2) a.ty = a.y;
+      if (a.x > 106.5) a.ty = a.y + (a.y < this.play.cy ? -1.5 : 1.5); // drift along the back line looking for space
     } else { // settle and find a little space
       let nx = 0, ny = 0; for (const d of this.actors) if (!d.off) { const dd = dist(a, d); if (dd < 4) { nx += (a.x - d.x) / (dd + 0.1); ny += (a.y - d.y) / (dd + 0.1); } }
       a.tx = a.x + clamp(ny, -1, 1) * 0 + 0; a.ty = clamp(a.y + clamp(ny, -1.5, 1.5), 2, FW - 2); a.mult = 0.35;
@@ -507,7 +529,7 @@ class Game {
     for (const d of this.actors) {
       if (d.off === a.off || d.down > 0) continue;
       const dx = a.x - d.x, dy = a.y - d.y, dd = Math.hypot(dx, dy);
-      if (dd < 5 && (d.x > a.x - 1 || !a.off)) { const w = (5 - dd) / 5; fy += (dy / (dd + 0.01)) * w * 1.15; fx -= w * 0.15; }
+      if (dd < 5 && (d.x > a.x - 1 || !a.off)) { const w = (5 - dd) / 5; fy += (dy / (dd + 0.01)) * w * 1.3; fx -= w * 0.22; }
     }
     if (!a.off) fx = -1; // INT return heads the other way
     if (a.y < 4) fy += 0.8; if (a.y > FW - 4) fy -= 0.8;
@@ -554,7 +576,7 @@ class Game {
     if (play.kind === 'run' && !P.handed && !P.match && !DLS.includes(a.k)) { // read step: linebackers and DBs fill toward the hole
       a.tx = P.los + (a.k.startsWith('LB') ? 3.5 : 7); a.ty = a.y + (P.holeY - a.y) * 0.3; a.mult = 0.35; return;
     }
-    if (runnerLoose || (play.kind === 'run' && !P.handed)) { this.pursue(a, c, 0.85); if (a.x > c.x + 4) a.mult = 1.05; return; } // take good angles, deep help comes downhill
+    if (runnerLoose || (play.kind === 'run' && !P.handed)) { this.pursue(a, c, 0.85); if (a.x > c.x + 4) a.mult = 1.05; return; } // take good angles, deep help comes downhill // take good angles, deep help comes downhill
     // pass play, ball held by QB
     const qb = this.get('QB');
     if (DLS.includes(a.k)) { this.pursue(a, qb, 0.0); if (!P.match) a.mult = 0.9; return; }

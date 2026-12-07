@@ -65,8 +65,10 @@ class Renderer {
     if (bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) {
       const [sx, sy] = this.toScreen(b0, b1);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(sx, sy + 1, 3, 1.2, 0, 0, 7); g.fill();
-      const bk = 1 + Math.min(1.5, bz / 7), by = sy - Math.round(bz * S * 0.7); // a high kick looks closer
-      drawFootball(g, sx, by, bk, bs === 1 && Math.floor(performance.now() / 70) % 2);
+      const bk = 1 + Math.min(1.3, bz / 9), by = sy - Math.round(bz * S * 0.7); // a high ball looks closer
+      if (bs === 1 && snap.km) { // kicks tumble end over end
+        g.save(); g.translate(sx, by); g.rotate(performance.now() / 1000 * 13); drawFootball(g, 0, 0, bk, false); g.restore();
+      } else drawFootball(g, sx, by, bk, bs === 1 && Math.floor(performance.now() / 70) % 2); // passes spiral
     }
     this.drawWeather(dt);
     this.drawHUD(snap);
