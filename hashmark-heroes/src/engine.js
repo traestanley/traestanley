@@ -294,7 +294,8 @@ class Game {
     if (P.ended) return;
     this.handoff();
     this.checkCarrier(dt);
-    if (P.t > 14) this.endPlay({ type: 'tackle', spot: P.carrier.x });
+    // safety valve for a play that never ends; an interception return is still the defense's ball
+    if (P.t > 25) this.endPlay(P.carrier.off ? { type: 'tackle', spot: P.carrier.x } : { type: 'intend', spot: P.carrier.x });
   }
 
   move(dt) {
