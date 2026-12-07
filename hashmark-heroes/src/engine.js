@@ -430,8 +430,11 @@ class Game {
         if (dfn.off || dfn.eng || dfn.noBlock || dfn.shedCD > 0 || dfn.down > 0 || dfn === P.carrier) continue;
         if (mine && dfn !== mine) continue;
         if (dist(b, dfn) < 1.15) {
+          // on runs the line holds its blocks; linebackers often slip a block and shed quickly to fill the hole
+          const lb = P.play.kind === 'run' && dfn.k.startsWith('LB');
+          if (lb && rng() < 0.3) { dfn.shedCD = 0.6; continue; }
           const ratio = (b.p.blk * 1.1) / (dfn.p.str * 0.6 + dfn.p.spd * 0.4);
-          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? 0.5 : P.ret ? 0.7 : 1);
+          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? (lb ? 0.4 : DLS.includes(dfn.k) ? 0.95 : 0.6) : P.ret ? 0.7 : 1);
           b.eng = dfn; dfn.eng = b; break;
         }
       }
