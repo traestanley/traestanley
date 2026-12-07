@@ -216,7 +216,7 @@ const WONST=['Booked','In production','Delivered'];
 const FMTS=['Single video','Package','Yearly plan'];
 const STEPS=[['scope','Scope signed and deposit in'],['brief','Brief or script approved'],['shoot','Shoot'],['cut','First cut sent'],['feedback','Client feedback in'],['revisions','Revisions done'],['final','Final delivered'],['invoice','Invoice sent'],['paid','Client paid']];
 const PROD=['Booked','In production'];const BIG=25000;
-let S={salary:75000,target:125000,weekly:10},pf='Active';
+let S={salary:75000,target:125000,weekly:10},pf='Active';const pkeep=new Set();
 const pactive=p=>!['Won','Not now'].includes(p.stage);
 const rateOf=d=>d.rate!=null&&d.rate!==''?+d.rate:(d.kind==='continuing'?3:10);
 let db=null,mcp=null,loaded=false,ftype='All',undoFn=null;
@@ -353,7 +353,7 @@ function renderProspects(){
   for(const[k,v]of[['#setSalary',S.salary],['#setTarget',S.target],['#setWeekly',S.weekly]])if(document.activeElement!==$(k))$(k).value=v??'';
   const cnt=f=>[...P.values()].filter(f).length;
   $('#pfilt').innerHTML=['Active',...PSTAGES,'All'].map(t=>`<button class="${t===pf?'on':''}" data-pf="${t}">${t} ${cnt(p=>t==='All'||(t==='Active'?pactive(p):p.stage===t))}</button>`).join('');
-  const L=[...P].filter(([,p])=>pf==='All'||(pf==='Active'?pactive(p):p.stage===pf)).sort((a,b)=>(a[1].nextDate||'9999').localeCompare(b[1].nextDate||'9999')||String(a[1].company).localeCompare(String(b[1].company)));
+  const L=[...P].filter(([id,p])=>pkeep.has(id)||pf==='All'||(pf==='Active'?pactive(p):p.stage===pf)).sort((a,b)=>(a[1].nextDate||'9999').localeCompare(b[1].nextDate||'9999')||String(a[1].company).localeCompare(String(b[1].company)));
   const t=today();
   $('#plist').innerHTML=L.map(([id,p])=>{const late=pactive(p)&&p.nextDate&&p.nextDate<=t;
     return `<div class="pc"><div class="pch"><h3 data-p="${esc(id)}">${esc(p.company||'Untitled')}</h3><span class="chip">${esc(p.stage)}</span>${p.vertical?`<span class="chip">${esc(p.vertical)}</span>`:''}</div>
@@ -529,7 +529,9 @@ function setPStatus(id,i,v){
   if(v==='conn'){if(p.stage==='To contact')patch.stage='Reached out';if(!p.nextDate||p.nextDate<=today()){patch.nextDate=plus(7);patch.nextAction='See who accepted your LinkedIn requests'}}
   if(v==='acc'){if(p.stage==='To contact')patch.stage='Reached out';patch.nextDate=today();patch.nextAction=`Message ${String(x.name||'them').replace(/,.*$/,'')} on LinkedIn now that you're connected`}
   if(v==='replied'||v==='meeting'){if(['To contact','Reached out'].includes(p.stage))patch.stage='Talking';if(v==='replied'){patch.nextDate=today();patch.nextAction=`Answer ${x.name} and ask for a 15-minute call`}}
+  if(patch.stage)pkeep.add(id);
   put('prospects',id,patch,true);
+  if(patch.stage&&pf!=='All'&&pf!=='Active'&&pf!==patch.stage){toast(`${p.company} moved to "${patch.stage}". It stays here until you switch filters.`);return}
   toast(v==='conn'?'Connection request logged. If they haven\'t accepted in a week, Today will suggest InMail.':v==='acc'?'Connected! Send them a short message while it\'s fresh.':v==='sent'?'Marked sent. Follow-up set for a week from now.':v==='replied'?'They replied! Reply today: it\'s on your call sheet.':'Updated');
 }
 function wonForm(id){
@@ -753,7 +755,7 @@ document.addEventListener('click',e=>{
   if(dd.pdone){const p=P.get(dd.pdone);if(!p)return;put('prospects',dd.pdone,{nextDate:'',log:logEntry(p,'Done: '+(p.nextAction||'next step'))},true);prospectForm(dd.pdone);toast('Nice. Now set the next step.');return}
   if(dd.psnz){put('prospects',dd.psnz,{nextDate:plus(7)},true);toast('Snoozed one week');return}
   if(dd.pwon){wonForm(dd.pwon);return}
-  if(dd.pf){pf=dd.pf;renderProspects();return}
+  if(dd.pf){pf=dd.pf;pkeep.clear();renderProspects();return}
   if(dd.copy||dd.pmail){const[id,i]=(dd.copy||dd.pmail).split('|');const p=P.get(id);const x=p?.people?.[+i];if(!x)return;
     if(dd.copy){const n=x.note;const fb=()=>openM(`<h2>Note for ${esc(x.name)}</h2><textarea id="cpT" readonly style="min-height:160px">${esc(n)}</textarea><p class="note">Select all and copy, then paste into LinkedIn.</p><div class="mfoot"><span></span><button class="sm" id="cancel">Close</button></div>`)||($('#cancel').onclick=closeM,$('#cpT').select());
       try{navigator.clipboard.writeText(n).then(()=>toast('Note copied. Paste it into LinkedIn, then mark them Sent.'),fb)}catch(err){fb()}}
