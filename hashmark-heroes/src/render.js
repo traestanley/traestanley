@@ -65,14 +65,16 @@ class Renderer {
     if (bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) {
       const [sx, sy] = this.toScreen(b0, b1);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(sx, sy + 1, 3, 1.2, 0, 0, 7); g.fill();
-      const bk = 1 + Math.min(1.3, bz / 9), by = sy - Math.round(bz * S * 0.7); // a high ball looks closer
+      // a ball in the air is drawn at the players' hands (about chest high), and rises from there
+      const up = Math.max(0, bz - 0.8), hand = 25 * clamp((bz - 0.3) / 0.5, 0, 1), bk = 1 + Math.min(1.6, bz / 9);
+      const by = Math.max(HUD + 8, sy - Math.round(hand + 135 * (1 - Math.exp(-up / 16)))); // high balls ease off so they stay on screen
       if (bs === 1 && snap.km) { // kicks tumble end over end
         g.save(); g.translate(sx, by); g.rotate(performance.now() / 1000 * 13); drawFootball(g, 0, 0, bk, false); g.restore();
       } else drawFootball(g, sx, by, bk, bs === 1 && Math.floor(performance.now() / 70) % 2); // passes spiral
     }
     this.drawWeather(dt);
     this.drawHUD(snap);
-    if (snap.km) this.drawMeter(snap.km);
+    if (snap.km) { this.drawMeter(snap.km); if (snap.km.ty === 'ko' && !snap.km.ons && ['ready', 'meter'].includes(snap.km.st)) this.drawKickAim(snap); }
     let cutOn = false;
     if (snap.cut) { if (this.cutId !== snap.cut.id) { this.cutId = snap.cut.id; this.cutT = 0; } this.cutT += dt; cutOn = this.drawCut(snap.cut, snap, this.cutT); }
     if (snap.msg && !cutOn) this.banner(snap.msg.t, snap.msg.s);
@@ -93,6 +95,16 @@ class Renderer {
         g.stroke();
       }
     }
+  }
+  drawKickAim(snap) { // arrow from the tee toward where the kickoff is aimed
+    const g = this.g, [sx, sy] = this.toScreen(snap.b[0], snap.b[1]), dir = snap.dir || 1, side = snap.km.side || 0;
+    const ex = sx + dir * 70, ey = sy + side * 46 * (dir > 0 ? 1 : 1), ang = Math.atan2(ey - sy, ex - sx);
+    const t = (performance.now() / 600) % 1;
+    g.save(); g.lineCap = 'round';
+    for (const [w, c] of [[6, 'rgba(0,0,0,.45)'], [3, '#ffe14d']]) { g.strokeStyle = c; g.lineWidth = w; g.setLineDash([7, 6]); g.lineDashOffset = -t * 13; g.beginPath(); g.moveTo(sx + Math.cos(ang) * 14, sy + Math.sin(ang) * 14); g.lineTo(ex, ey); g.stroke(); }
+    g.setLineDash([]); g.fillStyle = '#ffe14d'; g.strokeStyle = '#141418'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(ex + Math.cos(ang) * 10, ey + Math.sin(ang) * 10); g.lineTo(ex + Math.cos(ang + 2.4) * 10, ey + Math.sin(ang + 2.4) * 10); g.lineTo(ex + Math.cos(ang - 2.4) * 10, ey + Math.sin(ang - 2.4) * 10); g.closePath(); g.stroke(); g.fill();
+    g.restore();
   }
   drawMeter(m) {
     if (!['meter', 'aim', 'go'].includes(m.st) || m.ons) return;
