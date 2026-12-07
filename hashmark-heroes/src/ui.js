@@ -227,9 +227,46 @@ const DIFFS = [['rookie', 'Rookie'], ['pro', 'Pro'], ['legend', 'Legend']];
 const QLENS = [[90, '1:30'], [150, '2:30'], [240, '4:00'], [300, '5:00'], [360, '6:00']];
 const ONOFF = [[0, 'Off'], [1, 'On']];
 const WEATHERS = [['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['random', 'Random']];
-function teamPicker(act, sel, teams) {
-  return `<div class="teams">${teams.map((t, i) => `<button class="team ${i === sel ? 'on' : ''}" style="--c1:${t.c1};--c2:${t.c2}" data-act="${act}" data-arg="${i}"><img src="${helmetURL(t)}" alt=""><b>${esc(t.ab)}</b><span title="${esc(t.city + ' ' + t.name)}">${esc(t.name)}</span><i>${teamOvr(t)}</i></button>`).join('')}</div>`;
+function teamPicker(act, sel, teams) { // tapping a team opens its card; "Pick this team" on the card selects it
+  ui.pickTeams = teams;
+  return `<div class="teams">${teams.map((t, i) => `<button class="team ${i === sel ? 'on' : ''}" style="--c1:${t.c1};--c2:${t.c2}" data-act="teamCard" data-arg="${act}|${i}"><img src="${helmetURL(t)}" alt=""><b>${esc(t.ab)}</b><span title="${esc(t.city + ' ' + t.name)}">${esc(t.name)}</span><i>${teamOvr(t)}</i></button>`).join('')}</div>`;
 }
+// ---------------- team and player cards ----------------
+const modalEl = document.createElement('div'); modalEl.id = 'modal'; modalEl.hidden = true; document.body.appendChild(modalEl);
+modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModal(); });
+function openModal(html) { modalEl.innerHTML = html; modalEl.hidden = false; modalEl.scrollTop = 0; }
+function closeModal() { modalEl.hidden = true; modalEl.innerHTML = ''; }
+ACT.closeModal = closeModal;
+const attrCol = v => v >= 80 ? '#4cd964' : v >= 65 ? '#ffd23f' : '#ff7a5a';
+function attrBars(p, long) {
+  return posAttrs(p.pos).map(k => `<div class="ab${long ? ' long' : ''}"><span title="${ATTR_NAME[k][1]}">${ATTR_NAME[k][long ? 1 : 0]}</span><i><b style="width:${p[k]}%;background:${attrCol(p[k])}"></b></i><em>${p[k]}</em></div>`).join('');
+}
+const playerTile = p => `<div class="pc"><div class="pch"><span class="num">#${p.num}</span><b>${fullName(p)}</b><span class="pos">${p.pos}</span><span class="ovr">${ovr(p)}</span></div>${attrBars(p)}</div>`;
+function teamCardHtml(t, pickAct, idx) {
+  const Lu = lineup(t), top = a => a.filter(p => !p.temp).sort((x, y) => ovr(y) - ovr(x)).slice(0, 3), r = teamRatings(t);
+  const off = top([...Lu.QB, ...Lu.RB, ...Lu.WR, ...Lu.TE, ...Lu.OL]), def = top([...Lu.DL, ...Lu.LB, ...Lu.CB, ...Lu.S]);
+  const rt = [['Passing', r.pass], ['Running', r.run], ['Pass rush', r.rush], ['Coverage', r.cover], ['Run defense', r.runD], ['Kicking', r.k]];
+  return `<div class="card"><div class="cardhead" style="--c1:${t.c1};--c2:${t.c2}"><img src="${helmetURL(t)}" alt=""><div><b>${esc(t.city + ' ' + t.name)}</b><span>Team overall</span></div><span class="tovr">${teamOvr(t)}</span></div>
+  <div class="trat">${rt.map(([l, v]) => `<span>${l} <b>${Math.round(v)}</b></span>`).join('')}</div>
+  <div class="cols2"><div><h4>Top offense</h4>${off.map(playerTile).join('')}</div><div><h4>Top defense</h4>${def.map(playerTile).join('')}</div></div>
+  <div class="row">${pickAct ? btn('cardPick', 'Pick this team', pickAct + '|' + idx, 'go') : ''}${btn('closeModal', 'Close', undefined, 'ghost')}</div></div>`;
+}
+ACT.teamCard = a => { const [act, i] = a.split('|'); const t = (ui.pickTeams || exhTeams())[+i]; if (t) openModal(teamCardHtml(t, act, i)); };
+ACT.cardPick = a => { const [act, i] = a.split('|'); closeModal(); if (ACT[act]) ACT[act](i); };
+function findPlayer(id) {
+  if (!L) return null;
+  for (const t of L.teams) { const p = pById(t, id); if (p) return [p, t]; }
+  const O = L.offseason; if (O) for (const p of [...(O.draft || []), ...(O.fa || [])]) if (p.id === id) return [p, null];
+  return null;
+}
+ACT.pCard = a => {
+  const f = findPlayer(+a); if (!f) return; const [p, t] = f, S = (L.phase === 'offseason' ? L.lastStats : L.stats) || {};
+  const head = t ? `style="--c1:${t.c1};--c2:${t.c2}"` : 'style="--c1:#2a2f3d;--c2:#fff"';
+  openModal(`<div class="card narrow"><div class="cardhead" ${head}>${t ? `<img src="${helmetURL(t)}" alt="">` : ''}<div><b>#${p.num || '–'} ${fullName(p)}</b><span>${p.pos} · ${p.age} years old · ${t ? esc(t.ab) : 'unsigned'} · $${p.sal}M · potential ${potGrade(p)}</span></div><span class="tovr">${ovr(p)}</span></div>
+  <div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
+  <div class="row">${btn('closeModal', 'Close', undefined, 'ghost')}</div></div>`);
+};
+const nameBtn = p => `<button class="linkbtn" data-act="pCard" data-arg="${p.id}">${fullName(p)}</button>`;
 function seg(act, opts, sel) { return `<div class="seg">${opts.map(([v, l]) => `<button class="${v == sel ? 'on' : ''}" data-act="${act}" data-arg="${v}">${l}</button>`).join('')}</div>`; }
 ACT.exhSetup = () => show(() => {
   const T = exhTeams();
@@ -405,7 +442,8 @@ HUB.roster = () => {
   return `<div class="row between"><div class="chips">${L.teams.map(x => `<button class="${x.id === tid ? 'on' : ''}" data-act="rosterTeam" data-arg="${x.id}">${esc(x.ab)}</button>`).join('')}</div>
   <span class="muted small">${t.players.length}/${ROSTER_MAX} players · payroll $${payroll(t)}M of $${SALARY_CAP}M</span></div>
   ${mine ? '<p class="muted small">Order inside each position is your depth chart. Starters are highlighted. Use ▲ to move a player up.</p>' : ''}
-  ${POS_LIST.map(pos => `<h3>${pos}</h3><div class="scroll"><table class="roster"><tbody>${t.depth[pos].map((id, i) => { const p = pById(t, id); return `<tr class="${i < STARTERS[pos] ? 'starter' : ''}"><td>#${p.num}</td><td class="l">${fullName(p)}</td><td>${p.age}y</td><td><b>${ovr(p)}</b></td><td>pot ${potGrade(p)}</td><td>$${p.sal}M</td><td class="l small">${statLine(p, S[p.id])}</td><td class="act">${mine ? (i > 0 ? btn('promote', '▲', id, 'small') : '') + btn('release', 'Cut', id, 'small ghost') : ''}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}`;
+  <p class="muted small">Tap a name for the player card. Each position shows its own ratings.</p>
+  ${POS_LIST.map(pos => `<h3>${pos}</h3><div class="scroll"><table class="roster"><thead><tr><th></th><th class="l">Name</th><th>Age</th><th>OVR</th>${posAttrs(pos).map(k => `<th title="${ATTR_NAME[k][1]}">${ATTR_NAME[k][0]}</th>`).join('')}<th>Pot</th><th>Pay</th><th class="l">Stats</th><th></th></tr></thead><tbody>${t.depth[pos].map((id, i) => { const p = pById(t, id); return `<tr class="${i < STARTERS[pos] ? 'starter' : ''}"><td>#${p.num}</td><td class="l">${nameBtn(p)}</td><td>${p.age}y</td><td><b>${ovr(p)}</b></td>${posAttrs(pos).map(k => `<td class="attr" style="color:${attrCol(p[k])}">${p[k]}</td>`).join('')}<td>${potGrade(p)}</td><td>$${p.sal}M</td><td class="l small">${statLine(p, S[p.id])}</td><td class="act">${mine ? (i > 0 ? btn('promote', '▲', id, 'small') : '') + btn('release', 'Cut', id, 'small ghost') : ''}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}`;
 };
 ACT.rosterTeam = a => { ui.rosterTeam = +a; rerender(); };
 ACT.promote = a => { const t = userTeam(L), id = +a, p = pById(t, id), d = t.depth[p.pos], i = d.indexOf(id); if (i > 0) { d[i] = d[i - 1]; d[i - 1] = id; } saveLeague(L); rerender(); };
@@ -468,14 +506,14 @@ function offseasonHtml() {
     return `<h3>Draft · round ${Math.min(round, O.rounds)} of ${O.rounds}</h3>
     ${mineNow ? `<p><b>You are on the clock</b> (pick ${O.pick + 1}). Your roster: ${t.players.length}/${ROSTER_MAX}.</p>` : `<p>The draft is over.</p>`}
     <div class="row">${mineNow ? btn('autoDraft', 'Auto-draft my picks', undefined, 'ghost') : btn('toFA', 'Go to free agency', undefined, 'go')}</div>
-    ${mineNow ? `<div class="scroll"><table><thead><tr><th class="l">Prospect</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th></th></tr></thead><tbody>${O.draft.slice(0, 24).map((p, i) => `<tr><td class="l">${fullName(p)}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td>${btn('draftPick', 'Draft', i, 'small')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${mineNow ? `<div class="scroll"><table><thead><tr><th class="l">Prospect</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th></th></tr></thead><tbody>${O.draft.slice(0, 24).map((p, i) => `<tr><td class="l">${nameBtn(p)}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td>${btn('draftPick', 'Draft', i, 'small')}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <h4>Recent picks</h4><div class="scroll"><table><tbody>${O.picks.slice(-10).reverse().map(x => `<tr><td>${x.n}</td><td>${esc(x.team)}</td><td class="l">${esc(x.name)}</td><td>${x.pos}</td><td>${x.ovr}</td></tr>`).join('')}</tbody></table></div>`;
   }
   if (O.step === 'fa') {
     const room = SALARY_CAP - payroll(t);
     return `<h3>Free agency</h3><p>${O.fa.length} free agents available. Roster ${t.players.length}/${ROSTER_MAX} · cap room <b>$${room}M</b>. Cut players from the Rosters tab to make room.</p>
     <div class="row">${btn('finishOff', 'Start season ' + (L.season + 1), undefined, 'go')}</div>
-    <div class="scroll"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th>Salary</th><th></th></tr></thead><tbody>${O.fa.slice().sort((a, b) => ovr(b) - ovr(a)).map(p => `<tr><td class="l">${fullName(p)}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td>$${p.sal}M</td><td>${btn('sign', 'Sign', p.id, 'small', t.players.length >= ROSTER_MAX || p.sal > room)}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="scroll"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th>Salary</th><th></th></tr></thead><tbody>${O.fa.slice().sort((a, b) => ovr(b) - ovr(a)).map(p => `<tr><td class="l">${nameBtn(p)}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td>$${p.sal}M</td><td>${btn('sign', 'Sign', p.id, 'small', t.players.length >= ROSTER_MAX || p.sal > room)}</td></tr>`).join('')}</tbody></table></div>`;
   }
   return '';
 }
@@ -670,6 +708,7 @@ const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp:
 function keyAxes() { const k = local.keys; local.ax = (k.r ? 1 : 0) - (k.l ? 1 : 0); local.ay = (k.d ? 1 : 0) - (k.u ? 1 : 0); }
 addEventListener('keydown', e => {
   Sound.init();
+  if (!modalEl.hidden) { if (e.code === 'Escape') closeModal(); return; }
   if (!stageEl.classList.contains('live')) return;
   if (KEYMAP[e.code]) { local.keys[KEYMAP[e.code]] = true; keyAxes(); e.preventDefault(); return; }
   if (e.repeat) return;

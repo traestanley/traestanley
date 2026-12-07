@@ -6,7 +6,7 @@ const SAVE_KEY = 'hashmark_heroes_franchise_v1';
 function newLeague(userTeam, opts) {
   rng = RNG((opts.seed || Date.now()) & 0xffffffff); PID = 1;
   const teams = TEAM_DEFS.map((d, i) => makeTeam(d, i, 64 + rng.norm(0, 3)));
-  const L = { v: 2, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
+  const L = { v: 3, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
     history: [], career: { w: 0, l: 0, t: 0, titles: 0, playoffs: 0 }, nextPid: PID };
   startSeason(L);
   return L;
@@ -71,12 +71,12 @@ function simGame(L, home, away, playoff) {
     if (down === 4) {
       const fd = 100 - x + 17;
       if (fd <= 52 && x >= 60) {
-        const k = Lo.K[0], p = clamp(1.08 - (fd - 20) * 0.014 + (k.kck - 70) * 0.004, 0.03, 0.99);
+        const k = Lo.K[0], p = clamp(1.08 - (fd - 20) * 0.014 + (k.kac - 70) * 0.003 + (k.kpw - 70) * 0.002, 0.03, 0.99);
         st(k, 'fga', 1); clock -= 6;
         if (rng() < p) { st(k, 'fgm', 1); score[o] += 3; kickoff(d); if (ot) break; } else turnover(Math.max(20, 100 - x));
         continue;
       }
-      if (!(togo <= 3 && x >= 40)) { const net = Math.round(rng.norm(34 + Lo.K[0].kck * 0.1, 5)); const land = x + net; turnover(land >= 100 ? 20 : 100 - land); clock -= 12; continue; }
+      if (!(togo <= 3 && x >= 40)) { const net = Math.round(rng.norm(34 + Lo.K[0].kpw * 0.1, 5)); const land = x + net; turnover(land >= 100 ? 20 : 100 - land); clock -= 12; continue; }
     }
     const pass = rng() < (togo >= 7 ? 0.68 : togo <= 2 ? 0.35 : 0.52);
     const guessed = rng() < 0.125;
@@ -88,8 +88,8 @@ function simGame(L, home, away, playoff) {
       else {
         st(qb, 'pa', 1);
         const r = pickW([Lo.WR[0], Lo.WR[1], Lo.WR[2], Lo.TE[0], Lo.RB[0]], [ovr(Lo.WR[0]) * 1.3, ovr(Lo.WR[1]), ovr(Lo.WR[2]) * 0.6, ovr(Lo.TE[0]) * 0.8, ovr(Lo.RB[0]) * 0.5]);
-        const compP = clamp(0.68 + (qb.thr - 70) * 0.004 + (r.hnd - Rd.cover) * 0.003 - (guessed ? 0.15 : 0), 0.35, 0.85);
-        const intP = clamp(0.03 + (Rd.cover - qb.thr) * 0.0012, 0.01, 0.07);
+        const compP = clamp(0.68 + (qb.acc - 70) * 0.004 + (r.hnd - Rd.cover) * 0.003 - (guessed ? 0.15 : 0), 0.35, 0.85);
+        const intP = clamp(0.03 + (Rd.cover - qb.acc) * 0.0012, 0.01, 0.07);
         const u = rng();
         if (u < intP) {
           const df = pickW([Ld.CB[0], Ld.CB[1], Ld.S[0], Ld.S[1], Ld.LB[1]], [3, 3, 2.5, 2.5, 1]); st(qb, 'pint', 1); st(df, 'int', 1);
@@ -252,12 +252,26 @@ function finishOffseason(L) {
 // ---- save / load ----
 function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(SAVE_KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
 // older saves: give speed ratings the same position spread new players get (contracts are left alone)
+// v1 -> v2: speed spread by position. v2 -> v3: position-specific attributes
+const OLD_POS_ATTR = { QB: { thr: .65, spd: .2, str: .15 }, RB: { spd: .45, str: .3, hnd: .25 }, WR: { spd: .5, hnd: .5 }, TE: { spd: .3, hnd: .35, blk: .35 },
+  OL: { blk: .7, str: .3 }, DL: { str: .5, spd: .3, tkl: .2 }, LB: { tkl: .4, spd: .3, cov: .3 }, CB: { cov: .5, spd: .5 }, S: { cov: .4, spd: .3, tkl: .3 }, K: { kck: 1 } };
+function upgradePlayer(p) {
+  if (!p || !p.pos || p.acc !== undefined) return;
+  const ow = OLD_POS_ATTR[p.pos] || {}, rel = POS_ATTR[p.pos] || {}; let o = 0; for (const k in ow) o += (p[k] || 50) * ow[k];
+  const n = (m, sd) => clamp(Math.round(m + rng.norm(0, sd)), 25, 99), fresh = k => rel[k] ? n(o, 5) : n(o - 22, 8);
+  const thr = p.thr || 40, kck = p.kck || 40;
+  p.arm = n(thr, 4); p.acc = n(thr, 4); p.poi = p.pos === 'QB' ? n(thr - 2, 6) : fresh('poi');
+  p.pow = n(p.str, 4); p.pbk = n(p.blk, 4); p.rbk = n(p.blk, 4); p.bsk = n(p.cov, 5);
+  p.prs = p.pos === 'DL' ? n(o + 1, 5) : fresh('prs'); p.rst = ['DL', 'LB'].includes(p.pos) ? n((o + p.tkl) / 2, 5) : fresh('rst');
+  for (const k of ['elu', 'bsc', 'rte', 'jmp']) p[k] = fresh(k);
+  p.kpw = n(kck, 4); p.kac = n(kck, 4);
+  delete p.thr; delete p.kck;
+}
 function migrateLeague(L) {
-  if ((L.v || 1) >= 2) return;
-  const fix = p => { if (p.pos !== 'K' && p.pos !== 'OL' && SPD_OFS[p.pos] !== undefined) p.spd = clamp(p.spd + SPD_OFS[p.pos], 25, 99); };
-  for (const t of L.teams) t.players.forEach(fix);
-  if (L.offseason) { (L.offseason.draft || []).forEach(fix); (L.offseason.fa || []).forEach(fix); }
-  L.v = 2;
+  const all = f => { for (const t of L.teams) t.players.forEach(f); if (L.offseason) { (L.offseason.draft || []).forEach(f); (L.offseason.fa || []).forEach(f); (L.offseason.retired || []).forEach(r => f(r.p)); } };
+  if ((L.v || 1) < 2) all(p => { if (p && p.pos !== 'K' && p.pos !== 'OL' && SPD_OFS[p.pos] !== undefined) p.spd = clamp(p.spd + SPD_OFS[p.pos], 25, 99); });
+  if ((L.v || 1) < 3) all(upgradePlayer);
+  L.v = 3;
 }
 function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }

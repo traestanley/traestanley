@@ -433,7 +433,7 @@ class Game {
     c.juke = 0.22; c.jukeDir = dir; c.jukeCD = 1.3; c.vy = dir * this.speed(c) * 1.15; c.vx *= 0.55; this.sfx('tick');
     for (const a of this.actors) {
       if (a.off === c.off || a.down > 0 || a.eng || dist(a, c) > 2.6) continue;
-      if (rng() < clamp(0.32 + (c.p.spd - a.p.tkl) * 0.006, 0.12, 0.6)) { a.down = 0.5; a.dive = 0; } // bit on the fake and stumbled
+      if (rng() < clamp(0.32 + (c.p.elu - a.p.tkl) * 0.006, 0.12, 0.6)) { a.down = 0.5; a.dive = 0; } // bit on the fake and stumbled
     }
   }
   fumble(c, a) {
@@ -473,12 +473,12 @@ class Game {
   throwTo(r, lob) {
     const P = this.play, qb = P.carrier; if (P.thrown || !r) return;
     if (lob === undefined) lob = this.cpuLob(qb, r);
-    const thr = qb.p.thr, bs = (19 + thr * 0.07) * (lob ? 0.74 : 1.12);
+    const thr = qb.p.acc, bs = (19 + qb.p.arm * 0.07) * (lob ? 0.74 : 1.12);
     let lx = r.x, ly = r.y, T = 0;
     for (let i = 0; i < 3; i++) { T = Math.hypot(lx - qb.x, ly - qb.y) / bs + 0.12; lx = r.x + r.vx * T; ly = r.y + r.vy * T; }
     // accuracy: rating, distance, pressure
     let pressure = 0; for (const a of this.actors) if (!a.off && dist(a, qb) < 2.2) pressure++;
-    const err = (((100 - thr) / 100) * (0.6 + Math.hypot(lx - qb.x, ly - qb.y) * 0.035) + pressure * 0.7 + (Math.hypot(qb.vx, qb.vy) > 3 ? 0.5 : 0)) * (lob ? 1.12 : 0.92);
+    const err = (((100 - thr) / 100) * (0.6 + Math.hypot(lx - qb.x, ly - qb.y) * 0.035) + pressure * 0.7 * (1.45 - qb.p.poi / 110) + (Math.hypot(qb.vx, qb.vy) > 3 ? 0.5 : 0)) * (lob ? 1.12 : 0.92);
     const ang = rng() * Math.PI * 2, mag = Math.abs(rng.norm(0, err));
     lx += Math.cos(ang) * mag; ly += Math.sin(ang) * mag;
     const d = Math.hypot(lx - qb.x, ly - qb.y), h = lob ? 3 + d * 0.3 : 0.9 + d * 0.11; // a 50-yard lob peaks about 18 yards up
@@ -499,7 +499,7 @@ class Game {
     for (const a of this.actors) {
       if (a.off || a.down > 0 || a.eng || B.tipped[a.k] || dist(a, B) > 0.7) continue;
       B.tipped[a.k] = true;
-      const x = rng(), pInt = 0.06 + a.p.cov * 0.001, pTip = 0.2;
+      const x = rng(), pInt = 0.06 + a.p.bsk * 0.001, pTip = 0.12 + a.p.bsk * 0.0012;
       if (x < pInt) { B.lx = a.x; B.ly = a.y; B.s = 0; P.carrier = a; P.intBy = a; a.face = -1; this.stat(P.passer, 'pint', 1); this.stat(a, 'int', 1); this.sfx('int'); for (const t of [0, 1]) if (t !== this.poss) this.userDef[t] = a.k; this.setMsg('INTERCEPTED!', '', 1.2); return; }
       if (x < pInt + pTip) { this.sfx('bump'); return this.endPlay({ type: 'inc' }); }
     }
@@ -519,13 +519,14 @@ class Game {
     if (dr <= rr) {
       const base = clamp(0.6 + r.p.hnd * 0.0045 - (dr > 0.9 ? (lp > 0 ? 0.05 : 0.18) : 0) - (this.weather === 'rain' ? 0.07 : 0) + lp * 0.07, 0.3, 0.97);
       if (dd < 1.1) {
-        const pInt = clamp(0.07 + (df.p.cov - r.p.hnd) * 0.004 + (P.match ? 0.1 : 0), 0.03, 0.3) * (lp > 0 ? 0.5 : 1);
-        const pBrk = clamp(0.13 + (df.p.cov - r.p.hnd) * 0.004 + (P.match ? 0.08 : 0), 0.08, 0.5) * (lp > 0 ? 0.45 : lp < 0 ? 1.2 : 1);
+        const fight = r.p.hnd * 0.5 + r.p.jmp * 0.5, dbBall = df.p.cov * 0.4 + df.p.bsk * 0.6;
+        const pInt = clamp(0.07 + (dbBall - fight) * 0.004 + (P.match ? 0.1 : 0), 0.03, 0.3) * (lp > 0 ? 0.5 : 1);
+        const pBrk = clamp(0.13 + (df.p.cov - fight) * 0.004 + (P.match ? 0.08 : 0), 0.08, 0.5) * (lp > 0 ? 0.45 : lp < 0 ? 1.2 : 1);
         const x = rng(); outcome = x < pInt ? 'int' : x < pInt + pBrk ? 'inc' : rng() < base ? 'catch' : 'inc';
         // a defender all over a receiver on an incompletion can draw a flag
         if (outcome === 'inc' && this.pens && !this.conv && pt.x > P.los + 1 && rng() < 0.12) return this.endPlay({ type: 'dpi', spot: Math.min(99, pt.x), by: df });
       } else outcome = rng() < base ? 'catch' : 'inc';
-    } else if (dd < 1.3) outcome = rng() < 0.3 + df.p.cov * 0.002 ? 'int' : 'inc';
+    } else if (dd < 1.3) outcome = rng() < 0.3 + df.p.bsk * 0.002 ? 'int' : 'inc';
     if (outcome === 'catch') {
       B.s = 0; P.carrier = r; P.caught = { r, x: r.x }; this.stat(qb, 'pc', 1); this.stat(r, 'rec', 1); this.sfx('catch');
       this.target[this.poss] = this.eligibles().indexOf(r);
@@ -550,14 +551,14 @@ class Game {
       const r = a.dive > 0 ? 1.8 : 0.95; if (dist(a, c) > r) continue;
       a.tkT = (a.tkT || 0) - dt; if (a.tkT > 0) continue; a.tkT = 0.18;
       const sackish = c.k === 'QB' && !P.thrown && offCar && c.x < P.los;
-      let p = 0.71 + (a.p.tkl - c.p.str) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? (P.match ? 0.2 : -0.05) : 0);
+      let p = 0.71 + (a.p.tkl - breakRating(c.p)) * 0.006 + (a.dive > 0 ? 0.15 : 0) - Math.min(6, mashes) * 0.055 + (P.match ? 0.15 : 0) + (sackish ? (P.match ? 0.2 : -0.05) : 0);
       if (!offCar) p += 0.15;
       if (sackish && a.dive > 0) p = Math.max(p, 0.8);
       if (c.juke > 0) p -= 0.2;
       if (rng() < clamp(p, 0.1, 0.96)) {
         this.stat(a, 'tk', 1);
         // big hits (a diving tackle, a strip sack, a carrier fighting for yards) can knock the ball loose
-        const pf = 0.011 + (a.dive > 0 ? 0.02 : 0) + Math.min(6, mashes) * 0.004 + (sackish ? 0.025 : 0) + Math.max(0, a.p.tkl - c.p.str) * 0.0003;
+        const pf = 0.011 + (a.dive > 0 ? 0.02 : 0) + Math.min(6, mashes) * 0.004 + (sackish ? 0.025 : 0) + Math.max(0, 75 - c.p.bsc) * 0.0005;
         if (offCar && !P.ret && !this.conv && rng() < pf) return this.fumble(c, a);
         c.down = 9; a.down = 9; a.dive = 0; c.cdive = false; // both end up on the turf
         if (sackish) { this.stat(a, 'sk', 1); return this.endPlay({ type: 'sack', spot: c.x, by: a }); }
@@ -586,7 +587,8 @@ class Game {
           // on runs the line holds its blocks; linebackers often slip a block and shed quickly to fill the hole
           const lb = P.play.kind === 'run' && dfn.k.startsWith('LB');
           if (lb && rng() < 0.3) { dfn.shedCD = 0.6; continue; }
-          const ratio = (b.p.blk * 1.1) / (dfn.p.str * 0.6 + dfn.p.spd * 0.4);
+          const run = P.play.kind === 'run' || P.ret, bl = b.k.startsWith('OL') ? (run ? b.p.rbk : b.p.pbk) : b.p.blk;
+          const ratio = (bl * 1.1) / (run ? dfn.p.rst * 0.6 + dfn.p.str * 0.4 : dfn.p.prs * 0.6 + dfn.p.str * 0.2 + dfn.p.spd * 0.2);
           dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? (lb ? 0.4 : DLS.includes(dfn.k) ? 0.95 : 0.6) : P.ret ? 0.7 : 1);
           b.eng = dfn; dfn.eng = b; break;
         }
@@ -752,7 +754,7 @@ class Game {
         let deep = null; for (const e of this.eligibles()) if (e.route !== ROUTES.block && (!deep || e.x > deep.x)) deep = e;
         if (deep) { a.tx = Math.max(deep.x + 4, P.los + 10); a.ty = deep.y; a.mult = 0.8; } return;
       }
-      const lag = P.match ? 0.15 : 0.3 + (100 - a.p.cov) / 250;
+      const lag = P.match ? 0.15 : 0.3 + (100 - a.p.cov) / 250 - (r.p.rte - 65) / 250; // crisp routes leave the defender guessing
       const cushion = P.match ? 0.3 : (a.k === 'S' ? 2 : a.k === 'LB3' ? 1 : 1.2);
       a.tx = r.x + r.vx * lag + (r.x < a.x0 - 1 ? 0 : cushion); a.ty = r.y + r.vy * lag;
       a.mult = (P.match ? 1.1 : 0.97) + a.p.cov / 1200;
@@ -972,7 +974,7 @@ class Game {
     this.setMsg(label, sub, 1.1);
   }
   cpuPower() {
-    const K = this.kick, k = this.get(K.type === 'punt' ? 'P' : 'K').p.kck;
+    const K = this.kick, k = this.get(K.type === 'punt' ? 'P' : 'K').p.kpw;
     if (K.type === 'ko') return clamp(rng.norm(0.8 + k * 0.001, 0.14), 0.35, 0.97);
     return clamp(rng.norm(0.85, 0.08), 0.4, 0.95);
   }
@@ -1031,7 +1033,7 @@ class Game {
   }
   launch() {
     const K = this.kick, P = this.play, B = this.ball, los = P.los, cy = P.cy, o = this.poss, d = 1 - o, human = this.isHuman(o);
-    const kicker = this.get(K.type === 'punt' ? 'P' : 'K'), kck = kicker.p.kck;
+    const kicker = this.get(K.type === 'punt' ? 'P' : 'K'), kck = kicker.p.kpw, kac = kicker.p.kac; // power sets distance, accuracy the spray
     const F = { t: 0 }; K.fl = F; K.stage = 'air'; K.t = 0; this.sfx('kick');
     if (K.type === 'fg' || K.type === 'pat') {
       const dist2 = 117 - los, hold = this.get('H');
@@ -1041,9 +1043,9 @@ class Game {
       if (human) {
         const range = (0.55 + 0.45 * K.pwSet) * (48 + kck * 0.14);
         short = range < dist2; K.range = range;
-        lat = K.aimSet * 8 * (1.3 - kck / 200) + rng.norm(0, 0.35 + dist2 * 0.01) + (K.pwSet > 0.95 ? rng.norm(0, 2.2) : 0);
+        lat = K.aimSet * 8 * (1.3 - kac / 200) + rng.norm(0, (0.35 + dist2 * 0.01) * (1.45 - kac / 160)) + (K.pwSet > 0.95 ? rng.norm(0, 2.2) : 0);
       } else {
-        const p = clamp(1.08 - (dist2 - 20) * 0.014 + (kck - 70) * 0.004, 0.03, 0.99);
+        const p = clamp(1.08 - (dist2 - 20) * 0.014 + (kac - 70) * 0.003 + (kck - 70) * 0.002, 0.03, 0.99);
         if (rng() < p) { lat = clamp(rng.norm(0, 1.2), -2.6, 2.6); short = false; }
         else if (dist2 > 44 && rng() < 0.5) { short = true; lat = rng.norm(0, 1.5); }
         else { lat = (rng() < 0.5 ? -1 : 1) * (3.4 + rng() * 3); short = false; }

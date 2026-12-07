@@ -8,6 +8,12 @@ An original 16-bit-style football game for phones and desktop browsers. You call
 - **Swap plays and players.** You can edit your playbook, reorder your depth chart, cut players, draft rookies, and sign from a free-agent pool of **48 players** every off-season.
 - **32 teams in the 32 pro-football cities** (HOU, DAL, JAX, TEN…), with original team names and colours.
 - **Franchise mode capped at 20 seasons.** Each season has a 17-game schedule and an 8-team playoff. Players age, improve and retire. There's a salary cap, a 3-round draft, and season history with champions and MVPs.
+- **Position-specific ratings.** Each position has its own attributes, and only those count toward the player's overall:
+  QB accuracy, arm, poise and speed. RB speed, elusiveness, power, hands and ball security. WR speed, hands, route running and jumping.
+  TE hands, blocking, speed and power. OL pass block, run block and strength. DL pass rush, run stop, strength and speed.
+  LB tackling, run stop, coverage and speed. CB and S coverage, speed, ball skills and tackling. K kick power and accuracy.
+  Every one of them changes something in a game. For example, pass rush beats pass blocks, elusiveness makes jukes and missed tackles, ball security cuts fumbles, route running gets a receiver open, and poise keeps a QB accurate under pressure. Older franchise saves are converted automatically.
+- **Team and player cards.** Tap a team when picking one to see its overall, its unit ratings and its 3 best offensive and defensive players with their attributes, then "Pick this team". In franchise mode the Rosters tab shows each position's ratings, and tapping any name (also in the draft and free agency) opens the player's card.
 - **League-wide stats.** Every player in the league has stats tracked, whether a game is played or simulated: passing, rushing, receiving, tackles, sacks, interceptions and field goals. You get league leaders for the season and for careers.
 - **Play a friend on the same Wi-Fi.** One computer runs a tiny server and both phones open its address.
 - **Whole field on screen:** the camera always fits the field from sideline to sideline and shows about 65 yards of its length, following the ball.

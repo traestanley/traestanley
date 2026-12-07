@@ -56,13 +56,28 @@ const ROSTER_MAX = 46;
 const SALARY_CAP = 260;
 // 11 on the field: QB, RB, 3 WR, TE, 5 OL  vs  4 DL, 3 LB, 2 CB, 2 S
 const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, K: 1 };
-// main attributes each position cares about
+// each position has its own attributes (in display order) and their weight in the overall rating.
+// Every player still carries every attribute behind the scenes (a lineman can end up blocking on a return),
+// but only his position's ones show and count.
 const POS_ATTR = {
-  QB: { thr: .65, spd: .2, str: .15 }, RB: { spd: .45, str: .3, hnd: .25 }, WR: { spd: .5, hnd: .5 },
-  TE: { spd: .3, hnd: .35, blk: .35 }, OL: { blk: .7, str: .3 }, DL: { str: .5, spd: .3, tkl: .2 },
-  LB: { tkl: .4, spd: .3, cov: .3 }, CB: { cov: .5, spd: .5 }, S: { cov: .4, spd: .3, tkl: .3 }, K: { kck: 1 },
+  QB: { acc: .4, arm: .3, poi: .15, spd: .15 },
+  RB: { spd: .3, elu: .25, pow: .2, hnd: .15, bsc: .1 },
+  WR: { spd: .35, hnd: .3, rte: .2, jmp: .15 },
+  TE: { hnd: .3, blk: .35, spd: .2, pow: .15 },
+  OL: { pbk: .4, rbk: .4, str: .2 },
+  DL: { prs: .35, rst: .3, str: .2, spd: .15 },
+  LB: { tkl: .35, rst: .25, cov: .2, spd: .2 },
+  CB: { cov: .45, spd: .35, bsk: .12, tkl: .08 },
+  S: { cov: .35, spd: .25, tkl: .25, bsk: .15 },
+  K: { kpw: .5, kac: .5 },
 };
-const ATTRS = ['spd','str','hnd','thr','blk','tkl','cov','kck'];
+const ATTRS = ['spd', 'str', 'hnd', 'arm', 'acc', 'poi', 'elu', 'pow', 'bsc', 'rte', 'jmp', 'blk', 'pbk', 'rbk', 'prs', 'rst', 'tkl', 'cov', 'bsk', 'kpw', 'kac'];
+const ATTR_NAME = { spd: ['SPD', 'Speed'], str: ['STR', 'Strength'], hnd: ['HND', 'Hands'], arm: ['ARM', 'Arm'], acc: ['ACC', 'Accuracy'], poi: ['POI', 'Poise'],
+  elu: ['ELU', 'Elusiveness'], pow: ['POW', 'Power'], bsc: ['BSC', 'Ball security'], rte: ['RTE', 'Route running'], jmp: ['JMP', 'Jumping'], blk: ['BLK', 'Blocking'],
+  pbk: ['PBK', 'Pass block'], rbk: ['RBK', 'Run block'], prs: ['PRS', 'Pass rush'], rst: ['RST', 'Run stop'], tkl: ['TKL', 'Tackling'], cov: ['COV', 'Coverage'],
+  bsk: ['BSK', 'Ball skills'], kpw: ['KPW', 'Kick power'], kac: ['KAC', 'Kick accuracy'] };
+const posAttrs = pos => Object.keys(POS_ATTR[pos] || {});
+const breakRating = p => p.pow * 0.6 + p.elu * 0.4; // how hard a ball carrier is to bring down
 function ovr(p) { const w = POS_ATTR[p.pos]; let s = 0; for (const k in w) s += p[k] * w[k]; return Math.round(s); }
 function salaryFor(p) { const o = ovr(p); return Math.max(1, Math.round((o * o) / 650 - 2 + (p.age < 25 ? -1 : 0))); }
 
@@ -74,7 +89,7 @@ function makePlayer(pos, q, age) {
   const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0 };
   const w = POS_ATTR[pos];
   for (const a of ATTRS) p[a] = clamp(Math.round(w[a] ? rng.norm(q, 7) : rng.norm(q - 22, 10)), 25, 99);
-  if (pos === 'K') { for (const a of ATTRS) if (a !== 'kck') p[a] = clamp(Math.round(rng.norm(40, 8)), 20, 60); }
+  if (pos === 'K') { for (const a of ATTRS) if (!w[a]) p[a] = clamp(Math.round(rng.norm(40, 8)), 20, 60); }
   else p.spd = clamp(Math.round(rng.norm(q + SPD_OFS[pos], pos === 'QB' ? 10 : 7)), 25, 99);
   p.pot = clamp(Math.round(q + rng.norm(6, 6) - (p.age - 22) * 1.5), 40, 99);
   p.sal = salaryFor(p);
@@ -135,12 +150,12 @@ function teamRatings(t) {
   const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
   const ol = avg(L.OL.map(ovr)), dl = avg(L.DL.map(ovr)), lb = avg(L.LB.map(ovr));
   return {
-    pass: avg([L.QB[0].thr, L.QB[0].thr, ovr(L.WR[0]), ovr(L.WR[1]), ovr(L.WR[2]), ovr(L.TE[0]), ol, ol]),
+    pass: avg([L.QB[0].acc, (L.QB[0].arm + L.QB[0].poi) / 2, ovr(L.WR[0]), ovr(L.WR[1]), ovr(L.WR[2]), ovr(L.TE[0]), ol, ol]),
     run: avg([ovr(L.RB[0]), ovr(L.RB[0]), ol, ol, L.TE[0].blk]),
-    rush: avg([dl, dl, lb]),
+    rush: avg([dl, dl, lb]), dl, lb,
     cover: avg([ovr(L.CB[0]), ovr(L.CB[1]), ovr(L.S[0]), ovr(L.S[1]), L.LB[1].cov]),
     runD: avg([dl, dl, lb, lb, L.S[0].tkl]),
-    k: L.K[0].kck, L,
+    k: (L.K[0].kpw + L.K[0].kac) / 2, L,
   };
 }
 function teamOvr(t) { const r = teamRatings(t); return Math.round((r.pass + r.run + r.rush + r.cover + r.runD) / 5); }
