@@ -17,11 +17,17 @@ An original 16-bit-style football game for phones and desktop browsers. You call
 - **Pre-snap defense:** when you're on defense the offense waits a couple of seconds before snapping. Press B to switch defenders and move the one you control (up to the line) before the snap.
 - **Speed matters:** running backs and receivers are the fastest players (some backs reach the 90s), quarterbacks vary, and linemen are slowest. Older franchise saves get the same speed spread when loaded.
 - **Tips that get out of the way:** on-screen control hints fade after a moment, and quicker once you've seen them a few times.
-- **16-bit look and sound:** football players in helmets with facemasks, shoulder pads, numbered jerseys, pants and striped socks, with an 8-frame run cycle seen from the side, front or back depending on which way they run (ball carriers tuck the ball), a textured field with a midfield logo, striped end zones, padded walls and a crowd in the stands that bobs and gets louder on big plays.
+- **16-bit look and sound:** football players in helmets with facemasks, shoulder pads, numbered jerseys, pants and striped socks, with an 8-frame run cycle seen from the side, front (face behind the facemask) or back (big number and nameplate) depending on which way they run (ball carriers tuck the ball), a textured field with a midfield logo, striped end zones, padded walls and a crowd in the stands that bobs and gets louder on big plays.
 - **Sound:** original 16-bit-style music (layered lead, filtered bass, chord pads, drums and echo) for the menus and for games, crowd noise that swells on big plays, sacks, picks and touchdowns, a referee's whistle after every play, kick sounds, an end-of-quarter buzzer, and arcade sound effects. Everything is synthesized live, with no audio files. Music and effects can be turned off separately from the pause menu.
 - **Real 11-on-11 football.** Five offensive linemen and a 4-3 defense. On runs, linemen block down, the tight end and fullback climb to the linebackers, and receivers block their corners, so holes open where the play is designed to go.
 - **Real kicking game.** Kickoffs, punts, field goals and extra points all happen on the field. A kick meter sets the power, and for field goals the aim too. You run back kickoffs and punts yourself, call a fair catch, or try an onside kick when you're behind late. After a touchdown you can kick for 1 or run any play from the 2 for 2. On defense, mash A to try to block a kick.
 - **Cut scenes for big moments.** Touchdowns, interceptions, sacks, safeties, long field goals, blocked kicks and big plays each get a quick pixel-art close-up with comic-book speed lines and a burst of text. The player's name and number are shown, and A or a tap skips it.
+- **Dive, jump and juke.** With the ball, B dives forward for the last couple of yards and the play ends where he lands. Flick the stick sideways while running to juke: a quick cut that can leave a defender stumbling. With a pass in the air, B makes your receiver leap. Time it just before the ball arrives for a higher catch and a better chance on a contested ball; jumping too early hurts a little.
+- **Tackles look like tackles:** the ball carrier and the tackler both hit the turf. Scorers celebrate in the end zone before the replay.
+- **Fumbles:** big hits (diving tackles, strip sacks, a carrier fighting for extra yards) can knock the ball loose. Everyone scrambles for it, and whoever falls on it keeps it. A defender in the open can scoop and score.
+- **Clock management:** 3 timeouts per half (yellow dots by each score). Call one from the TIMEOUT button after the whistle, from the play-call screen, or with T. The offense can also spike it (stops the clock, costs a down) or kneel. CPU teams use their timeouts when trailing late and take a knee to run out the clock.
+- **Two-minute warning (5:00 quarters only):** the clock stops at 2:00 in the 2nd and 4th quarters, and a CPU offense that needs points goes hurry-up.
+- **Penalties (optional):** turn them on in the game setup or the pause menu. The referee drops a flag for false starts, offsides, holding (wipes out a gain) and pass interference (spot foul and a first down).
 - **Teams switch ends every quarter**, like a real game. Each team drives toward the opposite end zone in the 2nd and 4th quarters, and the controls follow the screen.
 - Rain and snow, three difficulty levels, four quarter lengths, touch controls and keyboard controls.
 
@@ -46,8 +52,10 @@ The server prints an address like `http://192.168.1.20:8080`. Open that address 
 |---|---|---|
 | Snap the ball | Z / Space | A button |
 | Move | Arrows / WASD | Drag on the left side of the screen |
-| A: pass, dive, break tackles (mash) | Z / Space | A button |
-| B: move the yellow ring to the next receiver (before or after the snap), switch defender | X | B button |
+| A: pass (tap = lob, hold = dart), dive at the ball carrier on defense, break tackles (mash) | Z / Space | A button |
+| B: next receiver (before the throw), dive forward (ball carrier), jump for the ball (pass in the air), switch defender | X | B button |
+| Juke | Flick left/right while running | Flick the stick sideways |
+| Timeout | T | TIMEOUT button / play-call screen |
 | Receivers are numbered 1–5 | | |
 | Throw to a specific receiver | – | Tap them |
 | Call play 1–8 | 1–8 | Tap a card |

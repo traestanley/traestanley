@@ -87,6 +87,8 @@ tr.me td{background:rgba(255,225,77,.1)}tr.starter td:first-child{box-shadow:ins
 #stage{position:fixed;inset:0;display:none;place-items:center;background:#0a0d14;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage.live{display:grid}
 #cv{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#toBtn{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 52px);right:max(8px,env(safe-area-inset-right));height:44px;padding:0 12px;border-radius:10px;border:2px solid #000;background:#ffe14d;font:12px var(--disp);color:#141418;cursor:pointer;z-index:5}
+#toBtn[hidden]{display:none}
 #pauseBtn{position:absolute;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));width:44px;height:44px;border-radius:10px;border:2px solid #000;background:#000a;font:12px var(--disp);color:#fff;cursor:pointer;z-index:5}
 .pbtn{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%;border:3px solid #000;font:16px var(--disp);display:none;place-content:center;text-align:center;box-shadow:0 4px 0 #000;z-index:3;opacity:.88}
 .pbtn small{display:block;font:700 10px Rubik,sans-serif;margin-top:3px}
@@ -105,6 +107,7 @@ body.portrait.touch #stage.live .rotate{display:block;top:auto;bottom:110px}
 .callbox.def{border-color:var(--red)}
 .callhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:10px}.callhead b{font:italic 18px var(--disp);color:var(--y)}.callbox.def .callhead b{color:#ff8593}.callhead span{color:var(--mute);font-size:14px}
 .callbox .row{margin:0 0 10px}
+.callhead .clk{display:inline-flex;gap:6px;align-self:center}.callhead .clk .btn{padding:3px 10px;font-size:12px;min-height:0;box-shadow:0 2px 0 #000}
 .callhead .drive{margin-left:auto;font:italic 13px var(--disp);color:#fff;background:#2a3654;padding:3px 10px;border-radius:8px;border:1px solid #000}
 .waiting{background:#000c;padding:12px 18px;border-radius:10px;font-weight:600}
 #pause{position:absolute;inset:0;display:grid;place-items:center;background:#000a;z-index:6}
@@ -119,6 +122,7 @@ body.portrait.touch #stage.live .rotate{display:block;top:auto;bottom:110px}
 <div id="stage">
   <canvas id="cv" aria-label="Football field"></canvas>
   <button id="pauseBtn" aria-label="Pause">II</button>
+  <button id="toBtn" hidden>TIMEOUT</button>
   <div id="joy" hidden><div id="knob"></div></div>
   <button class="pbtn" id="btnB" aria-label="B button">B<small>NEXT</small></button>
   <button class="pbtn" id="btnA" aria-label="A button">A<small>PASS</small></button>

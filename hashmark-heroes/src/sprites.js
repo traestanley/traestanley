@@ -130,6 +130,12 @@ Object.assign(Renderer.prototype, {
       g.save(); g.translate(face > 0 ? -12 * FK : 12 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
       g.drawImage(figSprite(T.c1, T.c2, 'side', 's', false, face), dx, dy, FW2, FH2); g.restore(); return;
     }
+    // leaping for a pass (B), or celebrating a touchdown: arms up, off the ground
+    this.jt = this.jt || []; this.jt[i] = (f & 128) ? (this.jt[i] || 0) + 1 / 60 : 0;
+    if (f & (128 | 256)) {
+      const lift = (f & 128) ? Math.sin(Math.min(1, this.jt[i] / 0.55) * Math.PI) * 15 * FK : Math.abs(Math.sin(performance.now() / 1000 * 7)) * 9 * FK;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 'j', false, face), Math.round(dx), Math.round(dy - lift), FW2, FH2); return;
+    }
     // which way is he running? side view toward an end zone, front / back view toward a sideline
     this.vel = this.vel || []; this.view = this.view || [];
     const lp = this.lastPos && this.lastPos[i], v = this.vel[i] || (this.vel[i] = [0, 0]);
@@ -169,6 +175,7 @@ Object.assign(Renderer.prototype, {
       g.fillStyle = '#05060a'; g.fillRect(x + 66, 4, 25, HUD - 8);
       g.textAlign = 'right'; g.fillStyle = '#ffe14d'; g.fillText(String(s.sc[i]), x + 89, HUD / 2 + 1);
       if (s.pos === i) drawFootball(g, x + 40, HUD / 2, 0.9);
+      if (s.to) for (let k = 0; k < 3; k++) { g.fillStyle = '#05060a'; g.fillRect(x + 50 + k * 5, HUD / 2 - 2, 4, 4); g.fillStyle = k < s.to[i] ? '#ffe14d' : 'rgba(255,255,255,.18)'; g.fillRect(x + 51 + k * 5, HUD / 2 - 1, 2, 2); } // timeouts left
     }
     const q = s.q > 4 ? 'OT' : 'Q' + s.q, m = Math.floor(s.clk / 60), sec = String(s.clk % 60).padStart(2, '0');
     bev(VW / 2 - 40, 3, 80, HUD - 6, '#05060a');

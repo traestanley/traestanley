@@ -59,6 +59,7 @@ class Renderer {
     // players, back to front
     const order = snap.a.map((a, i) => i).sort((i, j) => snap.a[i][1] - snap.a[j][1]);
     for (const i of order) this.drawPlayer(snap.a[i], snap, me, i);
+    if (snap.flag) this.drawFlag(snap.flag);
     this.drawPosts();
     // ball
     const [b0, b1, bz, bs] = snap.b;
@@ -79,6 +80,15 @@ class Renderer {
     if (snap.cut) { if (this.cutId !== snap.cut.id) { this.cutId = snap.cut.id; this.cutT = 0; } this.cutT += dt; cutOn = this.drawCut(snap.cut, snap, this.cutT); }
     if (snap.msg && !cutOn) this.banner(snap.msg.t, snap.msg.s);
     if (snap.brk) this.drawBreak(snap.brk, snap);
+  }
+  drawFlag(fl) { // the yellow flag on the turf and the referee standing over it
+    const g = this.g, [fx, fy] = this.toScreen(fl.x, fl.y), [rx, ry] = this.toScreen(fl.x + 1.2, fl.y - 2);
+    const K = SPK, FK = SPR_H * K / 26, W2 = FIG_W * FK, H2 = FIG_H * FK;
+    g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(rx, ry, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
+    g.drawImage(figSprite('REF', '', 'front', 's', false, 1), Math.round(rx - W2 / 2), Math.round(ry - FIG_FOOT * FK), W2, H2);
+    g.save(); g.translate(fx, fy); g.rotate(0.3);
+    g.fillStyle = '#141418'; g.fillRect(-5, -3, 10, 6); g.fillStyle = '#ffd400'; g.fillRect(-4, -2, 8, 4); g.fillStyle = '#fff6a0'; g.fillRect(-4, -2, 8, 1);
+    g.restore();
   }
   drawPosts() { // goalposts at the back of each end zone, drawn with a little depth so the H reads
     const g = this.g;
