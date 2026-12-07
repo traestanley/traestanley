@@ -99,8 +99,8 @@ class Game {
       if ((this.brk.t > 1.2 && humans.some(t => this.inputs[t].ap)) || this.brk.t > (humans.length ? 9 : 0.5)) this.endBreak();
     } else if (this.phase === 'dead') {
       this.deadT -= dt;
-      if (this.cut && !this.cut.skip && this.cut.age > 0.3 && [0, 1].some(t => this.isHuman(t) && this.inputs[t].ap)) { this.cut.skip = true; this.deadT = Math.min(this.deadT, 0.9); }
-      if (this.cut) this.cut.age += dt;
+      if (this.cut && !this.cut.skip && this.cut.age > 1.3 && [0, 1].some(t => this.isHuman(t) && this.inputs[t].ap)) { this.cut.skip = true; this.deadT = Math.min(this.deadT, 0.9); }
+      if (this.cut) { const was = this.cut.age; this.cut.age += dt; if (was < 1 && this.cut.age >= 1 && !this.cut.skip) this.sfx('cut'); }
       for (const a of this.actors) { a.vx *= 0.9; a.vy *= 0.9; a.x += a.vx * dt; a.y += a.vy * dt; }
       if (this.deadT <= 0) { this.msg = null; this.cut = null; this.afterDead(); }
     }
@@ -705,8 +705,7 @@ class Game {
   cutScene(k, hero, sub, victim) {
     if (!hero || !hero.p) return;
     this.cut = { id: ++this.cutId, k, tm: hero.team, num: hero.p.num, name: (hero.p.first ? hero.p.first[0] + '. ' : '') + hero.p.last, sub: sub || '', vt: victim ? victim.team : 1 - hero.team, age: 0, skip: false };
-    this.deadT = Math.max(this.deadT, 3.4); if (this.msg) this.msg.time = Math.max(this.msg.time, 3.4);
-    this.sfx('cut');
+    this.deadT = Math.max(this.deadT, 4.4); if (this.msg) this.msg.time = Math.max(this.msg.time, 4.4); // 1 s to see the end of the play, then the scene
   }
   nextSnap() { this.checkClockThen(() => { this.startCall(); }); }
   checkClockThen(fn) {
@@ -1035,7 +1034,7 @@ class Game {
       snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
       conv: !!this.conv, brk: this.brk ? { q: this.brk.q, qs: this.brk.qs, stars: this.brk.stars, t: Math.round(this.brk.t * 10) / 10 } : null,
       km: this.phase === 'kick' && this.kick ? { ty: this.kick.type, st: this.kick.stage, pw: r2(this.kick.pwSet != null ? this.kick.pwSet : this.kick.pw), aim: r2(this.kick.aimSet != null ? this.kick.aimSet : this.kick.aim), set: this.kick.pwSet != null, aset: this.kick.aimSet != null, k: o, d: Math.round(117 - this.x), ons: this.kick.onside, fc: this.kick.fc, side: this.flipped() ? -this.kick.side : this.kick.side } : null,
-      cut: this.phase === 'dead' && this.cut && !this.cut.skip ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub } : null,
+      cut: this.phase === 'dead' && this.cut && !this.cut.skip && this.cut.age >= 1.0 ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub } : null,
     };
     if (this.phase === 'call') {
       S.call = { pb: this.teams[o].pb.slice(), picks: this.picks.map(p => !!p), fourth: this.down === 4 && !this.conv, conv: !!this.conv, fgd: Math.round(100 - this.x + 17) };
