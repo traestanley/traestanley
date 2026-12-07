@@ -190,14 +190,16 @@ const saveExh = () => { try { localStorage.setItem('hh_exh', JSON.stringify(exh)
 
 // ---------------- title ----------------
 function titleScreen() {
-  const saved = L || loadLeague();
+  const saved = peekSave(false), savedS = peekSave(true);
   return `<div class="title"><canvas class="titleart" aria-hidden="true"></canvas>
     <div class="logo"><span>HASHMARK</span><span>HEROES</span></div>
     <p class="tag">Football fun · call the play, read the blitz, run the franchise</p>
     <div class="menu">
       ${btn('exhSetup', 'Exhibition vs CPU', undefined, 'big')}
-      ${saved ? btn('contFranchise', 'Continue franchise <small>' + esc(teamById(saved, saved.user).ab) + ' · season ' + saved.season + ' of ' + MAX_SEASONS + '</small>', undefined, 'big') : ''}
+      ${saved ? btn('contFranchise', 'Continue franchise <small>' + esc(saved.ab) + ' · season ' + saved.season + ' of ' + MAX_SEASONS + '</small>', undefined, 'big') : ''}
       ${btn('newFranchise', saved ? 'New franchise' : 'Franchise mode', undefined, 'big' + (saved ? ' ghost' : ''))}
+      ${savedS ? btn('contSeason', 'Continue season <small>' + esc(savedS.ab) + ' · ' + (savedS.phase === 'season' ? 'week ' + (savedS.week + 1) : savedS.phase === 'playoffs' ? 'playoffs' : 'season over') + '</small>', undefined, 'big') : ''}
+      ${btn('newSeason', savedS ? 'New single season' : 'Single season', undefined, 'big' + (savedS ? ' ghost' : ''))}
       ${btn('wifi', 'Play a friend on Wi-Fi', undefined, 'big')}
       ${btn('howto', 'How to play', undefined, 'ghost')}
       ${btn('titleAudio', Sound.on && Sound.musicOn ? 'Sound and music: on' : 'Sound and music: off', undefined, 'ghost')}
@@ -218,6 +220,10 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
   <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 17-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
+  <h3>Single season</h3>
+  <p>One season and the playoffs with the team of your choice, with no off-season. It saves separately from your franchise.</p>
+  <h3>Skipping games</h3>
+  <p>In both modes, <b>Sim game</b> skips your next game. <b>Sim to this week</b> and <b>Sim to playoffs</b> skip several weeks at once, and <b>Sim rest of the playoffs</b> plays it out to a champion. Simulated games count for standings and stats.</p>
   <h3>Wi-Fi</h3>
   <p>Run <code>node server.js</code> on any computer on your Wi-Fi, open the address it prints on both phones, and pick Play a friend.</p>
   ${btn('home', 'Back')}</div>`);
@@ -253,14 +259,14 @@ function teamCardHtml(t, pickAct, idx) {
 }
 ACT.teamCard = a => { const [act, i] = a.split('|'); const t = (ui.pickTeams || exhTeams())[+i]; if (t) openModal(teamCardHtml(t, act, i)); };
 ACT.cardPick = a => { const [act, i] = a.split('|'); closeModal(); if (ACT[act]) ACT[act](i); };
-function findPlayer(id) {
+function cardPlayer(id) {
   if (!L) return null;
   for (const t of L.teams) { const p = pById(t, id); if (p) return [p, t]; }
   const O = L.offseason; if (O) for (const p of [...(O.draft || []), ...(O.fa || [])]) if (p.id === id) return [p, null];
   return null;
 }
 ACT.pCard = a => {
-  const f = findPlayer(+a); if (!f) return; const [p, t] = f, S = (L.phase === 'offseason' ? L.lastStats : L.stats) || {};
+  const f = cardPlayer(+a); if (!f) return; const [p, t] = f, S = (L.phase === 'offseason' ? L.lastStats : L.stats) || {};
   const head = t ? `style="--c1:${t.c1};--c2:${t.c2}"` : 'style="--c1:#2a2f3d;--c2:#fff"';
   openModal(`<div class="card narrow"><div class="cardhead" ${head}>${t ? `<img src="${helmetURL(t)}" alt="">` : ''}<div><b>#${p.num || '–'} ${fullName(p)}</b><span>${p.pos} · ${p.age} years old · ${t ? esc(t.ab) : 'unsigned'} · $${p.sal}M · potential ${potGrade(p)}</span></div><span class="tovr">${ovr(p)}</span></div>
   <div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
@@ -343,32 +349,35 @@ function boxScoreHtml(g) {
 }
 
 // ---------------- franchise ----------------
-ACT.newFranchise = () => {
-  const T = exhTeams(); const f = { team: 0, diff: 'pro', qlen: 150, pens: 0 };
+ACT.newFranchise = a => {
+  const T = exhTeams(); const f = { team: 0, diff: 'pro', qlen: 150, pens: 0, single: a === 'single' };
   ui.nf = f;
   show(nfScreen);
 };
+ACT.newSeason = () => ACT.newFranchise('single');
 function nfScreen() {
   const f = ui.nf, T = exhTeams();
-  return `<div class="page"><h2>New franchise</h2>
-  <p class="muted">You get ${MAX_SEASONS} seasons to build a dynasty. Rosters are freshly generated for your league.${loadLeague() ? ' <b>Starting a new franchise replaces your saved one.</b>' : ''}</p>
+  return `<div class="page"><h2>${f.single ? 'New single season' : 'New franchise'}</h2>
+  <p class="muted">${f.single ? 'One 17-game season and the 8-team playoffs, then a champion is crowned. No off-season. It saves separately, so your franchise is safe.' : `You get ${MAX_SEASONS} seasons to build a dynasty.`} Rosters are freshly generated for your league.${peekSave(f.single) ? ` <b>Starting a new ${f.single ? 'season' : 'franchise'} replaces your saved one.</b>` : ''}</p>
   <h3>Pick your team</h3>${teamPicker('nfTeam', f.team, T)}
   <div class="opts"><div><h3>Difficulty</h3>${seg('nfDiff', DIFFS, f.diff)}</div><div><h3>Quarter length</h3>${seg('nfQ', QLENS, f.qlen)}</div><div><h3>Penalties</h3>${seg('nfPen', ONOFF, f.pens)}</div></div>
-  <div class="row">${btn('home', 'Back', undefined, 'ghost')}${btn('nfGo', 'Start franchise', undefined, 'go')}</div></div>`;
+  <div class="row">${btn('home', 'Back', undefined, 'ghost')}${btn('nfGo', f.single ? 'Start season' : 'Start franchise', undefined, 'go')}</div></div>`;
 }
 ACT.nfTeam = a => { ui.nf.team = +a; rerender(); };
 ACT.nfDiff = a => { ui.nf.diff = a; rerender(); };
 ACT.nfQ = a => { ui.nf.qlen = +a; rerender(); };
 ACT.nfPen = a => { ui.nf.pens = +a; rerender(); };
-ACT.nfGo = () => { L = newLeague(ui.nf.team, { diff: ui.nf.diff, qlen: ui.nf.qlen }); L.pens = ui.nf.pens; rng = RNG(Date.now() & 0xffffffff); saveLeague(L); ui.hubTab = 'home'; showHub(); };
-ACT.contFranchise = () => { L = L || loadLeague(); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub(); };
+ACT.nfGo = () => { L = newLeague(ui.nf.team, { diff: ui.nf.diff, qlen: ui.nf.qlen }); L.pens = ui.nf.pens; if (ui.nf.single) L.single = true; rng = RNG(Date.now() & 0xffffffff); saveLeague(L); ui.hubTab = 'home'; showHub(); };
+ACT.contFranchise = () => { L = L && !L.single ? L : loadLeague(false); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub(); };
+ACT.contSeason = () => { L = L && L.single ? L : loadLeague(true); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub(); };
+const contLeague = () => (L && L.single ? ACT.contSeason : ACT.contFranchise)();
 function showHub() { show(hubScreen); }
 ACT.tab = a => { ui.hubTab = a; rerender(); };
 function hubScreen() {
   const t = userTeam(L), s = L.standings[t.id];
   const tabs = [['home', 'Home'], ['standings', 'Standings'], ['leaders', 'League leaders'], ['roster', 'Rosters'], ['playbook', 'Playbook'], ['history', 'History'], ['save', 'Save']];
   return `<div class="page wide"><div class="hubhead" style="--c1:${t.c1};--c2:${t.c2}">
-    <div><b>${esc(t.city + ' ' + t.name)}</b><span>${L.year} · Season ${L.season} of ${MAX_SEASONS} · ${s.w}-${s.l}${s.t ? '-' + s.t : ''} · OVR ${teamOvr(t)}</span></div>
+    <div><b>${esc(t.city + ' ' + t.name)}</b><span>${L.year} · ${L.single ? 'Single season' : 'Season ' + L.season + ' of ' + MAX_SEASONS} · ${s.w}-${s.l}${s.t ? '-' + s.t : ''} · OVR ${teamOvr(t)}</span></div>
     ${btn('home', 'Menu', undefined, 'ghost small')}</div>
     <nav class="tabs">${tabs.map(([k, n]) => `<button class="${ui.hubTab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${n}</button>`).join('')}</nav>
     <div class="tabbody">${HUB[ui.hubTab]()}</div></div>`;
@@ -380,21 +389,22 @@ HUB.home = () => {
     const last = L.week > 0 ? L.schedule[L.week - 1] : null;
     return `<div class="next"><h3>Week ${L.week + 1} of ${L.schedule.length}</h3>
       <div class="matchup">${teamChip(A)} <span>${esc(A.city)} (${L.standings[A.id].w}-${L.standings[A.id].l})</span> <i>at</i> ${teamChip(H)} <span>${esc(H.city)} (${L.standings[H.id].w}-${L.standings[H.id].l})</span></div>
-      <div class="row">${btn('playWeek', 'Play game', undefined, 'go')}${btn('simWeek', 'Sim game', undefined, 'ghost')}</div></div>
+      <div class="row">${btn('playWeek', 'Play game', undefined, 'go')}${btn('simWeek', 'Sim game', undefined, 'ghost')}</div>
+      ${simAheadHtml()}</div>
       ${last ? `<h3>Last week</h3>${scoresHtml(last)}` : ''}${miniStandings()}`;
   }
   if (L.phase === 'playoffs') {
     const games = currentPlayoffGames(L), mine = games.find(g => (g.h === L.user || g.a === L.user) && g.hs === null);
     const rname = roundName(games.length);
     return `<div class="next"><h3>Playoffs · ${rname}</h3>${bracketHtml()}
-      <div class="row">${mine ? btn('playWeek', 'Play ' + rname.toLowerCase().replace(/s$/, '') + ' game', undefined, 'go') + btn('simWeek', 'Sim game', undefined, 'ghost') : btn('simRound', 'Sim ' + rname.toLowerCase(), undefined, 'go')}</div></div>`;
+      <div class="row">${mine ? btn('playWeek', 'Play ' + rname.toLowerCase().replace(/s$/, '') + ' game', undefined, 'go') + btn('simWeek', 'Sim game', undefined, 'ghost') : btn('simRound', 'Sim ' + rname.toLowerCase(), undefined, 'go')}${btn('simPO', 'Sim rest of the playoffs', undefined, 'ghost')}</div></div>`;
   }
   if (L.phase === 'awards') {
     const h = L.history[L.history.length - 1];
     return `<div class="next"><h3>${L.year} season complete</h3>
       <div class="champ">Champions: <b>${esc(h.champName)}</b></div><p>MVP: <b>${esc(h.mvp)}</b></p>${bracketHtml()}
       <h3>Season leaders</h3><table><tbody>${LEADER_CATS.map(c => h.lead[c.k] ? `<tr><td class="l">${c.n}</td><td class="l">${esc(h.lead[c.k].name)} <small>${esc(h.lead[c.k].team)}</small></td><td>${h.lead[c.k].v}</td></tr>` : '').join('')}</tbody></table>
-      <div class="row">${L.season >= MAX_SEASONS ? btn('toDone', 'Finish career', undefined, 'go') : btn('startOff', 'Start the off-season', undefined, 'go')}</div></div>`;
+      <div class="row">${L.single ? btn('newSeason', 'Start a new season', undefined, 'go') + btn('home', 'Main menu', undefined, 'ghost') : L.season >= MAX_SEASONS ? btn('toDone', 'Finish career', undefined, 'go') : btn('startOff', 'Start the off-season', undefined, 'go')}</div></div>`;
   }
   if (L.phase === 'offseason') return offseasonHtml();
   if (L.phase === 'done') return doneHtml();
@@ -454,13 +464,13 @@ HUB.history = () => {
   return `<p>Career: <b>${c.w}-${c.l}${c.t ? '-' + c.t : ''}</b> · ${c.titles} championship${c.titles === 1 ? '' : 's'} · ${c.playoffs} playoff trip${c.playoffs === 1 ? '' : 's'}</p>
   ${L.history.length ? `<div class="scroll"><table><thead><tr><th>Year</th><th class="l">Champion</th><th class="l">MVP</th><th>Your record</th></tr></thead><tbody>${L.history.slice().reverse().map(h => `<tr><td>${h.year}</td><td class="l">${esc(h.champName)}</td><td class="l">${esc(h.mvp)}</td><td>${esc(h.rec)}${h.madePlayoffs ? ' ★' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No finished seasons yet.</p>'}`;
 };
-HUB.save = () => `<p class="muted">The franchise saves itself on this device after every game. To move it to another device, copy the save code and paste it there.</p>
-  <div class="row">${btn('exportSave', 'Copy save code', undefined, 'ghost')}${btn('importShow', 'Paste a save code', undefined, 'ghost')}${btn('abandon', 'Delete this franchise', undefined, 'danger')}</div>
+HUB.save = () => `<p class="muted">The ${L.single ? 'season' : 'franchise'} saves itself on this device after every game. To move it to another device, copy the save code and paste it there.</p>
+  <div class="row">${btn('exportSave', 'Copy save code', undefined, 'ghost')}${btn('importShow', 'Paste a save code', undefined, 'ghost')}${btn('abandon', L.single ? 'Delete this season' : 'Delete this franchise', undefined, 'danger')}</div>
   <textarea id="saveBox" class="savebox" ${ui.importing ? '' : 'hidden'} placeholder="Paste a save code here"></textarea>${ui.importing ? btn('importGo', 'Load save code', undefined, 'go') : ''}`;
 ACT.exportSave = async () => { const s = JSON.stringify(L); try { await navigator.clipboard.writeText(s); toast('Save code copied'); } catch (e) { ui.importing = true; rerender(); const b = $('#saveBox'); b.value = s; b.select(); toast('Select all and copy the text below'); } };
 ACT.importShow = () => { ui.importing = true; rerender(); };
-ACT.importGo = () => { try { const x = JSON.parse($('#saveBox').value); if (!x.teams || !x.schedule) throw 0; L = x; PID = L.nextPid || 99999; migrateLeague(L); saveLeague(L); ui.importing = false; toast('Franchise loaded'); ui.hubTab = 'home'; rerender(); } catch (e) { toast('That save code did not load'); } };
-ACT.abandon = () => { if (!ui.confirmAbandon) { ui.confirmAbandon = true; toast('Tap Delete again to erase this franchise'); return; } ui.confirmAbandon = false; clearSave(); L = null; show(titleScreen); };
+ACT.importGo = () => { try { const x = JSON.parse($('#saveBox').value); if (!x.teams || !x.schedule) throw 0; const single = !!(L && L.single); L = x; if (single) L.single = true; else delete L.single; PID = L.nextPid || 99999; migrateLeague(L); saveLeague(L); ui.importing = false; toast('Franchise loaded'); ui.hubTab = 'home'; rerender(); } catch (e) { toast('That save code did not load'); } };
+ACT.abandon = () => { if (!ui.confirmAbandon) { ui.confirmAbandon = true; toast('Tap Delete again to erase this ' + (L.single ? 'season' : 'franchise')); return; } ui.confirmAbandon = false; clearSave(L.single); L = null; show(titleScreen); };
 
 // --- weekly games ---
 function franchiseWeather() { const w = L.week; const r = Math.random(); return w >= 11 && r < 0.25 ? 'snow' : r < 0.15 ? 'rain' : 'clear'; }
@@ -482,8 +492,19 @@ function finishUserGame(g, hs, as, box, playoff, G) {
   show(() => `<div class="page"><h2>${won ? 'Victory' : hs === as ? 'Tie game' : 'Defeat'}</h2>
     ${G ? boxScoreHtml(G) : `<div class="final">${[teamById(L, g.h), teamById(L, g.a)].map((t, i) => `<div style="--c1:${t.c1};--c2:${t.c2}"><b>${esc(t.ab)}</b><span>${i ? as : hs}</span></div>`).join('')}</div><p class="muted">Simulated. Box score is in League leaders and Rosters.</p>`}
     <h3>Around the league</h3>${scoresHtml(wk)}
-    <div class="row">${btn('contFranchise', 'Continue', undefined, 'go')}</div></div>`);
+    <div class="row">${btn('contLeague', 'Continue', undefined, 'go')}</div></div>`);
 }
+ACT.contLeague = () => contLeague();
+function simAheadHtml() { // skip ahead: every game is simulated, yours too
+  const left = L.schedule.length - L.week; if (left < 2) return `<div class="row simahead">${btn('simPOs', 'Sim to playoffs', undefined, 'ghost small')}</div>`;
+  const wk = Math.min(L.schedule.length, L.week + 5);
+  const opts = []; for (let w = L.week + 2; w <= L.schedule.length; w++) opts.push(`<option value="${w}"${w === wk ? ' selected' : ''}>Week ${w}</option>`);
+  return `<div class="row simahead"><span class="muted">Skip ahead:</span><select id="simTo">${opts.join('')}</select>${btn('simTo', 'Sim to this week', undefined, 'ghost small')}${btn('simPOs', 'Sim to playoffs', undefined, 'ghost small')}</div>`;
+}
+function simDone(what) { const s = L.standings[L.user]; saveLeague(L); toast(what + ' · you are ' + s.w + '-' + s.l + (s.t ? '-' + s.t : '')); rerender(); }
+ACT.simTo = () => { const el = $('#simTo'), wk = el ? +el.value : L.week + 2; simToWeek(L, wk); simDone('Simulated to week ' + (L.phase === 'season' ? L.week + 1 : wk)); };
+ACT.simPOs = () => { simToPlayoffs(L); simDone(L.playoffs.seeds.includes(L.user) ? 'Regular season done: you made the playoffs' : 'Regular season done: you missed the playoffs'); };
+ACT.simPO = () => { simPlayoffs(L); saveLeague(L); toast('Champions: ' + teamById(L, L.playoffs.champ).city + ' ' + teamById(L, L.playoffs.champ).name); rerender(); };
 ACT.simRound = () => { const wk = currentPlayoffGames(L); simOtherGames(L, wk, true); for (const g of wk) if (g.hs === null) { const r = simGame(L, teamById(L, g.h), teamById(L, g.a), true); recordGame(L, g, r.hs, r.as, r.box, true); } advancePlayoffs(L); saveLeague(L); rerender(); };
 
 // --- offseason ---

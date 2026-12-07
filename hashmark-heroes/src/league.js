@@ -1,7 +1,8 @@
 // ---------- league.js : franchise, schedule, sim engine, stats, offseason ----------
 const MAX_SEASONS = 20;
 const STAT_KEYS = ['gp','pa','pc','py','ptd','pint','ra','ry','rtd','rec','rcy','rctd','tk','sk','int','dtd','fga','fgm'];
-const SAVE_KEY = 'hashmark_heroes_franchise_v1';
+const SAVE_KEY = 'hashmark_heroes_franchise_v1', SEASON_KEY = 'hashmark_heroes_season_v1'; // franchise and single season save separately
+const saveKey = single => single ? SEASON_KEY : SAVE_KEY;
 
 function newLeague(userTeam, opts) {
   rng = RNG((opts.seed || Date.now()) & 0xffffffff); PID = 1;
@@ -250,7 +251,7 @@ function finishOffseason(L) {
 }
 
 // ---- save / load ----
-function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(SAVE_KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
+function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(saveKey(L.single), JSON.stringify(L)); return true; } catch (e) { return false; } }
 // older saves: give speed ratings the same position spread new players get (contracts are left alone)
 // v1 -> v2: speed spread by position. v2 -> v3: position-specific attributes
 const OLD_POS_ATTR = { QB: { thr: .65, spd: .2, str: .15 }, RB: { spd: .45, str: .3, hnd: .25 }, WR: { spd: .5, hnd: .5 }, TE: { spd: .3, hnd: .35, blk: .35 },
@@ -273,5 +274,26 @@ function migrateLeague(L) {
   if ((L.v || 1) < 3) all(upgradePlayer);
   L.v = 3;
 }
-function loadLeague() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
-function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+function loadLeague(single) { try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
+function clearSave(single) { try { localStorage.removeItem(saveKey(single)); } catch (e) {} }
+function peekSave(single) { // team and season of a save, for the title menu, without loading it
+  try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s), t = L.teams.find(x => x.id === L.user);
+    return { ab: t ? t.ab : '?', season: L.season, week: L.week, phase: L.phase }; } catch (e) { return null; }
+}
+// ---- simulating ahead: every game, the user's included ----
+function simUserGame(L) { // sims the user's game this week (or this playoff round) and the rest of that week
+  if (L.phase === 'season') {
+    const wk = L.schedule[L.week], g = userGameThisWeek(L);
+    if (g && g.hs === null) { const r = simGame(L, teamById(L, g.h), teamById(L, g.a), false); recordGame(L, g, r.hs, r.as, r.box, false); }
+    simOtherGames(L, wk, false); finishWeek(L); return true;
+  }
+  if (L.phase === 'playoffs') {
+    const wk = currentPlayoffGames(L);
+    for (const g of wk) if (g.hs === null) { const r = simGame(L, teamById(L, g.h), teamById(L, g.a), true); recordGame(L, g, r.hs, r.as, r.box, true); }
+    advancePlayoffs(L); return true;
+  }
+  return false;
+}
+function simToWeek(L, wk) { while (L.phase === 'season' && L.week < wk - 1) simUserGame(L); } // wk = the week (1-based) to stop at, unplayed
+function simToPlayoffs(L) { while (L.phase === 'season') simUserGame(L); }
+function simPlayoffs(L) { while (L.phase === 'playoffs') simUserGame(L); }

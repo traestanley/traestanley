@@ -65,9 +65,9 @@ class Renderer {
     const [b0, b1, bz, bs] = snap.b;
     if (bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) {
       const [sx, sy] = this.toScreen(b0, b1);
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(sx, sy + 1, 3, 1.2, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(sx, sy + 1, 4.2, 1.7, 0, 0, 7); g.fill();
       // a ball in the air is drawn at the players' hands (about chest high), and rises from there
-      const up = Math.max(0, bz - 0.8), hand = 25 * clamp((bz - 0.3) / 0.5, 0, 1), bk = 1 + Math.min(1.6, bz / 9);
+      const up = Math.max(0, bz - 0.8), hand = 25 * clamp((bz - 0.3) / 0.5, 0, 1), bk = 1.4 * (1 + Math.min(1.6, bz / 9)); // drawn a little bigger than life so it's easy to follow
       const by = Math.max(HUD + 8, sy - Math.round(hand + 135 * (1 - Math.exp(-up / 16)))); // high balls ease off so they stay on screen
       if (bs === 1 && snap.km && snap.km.st === 'air') { // kicks tumble end over end
         g.save(); g.translate(sx, by); g.rotate(performance.now() / 1000 * 13); drawFootball(g, 0, 0, bk, false); g.restore();

@@ -70,7 +70,7 @@ function figSide(g, C, frame, carry) {
     figLine(g, sh, elb, 3.6, C.ol); figLine(g, elb, hand, 3, C.ol);
     figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? FIG_SKIN_D : FIG_SKIN);
     figDot(g, hand, 1.3, far ? FIG_SKIN_D : FIG_SKIN);
-    if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 2.5, 1.65, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 1.9, 1.1, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.6, -0.3, 1.2, 0.5); g.restore(); }
+    if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.1, 2.05, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.4, 1.4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.7, -0.35, 1.4, 0.55); g.restore(); }
   };
   // arms swing opposite the legs; the ball carrier tucks it in the near arm
   const swing = run ? 50 * Math.sin(ph) : 0;
@@ -159,7 +159,7 @@ function figFront(g, C, frame, carry, back) {
   g.fillStyle = C.jer; g.beginPath(); g.ellipse(0, shY + 0.4, 5.3, 2, 0, 0, 7); g.fill();
   g.fillStyle = C.jerL; g.beginPath(); g.ellipse(-2, shY - 0.2, 2.2, 0.7, 0, 0, 7); g.fill();
   arm(-4.7, ph, false); arm(4.7, ph + Math.PI, carry && !back);
-  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.3, 1.75, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 1.7, 1.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
+  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
   if (C.ref) { // cap and face
     figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, FIG_SKIN);
