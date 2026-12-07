@@ -343,7 +343,7 @@ function personRow(id,x,i){
   return `<div class="pp"><div><b>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.name||'Unnamed')}</a>`:sr?`<a href="${esc(sr)}" target="_blank" rel="noopener" title="No profile saved: searches LinkedIn">${esc(x.name||'Unnamed')}</a> <span class="meta">(search)</span>`:esc(x.name||'Unnamed')}</b>${x.first&&st==='todo'?'<span class="start">START HERE</span>':''}
   <div class="meta">${esc(x.role||'')}${x.sentAt&&st==='sent'?' · sent '+esc(nice(x.sentAt)):''}${x.connAt&&st==='conn'?' · request sent '+esc(nice(x.connAt))+(since(x.connAt)>=7?' · <span class="late">not accepted yet</span>':''):''}</div></div>
   <div class="acts"><select data-pst="${esc(id)}|${i}" aria-label="Status for ${esc(x.name)}">${PST.map(([k,l])=>`<option value="${k}" ${k===st?'selected':''}>${l}</option>`).join('')}</select>
-  ${x.note?`<button class="sm" data-copy="${esc(id)}|${i}">Copy note</button>`:''}${x.email?`<button class="sm" data-pmail="${esc(id)}|${i}">Draft email</button>`:''}</div></div>`;
+  ${u||sr?`<a class="btn sm" href="${esc(u||sr)}" target="_blank" rel="noopener">${u?'LinkedIn':'Find on LinkedIn'}</a>`:''}${x.note?`<button class="sm" data-copy="${esc(id)}|${i}">Copy note</button>`:''}${x.email?`<button class="sm" data-pmail="${esc(id)}|${i}">Draft email</button>`:''}</div></div>`;
 }
 function renderProspects(){
   const goal=Math.max(0,(+S.target||0)-(+S.salary||0)),earned=bonusYTD(),gap=Math.max(0,goal-earned);
