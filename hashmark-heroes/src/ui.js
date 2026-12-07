@@ -713,7 +713,13 @@ function updateHint(s, offense, passing, mineHasBall) {
   else if (s.ph === 'live' && mineHasBall) h = `Steer with ${stick} · mash <b>${A}</b> to break tackles`;
   else if (s.ph === 'live' && !offense) h = `Move to take over your defender · <b>${B}</b> switch · <b>${A}</b> dive`;
   const el = $('#hintbar');
-  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
+  const now = performance.now();
+  if (el.dataset.h !== h) { el.dataset.h = h; el.dataset.t = now; if (h) el.innerHTML = h; el.hidden = !h; }
+  // tips fade away quickly so they never cover the play; each new tip shows once
+  const seen = updateHint.seen || (updateHint.seen = {}), dur = s.ph === 'live' ? 1400 : s.cut ? 1800 : 2600;
+  const fade = !h || now - el.dataset.t > dur || (seen[h] > 3 && now - el.dataset.t > 700);
+  if (fade && !el.classList.contains('fade')) { el.classList.add('fade'); if (h) seen[h] = (seen[h] || 0) + 1; }
+  else if (!fade && el.classList.contains('fade')) el.classList.remove('fade');
 }
 ACT.pause = () => {
   if (!stageEl.classList.contains('live')) return;
@@ -734,7 +740,9 @@ ACT.titleAudio = () => { const both = Sound.on && Sound.musicOn; Sound.on = Soun
 ACT.quitMatch = () => { stopLoop(); game = null; paused = false; $('#pause').hidden = true; const wasFr = L && cur && (cur === hubScreen); leaveNet(); if (wasFr) showHub(); else show(titleScreen); };
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 2600); }
 function fitStage() {
-  const W = innerWidth, H = innerHeight, s = Math.min(W / VW, H / VH);
+  const W = innerWidth, H = innerHeight;
+  VW = Math.round(clamp(VH * W / Math.max(1, H), VH * 1.4, VH * 2.3)); R.resize();
+  const s = Math.min(W / VW, H / VH);
   cv.style.width = Math.floor(VW * s) + 'px'; cv.style.height = Math.floor(VH * s) + 'px';
   document.body.classList.toggle('portrait', H > W);
 }

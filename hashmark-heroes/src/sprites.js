@@ -2,23 +2,25 @@
 // Player sprites are 14x22 pixel grids. Letters are palette slots, filled in with each team's colours.
 //  o outline · H/h/L helmet / shadow / highlight · s helmet stripe · F facemask · S/z skin / shadow
 //  J/j/K jersey / shadow / highlight · N jersey number block · P/p pants / shadow · O socks · B/b shoes
+const SPR_W = 18, SPR_H = 24, SPK = 1.35; // sprite grid size and how much it's scaled up on the field
 const SPR_HEAD = [
-  '....oooooo....',
-  '...oLLHHHHo...',
-  '..oLHHsHHHHo..',
-  '..oHHHsHHHHFo.',
-  '..ohHHsHHHFFo.',
-  '..ohhHHHzSFo..',
-  '...oohhzSSo...',
+  '......ooooo.......',
+  '....ooLLHHHoo.....',
+  '...oLLHHsHHHHo....',
+  '...oLHHHsHHHHHo...',
+  '...oHHHHsHHHHFFo..',
+  '...ohHHHHHHHoFoFo.',
+  '...ohhHHHHHhoFFFo.',
+  '....oohhhhozSSo...',
 ];
-const SPR_ARMS = { // rows 7-12
-  side: ['..oKKJJJJJjo..', '.oKKJJNNJJJjo.', '.oKJJJNNJJJjo.', '.oKoJJNNJJojo.', '.oSoJJJJJJoSo.', '.ozojjjjjjozo.'],
-  pump: ['..oKKJJJJJjoo.', '.oKKJJNNJJJjSo', 'ooKJJJNNJJJozo', 'oKooJJNNJJjo..', 'oSo.oJJJJJjo..', 'ozo.ojjjjjjo..'],
+const SPR_ARMS = { // rows 8-15: shoulder pads, jersey number, belt
+  side: ['..oooKKKJJJJJJjoo.', '.oKKKKJJJJJJJJjjo.', '.oKKJJJNNNNJJJjjo.', '.oKoJJJNJJNJJJjoo.', '.oKoJJJNNNNJJJjoSo', '.oSoJJJJJJJJJJjozo', '.ozooJJJJJJJJjjoo.', '...ooBBBBBBBBBoo..'],
+  pump: ['..oooKKKJJJJJJjooo', '.oKKKKJJJJJJJJjjSo', 'ooKKJJJNNNNJJJjozo', 'oKKoJJJNJJNJJJjo..', 'oSooJJJNNNNJJJjo..', 'ozo.oJJJJJJJJJjo..', '....oJJJJJJJJjjo..', '...ooBBBBBBBBBoo..'],
 };
-const SPR_LEGS = { // rows 13-21
-  stand: ['..ooPPPPPpoo..', '...oPPPPPPpo..', '...oPPpoPPpo..', '...oPPpoPPpo..', '...oOOooOOoo..', '...oOOooOOo...', '...oPPooPPo...', '..oBBbooBBbo..', '..ooooo.oooo..'],
-  stride: ['..ooPPPPPpoo..', '..oPPPPPPPPo..', '.oPPpo.oPPPo..', '.oPpo...oPPo..', 'oOOo....oOOo..', 'oOOo.....oOOo.', 'oBbo.....oPPo.', 'ooo......oBBbo', '..........oooo'],
-  pass: ['..ooPPPPPpoo..', '...oPPPPPPpo..', '...oPPpoPPpo..', '...ooPPoPPo...', '....oOOoOOo...', '....oOOooOOo..', '...oBBboPPo...', '...ooooooBBbo.', '.........oooo.'],
+const SPR_LEGS = { // rows 16-23: pants, socks with a white stripe, cleats
+  stand: ['...oPPPPPPPPPpo...', '...oPPPPpoPPPpo...', '...oPPPPpoPPPpo...', '....oOOOooOOOo....', '....oWWWooWWWo....', '....oOOOooOOOo....', '...oBBBbooBBBbo...', '...oooooo.oooooo..'],
+  stride: ['...oPPPPPPPPPpo...', '..oPPPPPpo.oPPPpo.', '.oPPPpo.....oPPpo.', 'oOOOo........oOOo.', 'oWWo.........oWWWo', 'oOOo.........oOOo.', 'oBbo........oBBBbo', 'ooo.........oooooo'],
+  pass: ['...oPPPPPPPPPpo...', '....oPPPpoPPPpo...', '....oPPpo.oPPPo...', '.....oOOo.oOOOo...', '....oWWo...oWWo...', '...oOOo....oOOo...', '..oBBbo....oBBBbo.', '..oooo.....oooooo.'],
 };
 const SPR_FRAMES = { stand: ['side', 'stand'], run0: ['pump', 'stride'], run1: ['side', 'pass'], run2: ['side', 'stride'], run3: ['pump', 'pass'] };
 function mixHex(hex, k, to) { // k < 1 darkens; `to` = 255 lightens toward white
@@ -29,10 +31,10 @@ const SPRITES = {};
 function playerSprite(c1, c2, frame, face) {
   const key = c1 + c2 + frame + face; if (SPRITES[key]) return SPRITES[key];
   const pal = { o: '#141418', H: c2, h: mixHex(c2, 0.7), L: mixHex(c2, 0.45, 255), s: c1, F: '#c4c8d0', S: '#c98d5e', z: '#93603c',
-    J: c1, j: mixHex(c1, 0.66), K: mixHex(c1, 0.3, 255), N: c2, P: '#f2f2f2', p: '#b4b6c2', O: c1, B: '#1d1d22', b: '#62646e' };
+    J: c1, j: mixHex(c1, 0.66), K: mixHex(c1, 0.3, 255), N: c2, P: mixHex(c2, 0.15, 255), p: mixHex(c2, 0.68), O: c1, W: '#f4f4f4', B: '#1d1d22', b: '#62646e' };
   const [arms, legs] = SPR_FRAMES[frame], rows = SPR_HEAD.concat(SPR_ARMS[arms], SPR_LEGS[legs]);
-  const cv = document.createElement('canvas'); cv.width = 14; cv.height = 22; const g = cv.getContext('2d');
-  rows.forEach((r, y) => { for (let x = 0; x < 14; x++) { const ch = r[x]; if (!ch || ch === '.') continue; g.fillStyle = pal[ch]; g.fillRect(face < 0 ? 13 - x : x, y, 1, 1); } });
+  const cv = document.createElement('canvas'); cv.width = SPR_W; cv.height = SPR_H; const g = cv.getContext('2d');
+  rows.forEach((r, y) => { for (let x = 0; x < SPR_W; x++) { const ch = r[x]; if (!ch || ch === '.') continue; g.fillStyle = pal[ch]; g.fillRect(face < 0 ? SPR_W - 1 - x : x, y, 1, 1); } });
   return (SPRITES[key] = cv);
 }
 function drawFootball(g, x, y, k, spin) { // shaded ball, k = size multiplier
@@ -114,36 +116,37 @@ Object.assign(Renderer.prototype, {
     try { this.drawSprite(a, snap, me, i); } finally { this.g.restore(); }
   },
   drawSprite(a, snap, me, i) {
-    const g = this.g, [, , team, pc, f, num, face, anim] = a, T = snap.tm[team];
+    const g = this.g, [, , team, pc, f, num, face, anim] = a, T = snap.tm[team], K = SPK;
     this.lastAnim = this.lastAnim || [];
     const moving = this.lastAnim[i] !== undefined && Math.abs(this.lastAnim[i] - anim) > 0.001; this.lastAnim[i] = anim;
     this.moveT = this.moveT || []; if (moving) this.moveT[i] = 0.12; else this.moveT[i] = Math.max(0, (this.moveT[i] || 0) - 1 / 60);
-    g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 6.5, 2.2, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
     if ((f & 16) && (me === undefined || me < 0 || snap.pos === me)) {
-      g.strokeStyle = '#141418'; g.lineWidth = 3; g.beginPath(); g.ellipse(0.5, 0.5, 9.5, 4.2, 0, 0, 7); g.stroke();
-      g.strokeStyle = '#ffe14d'; g.lineWidth = 1.5; g.stroke();
+      g.strokeStyle = '#141418'; g.lineWidth = 3; g.beginPath(); g.ellipse(0.5, 0.5, 11 * K, 4.8 * K, 0, 0, 7); g.stroke();
+      g.strokeStyle = '#ffe14d'; g.lineWidth = 1.6; g.stroke();
     }
+    const W = SPR_W * K, H = SPR_H * K;
     if (f & 2) { // knocked down: lying on his back
-      g.save(); g.translate(face > 0 ? 9 : -9, -3); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
-      g.drawImage(playerSprite(T.c1, T.c2, 'stand', face), -7, -21); g.restore(); return;
+      g.save(); g.translate(face > 0 ? H * 0.45 : -H * 0.45, -W * 0.2); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
+      g.drawImage(playerSprite(T.c1, T.c2, 'stand', face), -W / 2, -H, W, H); g.restore(); return;
     }
-    const frame = (this.moveT[i] || 0) > 0 ? 'run' + (Math.floor(anim * 2.4) % 4) : 'stand', bob = frame === 'run1' || frame === 'run3' ? 1 : 0;
+    const frame = (this.moveT[i] || 0) > 0 ? 'run' + (Math.floor(anim * 2.4) % 4) : 'stand', bob = frame === 'run1' || frame === 'run3' ? K : 0;
     const spr = playerSprite(T.c1, T.c2, frame, face);
-    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 0.9); g.drawImage(spr, -7, -21); g.restore(); }
-    else g.drawImage(spr, -7, -21 + bob);
-    const top = -21 + bob;
-    if (f & 1) drawFootball(g, face > 0 ? 6 : -6, top + 11, 0.9);
+    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 0.9); g.drawImage(spr, -W / 2, -H, W, H); g.restore(); }
+    else g.drawImage(spr, Math.round(-W / 2), Math.round(-H + bob), W, H);
+    const top = -H + bob;
+    if (f & 1) drawFootball(g, face > 0 ? W * 0.36 : -W * 0.36, top + 13 * K, 1.15);
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
     if (mine || other) {
-      const col = mine ? '#ffe14d' : '#ff5a8a', y = top - 9;
-      g.fillStyle = '#141418'; g.fillRect(-4, y - 1, 9, 4); g.fillRect(-3, y + 3, 7, 2); g.fillRect(-1, y + 5, 3, 2);
-      g.fillStyle = col; g.fillRect(-3, y, 7, 2); g.fillRect(-2, y + 2, 5, 2); g.fillRect(0, y + 4, 1, 2);
+      const col = mine ? '#ffe14d' : '#ff5a8a', y = top - 10;
+      g.fillStyle = '#141418'; g.fillRect(-5, y - 1, 11, 4); g.fillRect(-4, y + 3, 9, 2); g.fillRect(-2, y + 5, 5, 2); g.fillRect(-1, y + 7, 3, 1);
+      g.fillStyle = col; g.fillRect(-4, y, 9, 2); g.fillRect(-3, y + 2, 7, 2); g.fillRect(-1, y + 4, 3, 2); g.fillRect(0, y + 6, 1, 1);
     }
     if ((f & 64) && (me === undefined || me < 0 || snap.pos === me)) {
       const idx = ['RB', 'WR1', 'WR2', 'TE', 'WR3'].indexOf(POSNAMES[pc]), on = f & 16;
-      g.fillStyle = '#141418'; g.fillRect(-6, top - 15, 13, 12);
-      g.fillStyle = on ? '#ffe14d' : '#2a2d36'; g.fillRect(-5, top - 14, 11, 10);
-      g.fillStyle = on ? '#141418' : '#fff'; g.font = '8px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(idx + 1), 1, top - 8);
+      g.fillStyle = '#141418'; g.fillRect(-7, top - 17, 15, 14);
+      g.fillStyle = on ? '#ffe14d' : '#2a2d36'; g.fillRect(-6, top - 16, 13, 12);
+      g.fillStyle = on ? '#141418' : '#fff'; g.font = '10px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(idx + 1), 0.5, top - 9.5);
     }
   },
   drawHUD(s) {
@@ -160,12 +163,12 @@ Object.assign(Renderer.prototype, {
       if (s.pos === i) drawFootball(g, x + 40, HUD / 2, 0.9);
     }
     const q = s.q > 4 ? 'OT' : 'Q' + s.q, m = Math.floor(s.clk / 60), sec = String(s.clk % 60).padStart(2, '0');
-    bev(200, 3, 80, HUD - 6, '#05060a');
-    g.fillStyle = '#ff5a3a'; g.textAlign = 'center'; g.fillText(q + ' ' + m + ':' + sec, 240, HUD / 2 + 1);
+    bev(VW / 2 - 40, 3, 80, HUD - 6, '#05060a');
+    g.fillStyle = '#ff5a3a'; g.textAlign = 'center'; g.fillText(q + ' ' + m + ':' + sec, VW / 2, HUD / 2 + 1);
     const ord = ['', '1st', '2nd', '3rd', '4th'][s.dn] || '';
     const ytxt = s.x === 50 ? '50' : s.x < 50 ? 'OWN ' + Math.round(s.x) : 'OPP ' + Math.round(100 - s.x);
     const sp = s.km ? { ko: 'KICKOFF', punt: 'PUNT', fg: 'FIELD GOAL ' + s.km.d, pat: 'EXTRA POINT' }[s.km.ty] : s.pk === 'ret' ? 'RETURN' : s.conv ? 'TRY FOR 1 OR 2' : null;
     g.textAlign = 'right'; g.fillStyle = '#05060a'; const txt = sp || ord + ' & ' + (s.fdx >= 100 ? 'GOAL' : s.tg) + '  ' + ytxt;
-    g.fillText(txt, VW - 29, HUD / 2 + 2); g.fillStyle = '#ffe14d'; g.fillText(txt, VW - 30, HUD / 2 + 1);
+    g.fillText(txt, VW - 55, HUD / 2 + 2); g.fillStyle = '#ffe14d'; g.fillText(txt, VW - 56, HUD / 2 + 1);
   },
 });

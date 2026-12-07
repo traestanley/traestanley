@@ -62,25 +62,31 @@ function shade(hex, k) {
   return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
 }
 const CUT_TEXT = { td: 'TOUCHDOWN!', pick: 'PICKED OFF!', pick6: 'PICK SIX!', sack: 'SACK!', safety: 'SAFETY!', fg: "IT'S GOOD!", block: 'BLOCKED!', big: 'BIG PLAY!' };
-const CUT_LEN = 2.3;
+const CUT_LEN = 2.3, CH = 270; let CW = 480; // the cut-scene box widens to fill wide phone screens
 // returns true while the scene is still playing
 Renderer.prototype.drawCut = function (cut, snap, t) {
   if (t > CUT_LEN) return false;
+  this.g.fillStyle = '#000'; this.g.fillRect(0, HUD, VW, VH - HUD);
+  const ck = (VH - HUD) / (CH - HUD); CW = Math.max(400, Math.round(VW / ck));
+  this.g.save(); this.g.translate((VW - CW * ck) / 2, HUD + (VH - HUD - (CH - HUD) * ck) / 2 - HUD * ck); this.g.scale(ck, ck);
+  try { return this.drawCutBox(cut, snap, t); } finally { this.g.restore(); }
+};
+Renderer.prototype.drawCutBox = function (cut, snap, t) {
   const g = this.g, T = snap.tm[cut.tm], V = snap.tm[cut.vt], k = cut.k;
   const ease = v => 1 - Math.pow(1 - clamp(v, 0, 1), 3);
-  const off = t < 0.18 ? (1 - ease(t / 0.18)) * VW : t > CUT_LEN - 0.16 ? -ease((t - (CUT_LEN - 0.16)) / 0.16) * VW : 0;
-  const y0 = 30, y1 = VH - 6, h = y1 - y0;
-  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, HUD, VW, VH - HUD);
+  const off = t < 0.18 ? (1 - ease(t / 0.18)) * CW : t > CUT_LEN - 0.16 ? -ease((t - (CUT_LEN - 0.16)) / 0.16) * CW : 0;
+  const y0 = 30, y1 = CH - 6, h = y1 - y0;
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, HUD, CW, CH - HUD);
   const impact = k === 'sack' || k === 'safety' || k === 'block' || k === 'pick';
   const shake = impact && t > 0.4 && t < 0.62 ? [(Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6] : [0, 0];
   g.save(); g.translate(Math.round(off + shake[0]), Math.round(shake[1]));
-  g.beginPath(); g.rect(6, y0, VW - 12, h); g.clip();
+  g.beginPath(); g.rect(6, y0, CW - 12, h); g.clip();
   // background: radial comic burst in team colours, or speed streaks for a big run
   const base = T.c1, dark = shade(T.c1, 0.55), fx = 300, fy = y0 + h * 0.45;
-  g.fillStyle = dark; g.fillRect(0, y0, VW, h);
+  g.fillStyle = dark; g.fillRect(0, y0, CW, h);
   if (k === 'big') {
     g.fillStyle = 'rgba(255,255,255,.22)';
-    for (let i = 0; i < 26; i++) { const yy = y0 + ((i * 37) % h), len = 40 + (i * 53) % 90, xx = VW - ((t * 900 + i * 131) % (VW + len)); g.fillRect(Math.round(xx), yy, len, 2); }
+    for (let i = 0; i < 26; i++) { const yy = y0 + ((i * 37) % h), len = 40 + (i * 53) % 90, xx = CW - ((t * 900 + i * 131) % (CW + len)); g.fillRect(Math.round(xx), yy, len, 2); }
   } else {
     g.fillStyle = base; const n = 28, rot = t * 0.35;
     for (let i = 0; i < n; i += 2) { const a0 = rot + i / n * Math.PI * 2, a1 = rot + (i + 1) / n * Math.PI * 2; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + Math.cos(a0) * 600, fy + Math.sin(a0) * 600); g.lineTo(fx + Math.cos(a1) * 600, fy + Math.sin(a1) * 600); g.fill(); }
@@ -143,7 +149,7 @@ Renderer.prototype.drawCut = function (cut, snap, t) {
   }
   g.restore();
   // letterbox frame
-  g.fillStyle = '#000'; g.fillRect(0, HUD, VW, y0 - HUD); g.fillRect(0, y1, VW, VH - y1); g.fillRect(0, HUD, 6, VH); g.fillRect(VW - 6, HUD, 6, VH);
+  g.fillStyle = '#000'; g.fillRect(0, HUD, CW, y0 - HUD); g.fillRect(0, y1, CW, CH - y1); g.fillRect(0, HUD, 6, CH); g.fillRect(CW - 6, HUD, 6, CH);
   return true;
 };
 Renderer.prototype.starBurst = function (x, y, rx, ry, col, t) {

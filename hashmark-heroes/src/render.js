@@ -1,5 +1,7 @@
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
-const VW = 480, VH = 270, HUD = 18, S = 8;
+// The view always shows the whole field from sideline to sideline; its width follows the screen's shape.
+const HUD = 18, S = 6;
+let VH = HUD + Math.round((FW + 4) * S), VW = Math.round(VH * 16 / 9);
 const FONT = '"Russo One", "Arial Black", Impact, sans-serif';
 const POSNAMES = ['QB', 'RB', 'WR1', 'WR2', 'TE', 'OL1', 'OL2', 'DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S', 'WR3', 'OL3', 'OL4', 'OL5', 'DL3', 'DL4', 'LB3', 'S2'];
 class Renderer {
@@ -8,6 +10,7 @@ class Renderer {
     this.cam = { x: 30, y: CY }; this.field = null; this.weather = 'clear'; this.drops = [];
     for (let i = 0; i < 90; i++) this.drops.push([Math.random() * VW, Math.random() * VH, 0.5 + Math.random()]);
   }
+  resize() { if (this.c.width !== VW * 2) { this.c.width = VW * 2; this.c.height = VH * 2; } }
   toScreen(x, y) { return [Math.round((x - this.cam.x) * S + VW / 2), Math.round((y - this.cam.y) * S + HUD + (VH - HUD) / 2)]; }
   toWorld(px, py) { return [(px - VW / 2) / S + this.cam.x, (py - HUD - (VH - HUD) / 2) / S + this.cam.y]; }
   buildField(snap) { // pre-render the static field for the current possession
@@ -36,7 +39,9 @@ class Renderer {
     this.buildField(snap);
     // camera follows the ball
     const bx = snap.b[0], by = snap.b[1];
-    const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2, tx = clamp(bx + 6 * dir, -10 + VW / 2 / S - ex, 110 - VW / 2 / S + ex), ty = clamp(by, (VH - HUD) / 2 / S - 11, FW - (VH - HUD) / 2 / S + 11);
+    const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2;
+    const hw = VW / 2 / S, hh = (VH - HUD) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
+    const tx = fit(bx + 6 * dir, -10 + hw - ex, 110 - hw + ex), ty = 2 * hh >= FW + 3 ? FW / 2 + 0.6 : fit(by, hh - 6, FW - hh + 6);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     g.fillStyle = '#245a23'; g.fillRect(0, 0, VW, VH);
     this.crowdT = (this.crowdT || 0) + dt * (snap.cut || (snap.msg && /TOUCHDOWN|GOOD|INTERCEPT|PICK|SACK|SAFETY/.test(snap.msg.t)) ? 3 : 1);
