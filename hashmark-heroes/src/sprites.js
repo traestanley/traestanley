@@ -128,7 +128,7 @@ Object.assign(Renderer.prototype, {
     const FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
     if (f & 2) { // knocked down: lying on his back
       g.save(); g.translate(face > 0 ? -9 * FK : 9 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', false, face), dx, dy, FW2, FH2); g.restore(); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face), dx, dy, FW2, FH2); g.restore(); return; // a tackled runner keeps the ball in his arms
     }
     if (a[8]) { // fixed poses (kicking, holding). A kicker is lined up so his toe meets the ball at contact
       const pose = POSE_CODES[a[8]]; this.kshift = this.kshift || [];
@@ -158,7 +158,7 @@ Object.assign(Renderer.prototype, {
     const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face);
     if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face), dx, dy, FW2, FH2); g.restore(); }
     else g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
-    const top = -20 * FK;
+    let top = -20 * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
     if (mine || other) {
       const col = mine ? '#ffe14d' : '#ff5a8a', y = top - 10;
@@ -167,9 +167,12 @@ Object.assign(Renderer.prototype, {
     }
     if ((f & 64) && (me === undefined || me < 0 || snap.pos === me)) {
       const idx = ['RB', 'WR1', 'WR2', 'TE', 'WR3'].indexOf(POSNAMES[pc]), on = f & 16;
-      g.fillStyle = '#141418'; g.fillRect(-7, top - 17, 15, 14);
-      g.fillStyle = on ? '#ffe14d' : '#2a2d36'; g.fillRect(-6, top - 16, 13, 12);
-      g.fillStyle = on ? '#141418' : '#fff'; g.font = '10px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(idx + 1), 0.5, top - 9.5);
+      const oc = this.showOpen === false ? null : f & 512 ? '#22b14c' : f & 1024 ? '#f08a1c' : f & 2048 ? '#d8343a' : null; // open / tight / covered
+      const [, py0] = this.toScreen(a[0], a[1]); top = Math.max(top, HUD + 18 - py0); // keep the badge below the scoreboard bar
+      g.fillStyle = on ? '#ffe14d' : '#141418'; g.fillRect(-7, top - 17, 15, 14); // the selected receiver gets a yellow frame
+      if (on && oc) { g.fillStyle = '#141418'; g.fillRect(-6, top - 16, 13, 12); }
+      g.fillStyle = oc || (on ? '#ffe14d' : '#2a2d36'); g.fillRect(-5, top - 15, 11, 10);
+      g.fillStyle = on && !oc ? '#141418' : '#fff'; g.font = '10px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(idx + 1), 0.5, top - 9.5);
     }
   },
   drawHUD(s) {

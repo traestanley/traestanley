@@ -173,11 +173,12 @@ const FORMS = {
 const OL_POS = [[-0.6, -4.4], [-0.6, -2.2], [-0.6, 0], [-0.6, 2.2], [-0.6, 4.4]];
 // Routes: waypoints [downfield, toward-sideline]; "cont" = keep running after last point
 const ROUTES = {
-  go: { w: [[32, 0]], cont: 1 }, slant: { w: [[3, 0], [14, -9]], cont: 1 }, out: { w: [[8, 0], [8, 10]], cont: 0 },
-  in: { w: [[10, 0], [10, -14]], cont: 1 }, post: { w: [[11, 0], [32, -10]], cont: 1 }, corner: { w: [[11, 0], [24, 10]], cont: 1 },
-  curl: { w: [[12, 0], [10, -1]], cont: 0 }, flat: { w: [[2, 4], [3, 12]], cont: 0 }, wheel: { w: [[2, 6], [6, 12], [32, 12]], cont: 1 },
-  screen: { w: [[-2, 4], [-1.5, 6]], cont: 0 }, drag: { w: [[3, 0], [4, -22]], cont: 1 }, seam: { w: [[28, -2]], cont: 1 },
-  hitch: { w: [[7, 0], [5.5, 0]], cont: 0 }, block: { w: [], cont: 0 },
+  // three levels: short (about 5), middle (10-12) and deep (20+); breaks toward the sideline are wider, inside breaks less sharp
+  go: { w: [[32, 0]], cont: 1 }, slant: { w: [[3, 0], [12, -6]], cont: 1 }, out: { w: [[11, 0], [11, 9]], cont: 0 },
+  in: { w: [[12, 0], [12, -11]], cont: 1 }, post: { w: [[12, 0], [32, -7]], cont: 1 }, corner: { w: [[12, 0], [24, 11]], cont: 1 },
+  curl: { w: [[13, 0], [11, -1]], cont: 0 }, flat: { w: [[2, 4], [4, 13]], cont: 0 }, wheel: { w: [[2, 6], [6, 12], [32, 12]], cont: 1 },
+  screen: { w: [[-2, 4], [-1.5, 6]], cont: 0 }, drag: { w: [[3, 0], [4, -18]], cont: 1 }, seam: { w: [[28, -1]], cont: 1 },
+  hitch: { w: [[6, 0], [5, 0]], cont: 0 }, block: { w: [], cont: 0 },
 };
 const PASS_CONCEPTS = [
   ['Four Verts', 'go', 'go', 'seam', 'flat', 'WR1'], ['Slants', 'slant', 'slant', 'drag', 'block', 'WR2'],

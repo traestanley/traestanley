@@ -782,7 +782,17 @@ function updateButtons(s) {
   const inAir = s.b[3] === 1 && !s.km, live = s.ph === 'live';
   let la = offense ? (s.ph === 'pre' || s.ph === 'call' ? 'SNAP' : passing ? 'THROW' : 'BREAK') : mineHasBall ? 'BREAK' : 'DIVE';
   let lb = offense ? (live && inAir ? 'JUMP' : live && mineHasBall && !passing ? 'DIVE' : 'NEXT') : mineHasBall && live ? 'DIVE' : 'SWITCH';
-  if (s.km) { const place = s.km.ty === 'fg' || s.km.ty === 'pat'; la = offense ? (s.km.st === 'sweep' ? 'AIM' : 'KICK') : place ? 'BLOCK' : '–'; lb = offense ? (s.km.ty === 'ko' ? 'ONSIDE' : '–') : s.km.ty === 'punt' ? 'FAIR' : '–'; }
+  if (s.ph === 'dead' || s.ph === 'over' || s.ph === 'break') { la = '–'; lb = '–'; } // between plays: nothing to press until the next call
+  if (s.km) {
+    const st = s.km.st, place = s.km.ty === 'fg' || s.km.ty === 'pat', setting = ['sweep', 'meter', 'aim'].includes(st), away = st === 'air' || st === 'loose';
+    if (offense) { // kicking team: aim and kick; once it's away nothing until the catch (then DIVE / SWITCH to cover)
+      la = setting ? (st === 'sweep' ? 'AIM' : 'KICK') : '–';
+      lb = setting && s.km.ty === 'ko' ? 'ONSIDE' : '–';
+    } else { // receiving team
+      la = place && !away ? 'BLOCK' : '–';
+      lb = s.km.ty === 'punt' && !place ? 'FAIR' : '–';
+    }
+  }
   if (s.cut) la = 'SKIP';
   const showTO = s.ph === 'dead' && !!(s.toOK && s.toOK[myIdx]); if ($('#toBtn').hidden === showTO) $('#toBtn').hidden = !showTO;
   updateHint(s, offense, passing, mineHasBall);
@@ -821,12 +831,15 @@ ACT.pause = () => {
     ${!mp ? btn('resume', 'Resume', undefined, 'go') : btn('resume', 'Back to the game', undefined, 'go')}
     ${btn('sound', 'Sound effects: ' + (Sound.on ? 'on' : 'off'), undefined, 'ghost')}
     ${btn('music', 'Music: ' + (Sound.musicOn ? 'on' : 'off'), undefined, 'ghost')}
+    ${btn('openToggle', 'Open-receiver colors: ' + (R.showOpen === false ? 'off' : 'on'), undefined, 'ghost')}
     ${!mp && game ? btn('penToggle', 'Penalties: ' + (game.pens ? 'on' : 'off'), undefined, 'ghost') : ''}
     ${btn('quitMatch', mp ? 'Leave game' : matchOpts && matchOpts.onFinish && L && game && game.teams.includes(userTeam(L)) ? 'Quit (game will not count)' : 'Quit to menu', undefined, 'danger')}</div>`;
 };
 $('#pauseBtn').addEventListener('click', e => { e.stopPropagation(); ACT.pause(); });
 $('#toBtn').addEventListener('click', e => { e.stopPropagation(); callTimeout(); });
 ACT.penToggle = () => { if (!game) return; game.pens = !game.pens; if (matchOpts && matchOpts.penalties !== undefined) matchOpts.penalties = game.pens; if (L && game.teams.includes(userTeam(L))) { L.pens = game.pens ? 1 : 0; saveLeague(L); } else { exh.pens = game.pens ? 1 : 0; saveExh(); } ACT.pause(); };
+ACT.openToggle = () => { R.showOpen = R.showOpen === false; try { localStorage.setItem('hh_open', R.showOpen ? '1' : '0'); } catch (e) {} ACT.pause(); };
+try { if (localStorage.getItem('hh_open') === '0') R.showOpen = false; } catch (e) {}
 ACT.resume = () => { paused = false; $('#pause').hidden = true; };
 ACT.sound = () => { Sound.on = !Sound.on; Sound.save(); Sound.setMode(Sound.want); ACT.pause(); };
 ACT.music = () => { Sound.musicOn = !Sound.musicOn; Sound.save(); Sound.applyMusic(); ACT.pause(); };

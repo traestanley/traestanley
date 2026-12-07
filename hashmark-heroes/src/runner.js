@@ -159,6 +159,10 @@ function figFront(g, C, frame, carry, back) {
   g.fillStyle = C.jer; g.beginPath(); g.ellipse(0, shY + 0.4, 5.3, 2, 0, 0, 7); g.fill();
   g.fillStyle = C.jerL; g.beginPath(); g.ellipse(-2, shY - 0.2, 2.2, 0.7, 0, 0, 7); g.fill();
   arm(-4.7, ph, false); arm(4.7, ph + Math.PI, carry && !back);
+  if (carry && back) { // from behind you see the ball tucked at his side
+    g.fillStyle = C.ol; g.beginPath(); g.ellipse(5.6, shY + 3.6, 2.0, 1.5, 0.5, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(5.6, shY + 3.6, 1.4, 0.9, 0.5, 0, 7); g.fill();
+    arm(4.7, ph + Math.PI, false);
+  }
   if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
   if (C.ref) { // cap and face

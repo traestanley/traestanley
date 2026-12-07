@@ -39,6 +39,7 @@ An original 16-bit-style football game for phones and desktop browsers. You call
 - **Penalties (optional):** turn them on in the game setup or the pause menu. The referee drops a flag for false starts, offsides, holding (wipes out a gain) and pass interference (spot foul and a first down).
 - **Teams switch ends every quarter**, like a real game. Each team drives toward the opposite end zone in the 2nd and 4th quarters, and the controls follow the screen.
 - **Three real difficulty levels.** Against the CPU, each level changes how often its defense guesses your play (10% / 22% / 35%), its players' ratings (−4 / +2 / +6), how fast its defenders react and how tightly they cover, how hard it is to break tackles, how well its QB reads the field and avoids picks, how its runners find cutback lanes, and how well it sets the edge on outside runs.
+- **Receivers use the whole field.** Outside receivers line up on the numbers wherever the ball is spotted, routes break at three depths (short, middle and deep), and receivers who drift too close spread apart. Each receiver's number turns **green** when he's open, **orange** when it's tight and **red** when he's covered (switch this off in the pause menu).
 - **Smarter coverage.** Pass protection blocks rushers, not defenders covering a receiver. A back running a wheel route up the sideline gets switched to a corner or the deep safety, and defenders go after a long lob if they can get there before the ball.
 - Rain and snow, four quarter lengths, touch controls and keyboard controls.
 

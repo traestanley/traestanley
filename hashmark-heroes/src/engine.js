@@ -6,6 +6,7 @@ const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd']; // fixed body 
 const POSCODE = { QB: 0, RB: 1, WR1: 2, WR2: 3, TE: 4, OL1: 5, OL2: 6, DL1: 7, DL2: 8, LB1: 9, LB2: 10, CB1: 11, CB2: 12, S: 13, WR3: 14, OL3: 15, OL4: 16, OL5: 17, DL3: 18, DL4: 19, LB3: 20, S2: 21, K: 22, P: 23, H: 24, KR: 25 };
 for (let i = 1; i <= 11; i++) { POSCODE['C' + i] = 25 + i; POSCODE['R' + i] = 36 + i; }
 const ELIG = ['RB', 'WR1', 'WR2', 'TE', 'WR3'];
+const WIDE_Y = 4.6; // outside receivers line up this far from the sideline
 const DLS = ['DL1', 'DL2', 'DL3', 'DL4'], OLS = ['OL1', 'OL2', 'OL3', 'OL4', 'OL5'];
 // difficulty: what changes for the CPU team when it plays a human
 //  guess: how often the CPU defense guesses your play    rat: CPU player ratings +/-
@@ -260,12 +261,15 @@ class Game {
     };
     mk('QB', o, Lo.QB[0], los + F.QB[0], cy + F.QB[1]);
     mk('RB', o, Lo.RB[0], los + F.RB[0], cy + F.RB[1]);
-    mk('WR1', o, Lo.WR[0], los + F.WR1[0], cy + F.WR1[1]);
-    mk('WR2', o, Lo.WR[1], los + F.WR2[0], cy + F.WR2[1]);
+    // receivers line up by the field, not the ball: outside receivers on the numbers, slots halfway in
+    const wide = dy => dy < 0 ? WIDE_Y : FW - WIDE_Y;
+    const wrY = dy => Math.abs(dy) >= 15 ? wide(dy) : Math.abs(dy) >= 9 ? cy + Math.sign(dy) * Math.max(7, Math.abs(wide(dy) - cy) * 0.45) : cy + dy;
+    mk('WR1', o, Lo.WR[0], los + F.WR1[0], wrY(F.WR1[1]));
+    mk('WR2', o, Lo.WR[1], los + F.WR2[0], wrY(F.WR2[1]));
     const runSide = play.kind === 'run' ? (play.path.find(w => w[0] >= 0) || play.path[play.path.length - 1])[1] : 0;
     const teY = Math.abs(runSide) >= 6 && Math.sign(runSide) !== Math.sign(F.TE[1]) ? -F.TE[1] : F.TE[1]; // the tight end lines up on the side of an outside run
     mk('TE', o, Lo.TE[0], los + F.TE[0], cy + teY);
-    mk('WR3', o, Lo.WR[2], los + F.WR3[0], cy + F.WR3[1]);
+    mk('WR3', o, Lo.WR[2], los + F.WR3[0], wrY(F.WR3[1]));
     OLS.forEach((k, i) => mk(k, o, Lo.OL[i], los + OL_POS[i][0], cy + OL_POS[i][1]));
     // 4-3 defence: CBs on the two widest receivers, LB3 on the TE, S on the other inside receiver, S2 deep
     const recs = A.filter(a => ['WR1', 'WR2', 'WR3', 'TE'].includes(a.k)).sort((a, b) => a.y - b.y);
@@ -649,14 +653,22 @@ class Game {
       return this.aiBlock(a);
     }
     if (play.kind === 'run') return;
-    this.runRoute(a, dt);
+    this.runRoute(a, dt); this.spaceOut(a);
     if (B.s === 0 && P.carrier !== a && (P.carrier.k !== 'QB' || P.crossed)) { a.blocker = true; this.aiBlock(a); }
+  }
+  spaceOut(a) { // two receivers within 5 yards: the one on the shorter route slides away into open grass
+    const P = this.play; a.spaced = false; if (P.t < 0.9 || P.thrown) return;
+    for (const e of this.eligibles()) {
+      if (e === a || e.route === ROUTES.block || !e.route) continue;
+      const dd = dist(a, e); if (dd >= 5 || a.x > e.x + 0.5) continue;
+      const s = Math.sign(a.y - e.y) || (a.y < P.cy ? -1 : 1); a.ty = clamp(a.ty + s * (5 - dd) * 0.9, 2, FW - 2); a.spaced = true;
+    }
   }
   runRoute(a) {
     const W = a.route.w;
     if (a.wi < W.length) {
       const w = W[a.wi], tx = a.x0 + w[0], ty = a.y0 + w[1] * a.sgn;
-      a.tx = Math.min(tx, 108.6); a.ty = ty; if (Math.hypot(a.tx - a.x, ty - a.y) < 0.7) a.wi++; // never run out the back of the end zone
+      a.tx = Math.min(tx, 108.6); a.ty = clamp(ty, 2, FW - 2); if (Math.hypot(a.tx - a.x, a.ty - a.y) < 0.7 || (a.spaced && Math.abs(a.tx - a.x) < 0.8 && Math.abs(a.ty - a.y) < 5)) a.wi++; // never run out the back of the end zone (or out of bounds)
       if (a.k === 'RB' && this.play.play.pa && this.play.t < 0.5) { a.tx = this.play.los; a.ty = a.y0; }
     } else if (a.route.cont) {
       const p0 = W.length > 1 ? W[W.length - 2] : [0, 0], p1 = W[W.length - 1];
@@ -1270,7 +1282,7 @@ class Game {
 
   // ---------- snapshot for rendering / network ----------
   snapshot() {
-    const o = this.poss, P = this.play;
+    const o = this.poss, P = this.play; let openLive = false;
     const ctl = [this.controlled(0), this.controlled(1)];
     const tgt = P && this.ball.s === 0 && P.carrier.k === 'QB' && !P.thrown && P.play.kind === 'pass' ? this.eligibles() : null;
     const fl = this.flipped(), X = x => fl ? 100 - x : x, Y = y => fl ? FW - y : y, r2 = v => Math.round(v * 100) / 100;
@@ -1279,10 +1291,11 @@ class Game {
       ph: this.phase, sc: this.score, q: this.quarter, clk: Math.ceil(this.clock), pos: o, dn: this.down, tg: this.togo, x: this.x,
       fdx: Math.min(100, this.x + this.togo),
       tm: this.teams.map(t => ({ ab: t.ab, c1: t.c1, c2: t.c2, hl: t.hl, n: t.city + ' ' + t.name })),
-      a: this.actors.map(a => {
+      a: (openLive = this.phase === 'live' && P && P.play.kind === 'pass' && !P.thrown && P.carrier && P.carrier.k === 'QB' && !P.crossed && !P.scramble, this.actors).map(a => {
         let f = 0; if (P && P.carrier === a && this.ball.s === 0) f |= 1; if (a.down > 0) f |= 2; if (ctl[0] === a) f |= 4; if (ctl[1] === a) f |= 8;
-        if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16; } }
-        if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
+        if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
+          if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
+        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
         return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.pose ? POSE_CODES.indexOf(a.pose) : 0];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],

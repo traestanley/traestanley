@@ -63,7 +63,7 @@ class Renderer {
     this.drawPosts();
     // ball
     const [b0, b1, bz, bs] = snap.b;
-    if (bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) {
+    if ((bs === 1 || bs === 2 || !snap.a.some(a => a[4] & 1)) && !snap.a.some(a => a[4] & 4096)) {
       const [sx, sy] = this.toScreen(b0, b1);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(sx, sy + 1, 4.2, 1.7, 0, 0, 7); g.fill();
       // a ball in the air is drawn at the players' hands (about chest high), and rises from there
@@ -172,8 +172,9 @@ class Renderer {
     if ((f & 64) && (me === undefined || me < 0 || snap.pos === me)) {
       const idx = ['RB', 'WR1', 'WR2', 'TE', 'WR3'].indexOf(POSNAMES[pc]);
       const lab = String(idx + 1);
-      g.fillStyle = f & 16 ? '#ffe14d' : 'rgba(0,0,0,.65)'; g.fillRect(sx - 4, top - 13, 9, 9);
-      g.fillStyle = f & 16 ? '#111' : '#fff'; g.font = '7px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lab, sx + 1, top - 8);
+      const oc = this.showOpen === false ? null : f & 512 ? '#22b14c' : f & 1024 ? '#f08a1c' : f & 2048 ? '#d8343a' : null;
+      g.fillStyle = f & 16 ? '#ffe14d' : 'rgba(0,0,0,.65)'; g.fillRect(sx - 4, top - 13, 9, 9); if (oc) { g.fillStyle = oc; g.fillRect(sx - 3, top - 12, 7, 7); }
+      g.fillStyle = f & 16 && !oc ? '#111' : '#fff'; g.font = '7px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lab, sx + 1, top - 8);
     }
   }
   drawWeather(dt) {
