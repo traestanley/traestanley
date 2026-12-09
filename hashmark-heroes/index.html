@@ -3065,7 +3065,7 @@ Renderer.prototype.drawBreak = function (b, snap) {
 // view: 'side' (running toward an end zone), 'front' (running down the screen), 'back' (running up the screen)
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 // game pants: white, gray, team color or dark, with a stripe down the side and team socks
-let FIGX = { build: false, shade: false, swag: false }; // look add-ons: athletic build, cel shading, swagger gear
+let FIGX = { build: true, shade: true, swag: true }; // look add-ons: athletic build, cel shading, swagger gear
 // body types by position: 0 = standard (TE, LB), 1 = lean (RB, S, K), 2 = tall and skinny QB, 3 = big and tall (OL, DL), 4 = skinny (WR, CB)
 // h = height, w = width (front and back views), t = extra limb thickness, tw = torso width (side view)
 const FIG_BODIES = [{ h: 1, w: 1, t: 0, tw: 1 }, { h: 0.98, w: 0.9, t: -0.45, tw: 0.88 }, { h: 1.08, w: 0.88, t: -0.95, tw: 0.84 }, { h: 1.07, w: 1.17, t: 1.2, tw: 1.28 }, { h: 1.0, w: 0.86, t: -1.05, tw: 0.82 }];
