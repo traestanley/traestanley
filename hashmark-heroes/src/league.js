@@ -125,10 +125,10 @@ function simGame(L, home, away, playoff) {
     if (gain >= togo) { down = 1; togo = Math.min(10, Math.ceil(100 - x)); }
     else { down++; togo -= gain; if (down > 4) turnover(100 - x); }
   }
-  // injuries: about one every two games per team, mostly to the players who carry the ball or make the hits
+  // injuries: about one every two games per team, mostly to the players who carry the ball or make the hits, with the defense and the trenches getting their share
   if (!L.injOff) for (const i of [0, 1]) for (let n = (rng() < 0.45 ? 1 : 0) + (rng() < 0.06 ? 1 : 0); n > 0; n--) {
     const Lx = R[i].L, pool = [], w = [];
-    for (const [pos, wt] of [['RB', 3], ['WR', 1.6], ['QB', 1.2], ['TE', 1.4], ['OL', 0.5], ['DL', 0.8], ['LB', 1.2], ['CB', 1], ['S', 1]]) for (const p of Lx[pos] || []) if (!p.temp) { pool.push(p); w.push(wt); }
+    for (const [pos, wt] of [['RB', 3], ['WR', 1.6], ['QB', 1.2], ['TE', 1.4], ['OL', 0.7], ['DL', 1.0], ['LB', 1.3], ['CB', 1.1], ['S', 1.1]]) for (const p of Lx[pos] || []) if (!p.temp) { pool.push(p); w.push(wt); }
     if (!pool.length) continue;
     const p = pickW(pool, w), r = injuryRoll(); if (r.weeks > 0) (box[p.id] || (box[p.id] = {})).inj = r.weeks;
   }

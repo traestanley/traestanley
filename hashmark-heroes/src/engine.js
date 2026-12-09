@@ -1076,6 +1076,7 @@ class Game {
     this.sfx('whistle');
     if (r.type !== 'td' && r.type !== 'deftd' && (gain >= 15 || r.type === 'intend')) this.sfx('cheer');
     this.setMsg(text, sub, 1.7);
+    this.rollTrenchInjury();
     if (P.inj) this.applyInjury(P.inj);
     this.after = () => { const nn = next; this.applyRunoff(P); this.ballY = clamp(P.carrier.y, CY - 7, CY + 7); nn(); };
     this.cpuTimeout();
@@ -1116,9 +1117,16 @@ class Game {
   // a hard hit can hurt the ball carrier (or, less often, the tackler). Big hits and sacks are the riskiest
   rollInjury(c, a, big) {
     const P = this.play; if (!this.injOn || this.conv || P.preview || P.inj) return;
-    if (rng() >= (big ? 0.05 : 0.025)) return;
-    const v = rng() < 0.75 ? c : a; if (!v || !v.p || v.p.temp) return;
+    if (rng() >= (big ? 0.043 : 0.021)) return; // a little under the old rate, since the trenches now take some injuries too
+    const v = rng() < 0.7 ? c : a; if (!v || !v.p || v.p.temp) return; // 70% the ball carrier, 30% the tackler
     P.inj = { a: v, ...injuryRoll() };
+  }
+  // the trenches: now and then a lineman or linebacker gets hurt blocking, rushing or taking on a block
+  rollTrenchInjury() {
+    const P = this.play; if (!this.injOn || this.conv || P.preview || P.inj || P.ret) return;
+    if (rng() >= 0.006) return;
+    const pool = this.actors.filter(a => /^(OL|DL|LB)/.test(a.k) && a.p && !a.p.temp && !this.out.has(a.p.id)); if (!pool.length) return;
+    P.inj = { a: pool[Math.floor(rng() * pool.length)], ...injuryRoll() };
   }
   applyInjury(I) {
     const a = I.a, p = a.p; this.out.add(p.id);
