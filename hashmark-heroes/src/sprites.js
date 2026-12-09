@@ -116,16 +116,16 @@ Object.assign(Renderer.prototype, {
     this.hxLast = this.hxLast || [];
     const order = H.f.map((h, i) => i).sort((i, j) => H.f[i][1] - H.f[j][1]);
     for (const i of order) {
-      const [x, y, kind, down, anim, , sk] = H.f[i], [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
+      const [x, y, kind, down, anim, hnum, sk] = H.f[i], gr = hnum % 3, [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
       const vx = x - lp[0], vy = y - lp[1], moving = Math.hypot(vx, vy) > 0.001;
       const c1 = kind === 2 ? 'TRN' : T.c1, c2 = kind === 2 ? T.c1 : T.c2, face = vx < -0.001 ? -1 : 1;
       g.save(); g.translate(px, py);
       g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
-      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk), dx, dy, FW2, FH2); }
+      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk, gr), dx, dy, FW2, FH2); }
       else {
         const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
         const limp = kind === 0 && moving ? Math.abs(Math.sin(anim * 1.4)) * 1.5 : 0; // he favours one leg
-        g.drawImage(figSprite(c1, c2, view, frame, false, face, sk), Math.round(dx), Math.round(dy + limp), FW2, FH2);
+        g.drawImage(figSprite(c1, c2, view, frame, false, face, sk, gr), Math.round(dx), Math.round(dy + limp), FW2, FH2);
       }
       g.restore();
     }
@@ -136,7 +136,7 @@ Object.assign(Renderer.prototype, {
     try { this.drawSprite(a, snap, me, i); } finally { this.g.restore(); }
   },
   drawSprite(a, snap, me, i) {
-    const g = this.g, [, , team, pc, f, num, face, anim, , sk] = a, T = snap.tm[team], K = SPK;
+    const g = this.g, [, , team, pc, f, num, face, anim, , sk] = a, gr = num % 3, T = snap.tm[team], K = SPK;
     if (f & 16384) return; // hurt, or helping him off: drawn by drawHelpers instead
     this.lastAnim = this.lastAnim || [];
     const moving = this.lastAnim[i] !== undefined && Math.abs(this.lastAnim[i] - anim) > 0.001; this.lastAnim[i] = anim;
@@ -151,11 +151,11 @@ Object.assign(Renderer.prototype, {
     if ((f & 32768) && this.kbT[i] < 0.42) { // a big hit: he's lifted off his feet and spun to the turf
       const k = this.kbT[i] / 0.42, e = 1 - Math.pow(1 - k, 2), lift = Math.sin(k * Math.PI) * 9 * FK;
       g.save(); g.translate(0, -lift - 10 * FK * (1 - e)); g.rotate((face > 0 ? -1 : 1) * (Math.PI / 2 * e + Math.sin(k * Math.PI) * 0.6));
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk), dx, dy + 10 * FK, FW2, FH2); g.restore(); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk, gr), dx, dy + 10 * FK, FW2, FH2); g.restore(); return;
     }
     if (f & 2) { // knocked down: lying on his back
       g.save(); g.translate(face > 0 ? -9 * FK : 9 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk), dx, dy, FW2, FH2); g.restore(); return; // a tackled runner keeps the ball in his arms
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk, gr), dx, dy, FW2, FH2); g.restore(); return; // a tackled runner keeps the ball in his arms
     }
     if (a[8]) { // fixed poses (kicking, holding). A kicker is lined up so his toe meets the ball at contact
       const pose = POSE_CODES[a[8]]; this.kshift = this.kshift || [];
@@ -163,14 +163,14 @@ Object.assign(Renderer.prototype, {
         const toe = figToe('k2'), [bx] = this.toScreen(snap.b[0], snap.b[1]), [px] = this.toScreen(a[0], a[1]);
         this.kshift[i] = clamp(bx - (px + face * toe[0] * FK), -16, 16);
       } else if (pose !== 'k3') this.kshift[i] = 0;
-      g.drawImage(figSprite(T.c1, T.c2, 'side', pose, false, face, sk), Math.round(dx + (this.kshift[i] || 0)), Math.round(dy), FW2, FH2); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', pose, false, face, sk, gr), Math.round(dx + (this.kshift[i] || 0)), Math.round(dy), FW2, FH2); return;
     }
     if (this.kshift) this.kshift[i] = 0;
     // leaping for a pass (B), or celebrating a touchdown: arms up, off the ground
     this.jt = this.jt || []; this.jt[i] = (f & 128) ? (this.jt[i] || 0) + 1 / 60 : 0;
     if (f & (128 | 256)) {
       const lift = (f & 128) ? Math.sin(Math.min(1, this.jt[i] / 0.55) * Math.PI) * 15 * FK : Math.abs(Math.sin(performance.now() / 1000 * 7)) * 9 * FK;
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 'j', false, face, sk), Math.round(dx), Math.round(dy - lift), FW2, FH2); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 'j', false, face, sk, gr), Math.round(dx), Math.round(dy - lift), FW2, FH2); return;
     }
     // which way is he running? side view toward an end zone, front / back view toward a sideline
     this.vel = this.vel || []; this.view = this.view || [];
@@ -182,8 +182,8 @@ Object.assign(Renderer.prototype, {
     else if (sp < 0.4 && !((this.moveT[i] || 0) > 0)) view = 'side';
     this.view[i] = view;
     const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
-    const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk);
-    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk), dx, dy, FW2, FH2); g.restore(); }
+    const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk, gr);
+    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk, gr), dx, dy, FW2, FH2); g.restore(); }
     else g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
     let top = -20 * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);

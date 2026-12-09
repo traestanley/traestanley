@@ -11,9 +11,9 @@ function pantsOf(c1, c2, style) {
   return { pant, pantD, stripe: PS === 'dark' ? c2 : c1, sock, sockD: PS === 'dark' ? mixHex(c2, 0.62) : mixHex(c1, 0.62) };
 }
 const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
-function figSprite(c1, c2, view, frame, carry, face, skin) {
-  skin = skin == null ? 3 : skin;
-  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE; if (FIG[key]) return FIG[key];
+function figSprite(c1, c2, view, frame, carry, face, skin, gear) {
+  skin = skin == null ? 3 : skin; gear = gear || 0;
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear; if (FIG[key]) return FIG[key];
   const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -23,6 +23,12 @@ function figSprite(c1, c2, view, frame, carry, face, skin) {
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
     ...pantsOf(c1, c2), ol: '#121318' };
   pal.sk = FIG_SKIN; pal.skD = FIG_SKIN_D;
+  // gear: 0 = black gloves and cleats, 1 = white gloves and cleats, 2 = black arm sleeves and team gloves
+  const acc = pal.hel || c2;
+  pal.glove = gear === 1 ? '#f2f3f5' : gear === 2 ? acc : '#1b1c22'; pal.gloveD = gear === 1 ? '#c4c7cd' : gear === 2 ? mixHex(acc[0] === '#' ? acc : '#888888', 0.65) : '#101015';
+  pal.fore = gear === 2 ? '#17181d' : null; pal.cleat = gear === 1 ? '#f2f3f5' : '#1b1c22'; pal.cleatD = gear === 1 ? '#c4c7cd' : '#121317';
+  pal.cleatA = gear === 1 ? (c1 === 'TRN' || c1 === 'REF' ? '#555' : c1) : '#f2f3f5'; pal.sole = gear === 1 ? '#1b1c22' : '#e9eaee';
+  if (pal.bare || pal.ref) { pal.glove = pal.sk; pal.gloveD = pal.skD; pal.fore = null; }
   (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
   // crisp edges: snap the alpha so the figure reads as clean 16-bit art
   const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
@@ -31,6 +37,34 @@ function figSprite(c1, c2, view, frame, carry, face, skin) {
   return (FIG[key] = cv);
 }
 const D2R = Math.PI / 180;
+// an arm: short tight sleeve with a stripe, a bare bicep, forearm (or a compression sleeve), wrist tape and a glove
+function figArm(g, C, sh, elb, hand, far) {
+  const m = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], hem = m(sh, elb, 0.5), wr = m(elb, hand, 0.74);
+  figLine(g, sh, elb, 3.9, C.ol); figLine(g, elb, hand, 3.3, C.ol); figDot(g, hand, 1.75, C.ol); figDot(g, m(sh, elb, 0.72), 2.05, C.ol);
+  figLine(g, sh, hem, 3.0, far ? C.jerD : C.jer); // sleeve over the pads
+  figLine(g, m(sh, elb, 0.38), m(sh, elb, 0.46), 3.0, far ? C.gloveD : (C.hel || C.jerL)); // sleeve stripe
+  figLine(g, hem, elb, 2.5, far ? C.skD : C.sk); figDot(g, m(sh, elb, 0.72), 1.5, far ? C.skD : C.sk); // bicep
+  figLine(g, elb, wr, 2.2, C.fore ? (far ? '#0f1014' : C.fore) : far ? C.skD : C.sk); // forearm
+  figLine(g, wr, m(elb, hand, 0.9), 2.2, far ? '#bdbec2' : '#f4f4f2'); // wrist tape
+  figDot(g, hand, 1.2, far ? C.gloveD : C.glove);
+}
+// a low-cut cleat seen from the side: shaped upper, accent stripe, a sole and studs
+function figCleat(g, C, ankle, shin, far) {
+  const f = shin + 90, u = shin + 180, b = figAt(ankle, shin, 0.45);
+  const heel = figAt(b, f, -1.0), heelT = figAt(heel, u, 1.3), col = figAt(figAt(b, u, 1.5), f, 0.2), toeT = figAt(figAt(b, f, 2.3), u, 0.75), tip = figAt(figAt(b, f, 2.9), u, 0.2), toeB = figAt(b, f, 2.7);
+  const pts = [heel, heelT, col, toeT, tip, toeB];
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+  g.lineWidth = 1.1; g.strokeStyle = C.ol; g.stroke(); g.fillStyle = far ? C.cleatD : C.cleat; g.fill();
+  if (!far) figLine(g, figAt(figAt(b, f, -0.4), u, 0.45), figAt(figAt(b, f, 1.7), u, 0.95), 0.45, C.cleatA); // accent swoosh
+  g.lineCap = 'butt'; figLine(g, figAt(heel, u, 0.25), figAt(toeB, u, 0.25), 0.45, far ? '#9a9ba0' : C.sole); g.lineCap = 'round'; // sole
+  g.fillStyle = C.ol; for (const k of [-0.6, 0.6, 1.9]) { const st = figAt(figAt(b, f, k), shin, 0.25); g.fillRect(st[0] - 0.25, st[1] - 0.1, 0.5, 0.45); } // studs
+}
+function figCleatFront(g, C, x, footY, back) {
+  g.fillStyle = C.ol; g.beginPath(); g.ellipse(x, footY + 0.5, 1.95, 1.2, 0, 0, 7); g.fill();
+  g.fillStyle = C.cleat; g.beginPath(); g.ellipse(x, footY + 0.25, 1.4, 0.8, 0, 0, 7); g.fill();
+  g.fillStyle = C.sole; g.fillRect(x - 1.5, footY + 0.85, 3.0, 0.4); // sole edge
+  if (!back) { g.fillStyle = C.cleatA; g.fillRect(x - 0.9, footY + 0.05, 1.8, 0.35); } // laces / accent
+}
 function figAt(p, deg, len) { return [p[0] + Math.sin(deg * D2R) * len, p[1] + Math.cos(deg * D2R) * len]; } // 0 = straight down, +90 = forward
 function figLine(g, a, b, w, c) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
 function figDot(g, p, r, c) { g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); }
@@ -76,14 +110,12 @@ function figSide(g, C, frame, carry) {
     figLine(g, hip, knee, 3.4, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6, pant); if (!far && C.stripe) figLine(g, figAt(hip, a[0], 0.6), figAt(hip, a[0], TH * 0.95), 0.6, C.stripe);
     figLine(g, figAt(knee, a[1], SH * 0.42), ankle, 2.4, sock);
     figLine(g, figAt(knee, a[1], SH * 0.62), figAt(knee, a[1], SH * 0.76), 2.4, far ? '#c8c8c8' : '#f4f4f4');
-    const toe = figAt(ankle, a[1] + 90, 2.4); figLine(g, ankle, toe, 2.6, C.ol); figLine(g, ankle, toe, 1.5, far ? '#2a2a30' : '#3a3b44');
+    figCleat(g, C, ankle, a[1], far);
     return o;
   };
   const arm = (up, fore, far, ball) => {
     const elb = figAt(sh, up, 2.8), hand = figAt(elb, fore, 2.6);
-    figLine(g, sh, elb, 3.6, C.ol); figLine(g, elb, hand, 3, C.ol);
-    figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? C.skD : C.sk);
-    figDot(g, hand, 1.3, far ? C.skD : C.sk);
+    figArm(g, C, sh, elb, hand, far);
     if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.1, 2.05, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.4, 1.4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.7, -0.35, 1.4, 0.55); g.restore(); }
   };
   // arms swing opposite the legs; the ball carrier tucks it in the near arm
@@ -151,13 +183,12 @@ function figFront(g, C, frame, carry, back) {
     figLine(g, [x, hipY], [x, kY], 3.3, C.pant); if (C.stripe) figLine(g, [x + Math.sign(x) * 1.1, hipY + 0.3], [x + Math.sign(x) * 1.1, kY], 0.55, C.stripe); figLine(g, [x, kY], [x, kY + (footY - kY) * 0.4], 2.6, C.pant);
     figLine(g, [x, kY + (footY - kY) * 0.4], [x, footY], 2.4, C.sock);
     figLine(g, [x, kY + (footY - kY) * 0.6], [x, kY + (footY - kY) * 0.75], 2.4, '#f4f4f4');
-    g.fillStyle = C.ol; g.beginPath(); g.ellipse(x, footY + 0.6, 1.9, 1.1, 0, 0, 7); g.fill(); g.fillStyle = '#3a3b44'; g.beginPath(); g.ellipse(x, footY + 0.5, 1.3, 0.6, 0, 0, 7); g.fill();
+    figCleatFront(g, C, x, footY, back);
   };
   const arm = (sx, p, ball) => { // front: the hand swings from the hip up to chest height. back: arms stay down at his sides
     const pump = run ? Math.sin(p) * (back ? 0.45 : 1) : -0.3, elbY = shY + 2.6 - pump * 0.6, handY = ball ? shY + 3.1 : shY + (back ? 5.0 : 4.0) - pump * 2.6;
     const ex = sx * (back ? 1.18 : 1.12), hx = ball ? sx * 0.3 : sx * (back ? 1.12 : 0.95 - Math.max(0, pump) * 0.35);
-    figLine(g, [sx, shY + 0.6], [ex, elbY], 3.5, C.ol); figLine(g, [ex, elbY], [hx, handY], 3, C.ol);
-    figLine(g, [sx, shY + 0.6], [ex, elbY], 2.6, C.jer); figLine(g, [ex, elbY], [hx, handY], 2.1, C.sk); figDot(g, [hx, handY], 1.25, C.sk);
+    figArm(g, C, [sx, shY + 0.6], [ex, elbY], [hx, handY], false);
   };
   g.translate(sway, 0);
   // the planted leg first, then the moving one
