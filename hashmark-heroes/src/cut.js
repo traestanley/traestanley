@@ -24,7 +24,7 @@ const POSES = {
   kneel:     { lean: 8,   fa: [40, 4],    ba: [12, 30],    fl: [92, 2],    bl: [-4, -92] },
   sit:       { lean: -4,  fa: [62, 88],   ba: [56, 82],    fl: [92, 4],    bl: [88, 2] },
 };
-const SKIN = '#b07a4f', PANTS = '#ececec'; let PANT_STYLE = 'white';
+const SKIN = '#b07a4f', PANTS = '#ececec';
 const PUP = {};
 // res = detail multiplier (2 = finer 16-bit pixels); smooth = no pixel snapping (menu art)
 function pupCanvas(pose, c1, c2, res, smooth) {
@@ -70,8 +70,7 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.translate(0, -1.9); g.lineCap = 'round'; g.lineJoin = 'round';
   const OL = '#0c0d12', ow = 1.0, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 7.6), neck = at(hip, ta, 8.7), hd = at(hip, ta, 11.1), low = at(hip, ta, 1.4);
-  const PS = opt.pants || PANT_STYLE, pc = PS === 'team' ? c2 : PS === 'gray' ? '#b9bdc6' : PS === 'dark' ? mixHex(c1, 0.55) : '#f1f2f4';
-  const pant = pc, pantD = PS === 'white' ? '#bfc3cb' : mixHex(pc[0] === '#' ? pc : '#808080', 0.68), pstripe = PS === 'team' || PS === 'dark' ? (PS === 'dark' ? c2 : c1) : c1, sock = opt.sock || (PS === 'dark' ? c2 : c1);
+  const PC = pantsOf(c1, c2, opt.pants), pant = PC.pant, pantD = PC.pantD, pstripe = PC.stripe, sock = opt.sock || PC.sock;
   const jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255);
   const [skin, skinD] = SKIN_TONES[opt.skin != null ? opt.skin : 3] || SKIN_TONES[3], glove = opt.glove || '#1b1c22', tape = '#f1f1ec';
   const line = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };

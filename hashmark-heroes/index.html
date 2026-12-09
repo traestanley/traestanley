@@ -3063,10 +3063,18 @@ Renderer.prototype.drawBreak = function (b, snap) {
 // Each figure is drawn once per team / view / frame into a small canvas and cached.
 // view: 'side' (running toward an end zone), 'front' (running down the screen), 'back' (running up the screen)
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
+// game pants: white, gray, team color or dark, with a stripe down the side and team socks
+let PANT_STYLE = 'white';
+function pantsOf(c1, c2, style) {
+  const PS = style || PANT_STYLE, pant = PS === 'team' ? c2 : PS === 'gray' ? '#b9bdc6' : PS === 'dark' ? mixHex(c1, 0.55) : '#f1f2f4';
+  const pantD = PS === 'white' ? '#bfc3cb' : PS === 'gray' ? '#8d929c' : PS === 'dark' ? mixHex(c1, 0.38) : mixHex(c2, 0.68);
+  const sock = PS === 'dark' ? c2 : c1;
+  return { pant, pantD, stripe: PS === 'dark' ? c2 : c1, sock, sockD: PS === 'dark' ? mixHex(c2, 0.62) : mixHex(c1, 0.62) };
+}
 const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
 function figSprite(c1, c2, view, frame, carry, face, skin) {
   skin = skin == null ? 3 : skin;
-  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin; if (FIG[key]) return FIG[key];
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE; if (FIG[key]) return FIG[key];
   const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -3074,7 +3082,7 @@ function figSprite(c1, c2, view, frame, carry, face, skin) {
   const pal = c1 === 'TRN' ? { jer: c2, jerD: mixHex(c2, 0.62), jerL: mixHex(c2, 0.3, 255), hel: '#2b1d14', helD: '#1c130d', helL: '#4a3426', pant: '#c9b68c', pantD: '#9c8a64', sock: '#eeeeee', sockD: '#bbbbbb', ol: '#121318', bare: true } // athletic trainer: team polo, khakis, no helmet
     : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
-    pant: mixHex(c2, 0.82, 255), pantD: mixHex(c2, 0.45, 255), sock: c1, sockD: mixHex(c1, 0.62), ol: '#121318' };
+    ...pantsOf(c1, c2), ol: '#121318' };
   pal.sk = FIG_SKIN; pal.skD = FIG_SKIN_D;
   (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
   // crisp edges: snap the alpha so the figure reads as clean 16-bit art
@@ -3126,7 +3134,7 @@ function figSide(g, C, frame, carry) {
     const knee = figAt(hip, a[0], TH), ankle = figAt(knee, a[1], SH), o = far ? 0.75 : 1;
     const pant = far ? C.pantD : C.pant, sock = far ? C.sockD : C.sock;
     figLine(g, hip, knee, 4.6, C.ol); figLine(g, knee, ankle, 3.7, C.ol);
-    figLine(g, hip, knee, 3.4, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6, pant);
+    figLine(g, hip, knee, 3.4, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6, pant); if (!far && C.stripe) figLine(g, figAt(hip, a[0], 0.6), figAt(hip, a[0], TH * 0.95), 0.6, C.stripe);
     figLine(g, figAt(knee, a[1], SH * 0.42), ankle, 2.4, sock);
     figLine(g, figAt(knee, a[1], SH * 0.62), figAt(knee, a[1], SH * 0.76), 2.4, far ? '#c8c8c8' : '#f4f4f4');
     const toe = figAt(ankle, a[1] + 90, 2.4); figLine(g, ankle, toe, 2.6, C.ol); figLine(g, ankle, toe, 1.5, far ? '#2a2a30' : '#3a3b44');
@@ -3148,8 +3156,9 @@ function figSide(g, C, frame, carry) {
   const low = figAt(hip, 180 - lean, 1.2);
   figLine(g, low, sh, 7.6, C.ol); figLine(g, low, sh, 6.2, C.jer);
   figLine(g, figAt(low, 90 - lean, 1.6), figAt(sh, 90 - lean, 1.6), 1.6, C.jerL); // light down the chest
-  figDot(g, hip, 3.0, C.ol); figDot(g, hip, 2.4, C.pant);
-  figLine(g, figAt(hip, 180 - lean, 0.9).map((v, i) => v + (i ? 0 : -2)), figAt(hip, 180 - lean, 0.9).map((v, i) => v + (i ? 0 : 2)), 1, '#1d1d22'); // belt
+  const seat = figAt(hip, 180 - lean, -0.3), belt = figAt(hip, 180 - lean, 1.3); // a slim seat of the pants under the jersey, then a thin belt
+  figLine(g, seat, belt, 4.3, C.ol); figLine(g, seat, belt, 3.1, C.pant);
+  g.lineCap = 'butt'; figLine(g, figAt(belt, 90 - lean, -2.6), figAt(belt, 90 - lean, 2.6), 0.7, '#1d1d22'); g.lineCap = 'round';
   const pad = figAt(sh, 180 - lean, 0.4);
   g.fillStyle = C.ol; g.beginPath(); g.ellipse(pad[0], pad[1], 4.6, 2.9, -lean * D2R, 0, 7); g.fill();
   g.fillStyle = C.jer; g.beginPath(); g.ellipse(pad[0], pad[1], 3.8, 2.2, -lean * D2R, 0, 7); g.fill();
@@ -3200,7 +3209,7 @@ function figFront(g, C, frame, carry, back) {
     }
     const kY = hipY + (footY - hipY) * 0.48;
     figLine(g, [x, hipY], [x, kY], 4.4, C.ol); figLine(g, [x, kY], [x, footY], 3.6, C.ol);
-    figLine(g, [x, hipY], [x, kY], 3.3, C.pant); figLine(g, [x, kY], [x, kY + (footY - kY) * 0.4], 2.6, C.pant);
+    figLine(g, [x, hipY], [x, kY], 3.3, C.pant); if (C.stripe) figLine(g, [x + Math.sign(x) * 1.1, hipY + 0.3], [x + Math.sign(x) * 1.1, kY], 0.55, C.stripe); figLine(g, [x, kY], [x, kY + (footY - kY) * 0.4], 2.6, C.pant);
     figLine(g, [x, kY + (footY - kY) * 0.4], [x, footY], 2.4, C.sock);
     figLine(g, [x, kY + (footY - kY) * 0.6], [x, kY + (footY - kY) * 0.75], 2.4, '#f4f4f4');
     g.fillStyle = C.ol; g.beginPath(); g.ellipse(x, footY + 0.6, 1.9, 1.1, 0, 0, 7); g.fill(); g.fillStyle = '#3a3b44'; g.beginPath(); g.ellipse(x, footY + 0.5, 1.3, 0.6, 0, 0, 7); g.fill();
@@ -3219,7 +3228,7 @@ function figFront(g, C, frame, carry, back) {
   g.fillStyle = C.ol; g.fillRect(-4, shY - 0.5, 8, hipY - shY + 1.6);
   g.fillStyle = C.jer; g.fillRect(-3.3, shY, 6.6, hipY - shY + 0.6);
   g.fillStyle = C.jerL; g.fillRect(-3.3, shY, 1.1, hipY - shY);
-  g.fillStyle = C.pant; g.fillRect(-3.3, hipY - 0.4, 6.6, 1.6); g.fillStyle = '#1d1d22'; g.fillRect(-3.3, hipY - 0.6, 6.6, 0.7);
+  g.fillStyle = C.pant; g.fillRect(-3.0, hipY - 0.4, 6.0, 1.4); g.fillStyle = '#1d1d22'; g.fillRect(-3.1, hipY - 0.6, 6.2, 0.55);
   if (C.ref) { g.fillStyle = '#16161a'; for (const x of [-2.6, -0.5, 1.6]) g.fillRect(x, shY, 1, hipY - shY); } // referee stripes
   else if (back) { // the back: nameplate across the shoulders and a big number
     g.fillStyle = C.jerD; g.fillRect(-2.9, shY + 0.7, 5.8, 0.9);
@@ -3289,7 +3298,7 @@ const POSES = {
   kneel:     { lean: 8,   fa: [40, 4],    ba: [12, 30],    fl: [92, 2],    bl: [-4, -92] },
   sit:       { lean: -4,  fa: [62, 88],   ba: [56, 82],    fl: [92, 4],    bl: [88, 2] },
 };
-const SKIN = '#b07a4f', PANTS = '#ececec'; let PANT_STYLE = 'white';
+const SKIN = '#b07a4f', PANTS = '#ececec';
 const PUP = {};
 // res = detail multiplier (2 = finer 16-bit pixels); smooth = no pixel snapping (menu art)
 function pupCanvas(pose, c1, c2, res, smooth) {
@@ -3335,8 +3344,7 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.translate(0, -1.9); g.lineCap = 'round'; g.lineJoin = 'round';
   const OL = '#0c0d12', ow = 1.0, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 7.6), neck = at(hip, ta, 8.7), hd = at(hip, ta, 11.1), low = at(hip, ta, 1.4);
-  const PS = opt.pants || PANT_STYLE, pc = PS === 'team' ? c2 : PS === 'gray' ? '#b9bdc6' : PS === 'dark' ? mixHex(c1, 0.55) : '#f1f2f4';
-  const pant = pc, pantD = PS === 'white' ? '#bfc3cb' : mixHex(pc[0] === '#' ? pc : '#808080', 0.68), pstripe = PS === 'team' || PS === 'dark' ? (PS === 'dark' ? c2 : c1) : c1, sock = opt.sock || (PS === 'dark' ? c2 : c1);
+  const PC = pantsOf(c1, c2, opt.pants), pant = PC.pant, pantD = PC.pantD, pstripe = PC.stripe, sock = opt.sock || PC.sock;
   const jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255);
   const [skin, skinD] = SKIN_TONES[opt.skin != null ? opt.skin : 3] || SKIN_TONES[3], glove = opt.glove || '#1b1c22', tape = '#f1f1ec';
   const line = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
@@ -4703,7 +4711,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.
 fitStage();
 show(titleScreen);
 Cloud.init();
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup }; // handy for testing in the console
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup, figSprite, setPants: s => { PANT_STYLE = s; } }; // handy for testing in the console
 
 })();
 </script>
