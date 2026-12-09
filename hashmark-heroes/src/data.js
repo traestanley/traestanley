@@ -89,8 +89,14 @@ let PID = 1;
 // speed by position, relative to a player's overall quality: backs and receivers are the burners,
 // quarterbacks vary (a few scramblers), linemen are slowest
 const SPD_OFS = { QB: -5, RB: 11, WR: 10, TE: -4, OL: -22, DL: -5, LB: 6, CB: 9, S: 6 };
+// six skin tones, [skin, shadow]; weighted toward the darker tones, like real rosters
+const SKIN_TONES = [['#f2cba6', '#d2a27c'], ['#e0aa7e', '#bd875c'], ['#c68b5c', '#9f6a40'], ['#a3683f', '#7d4d2c'], ['#7c4a2a', '#5c341c'], ['#5a3420', '#3f2314']];
+const SKIN_W = [0.1, 0.12, 0.14, 0.2, 0.24, 0.2];
+function rollSkin() { let r = rng(); for (let i = 0; i < SKIN_W.length; i++) { r -= SKIN_W[i]; if (r <= 0) return i; } return 4; }
+// players saved before skin tones existed get a fixed one from their id, so it never changes between visits
+function skinOf(p) { if (!p) return 3; if (p.skin == null) { let h = (p.id || 0) * 2654435761 % 4294967296, r = (h % 1000) / 1000; let i = 0; for (; i < SKIN_W.length - 1; i++) { r -= SKIN_W[i]; if (r <= 0) break; } p.skin = i; } return p.skin; }
 function makePlayer(pos, q, age) {
-  const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0 };
+  const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0, skin: rollSkin() };
   const w = POS_ATTR[pos];
   for (const a of ATTRS) p[a] = clamp(Math.round(w[a] ? rng.norm(q, 7) : rng.norm(q - 22, 10)), 25, 99);
   if (pos === 'K') { for (const a of ATTRS) if (!w[a]) p[a] = clamp(Math.round(rng.norm(40, 8)), 20, 60); }

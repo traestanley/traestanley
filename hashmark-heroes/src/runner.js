@@ -3,9 +3,10 @@
 // view: 'side' (running toward an end zone), 'front' (running down the screen), 'back' (running up the screen)
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
-const FIG_SKIN = '#b9825a', FIG_SKIN_D = '#8f5e3c';
-function figSprite(c1, c2, view, frame, carry, face) {
-  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r'); if (FIG[key]) return FIG[key];
+function figSprite(c1, c2, view, frame, carry, face, skin) {
+  skin = skin == null ? 3 : skin;
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin; if (FIG[key]) return FIG[key];
+  const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
   g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
@@ -13,6 +14,7 @@ function figSprite(c1, c2, view, frame, carry, face) {
     : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
     pant: mixHex(c2, 0.82, 255), pantD: mixHex(c2, 0.45, 255), sock: c1, sockD: mixHex(c1, 0.62), ol: '#121318' };
+  pal.sk = FIG_SKIN; pal.skD = FIG_SKIN_D;
   (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
   // crisp edges: snap the alpha so the figure reads as clean 16-bit art
   const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
@@ -33,6 +35,9 @@ const FIG_POSES = {
   kn: { lean: 14, near: [85, 2], far: [2, -92], na: [62, 98], fa: [70, 104] }, // holder down on one knee
   ph: { lean: 6, near: [18, -8], far: [-12, -30], na: [88, 92], fa: [84, 96] }, // punter: ball held out in front
   pd: { lean: 2, near: [-30, -95], far: [10, 4], na: [70, 60], fa: [64, 56] }, // punter drops the ball onto his foot
+  hh: { lean: -4, near: [6, 2], far: [-6, -2], na: [150, 232], fa: [158, 238] }, // hands on his helmet after a miss
+  sw: { lean: 10, near: [30, 8], far: [-24, -50], na: [168, 176], fa: [40, 70] }, // defender swats the ball away
+  ct: { lean: 6, near: [28, 6], far: [-22, -48], na: [70, 150], fa: [78, 158] }, // hands in, ball to the chest
 };
 // where the toe of the kicking (near) foot is in a fixed pose, in figure units from the feet (x forward, y down)
 function figToe(frame) {
@@ -69,8 +74,8 @@ function figSide(g, C, frame, carry) {
   const arm = (up, fore, far, ball) => {
     const elb = figAt(sh, up, 2.8), hand = figAt(elb, fore, 2.6);
     figLine(g, sh, elb, 3.6, C.ol); figLine(g, elb, hand, 3, C.ol);
-    figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? FIG_SKIN_D : FIG_SKIN);
-    figDot(g, hand, 1.3, far ? FIG_SKIN_D : FIG_SKIN);
+    figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? C.skD : C.sk);
+    figDot(g, hand, 1.3, far ? C.skD : C.sk);
     if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.1, 2.05, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.4, 1.4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.7, -0.35, 1.4, 0.55); g.restore(); }
   };
   // arms swing opposite the legs; the ball carrier tucks it in the near arm
@@ -92,9 +97,9 @@ function figSide(g, C, frame, carry) {
   const num = figAt(sh, 180 - lean - 90, -0.2); g.fillStyle = C.hel; g.fillRect(num[0] - 1, num[1] + 0.6, 2, 2);
   leg(legs[0], false);
   // helmet with stripe and facemask
-  figLine(g, sh, neck, 2.4, FIG_SKIN_D);
+  figLine(g, sh, neck, 2.4, C.skD);
   if (C.bare) { // no helmet: face, short hair
-    figDot(g, head, 3.0, C.ol); figDot(g, head, 2.4, FIG_SKIN);
+    figDot(g, head, 3.0, C.ol); figDot(g, head, 2.4, C.sk);
     g.fillStyle = C.hel; g.beginPath(); g.arc(head[0] - 0.3, head[1] - 0.2, 2.45, Math.PI * 0.95, Math.PI * 1.85); g.fill();
     const fc = figAt(head, 90 - lean, 1.4); g.fillStyle = C.ol; g.fillRect(fc[0] + 0.1, fc[1] - 0.5, 0.7, 0.6);
     arm(nearArm[0], nearArm[1], false, carry); return;
@@ -103,7 +108,7 @@ function figSide(g, C, frame, carry) {
   g.fillStyle = C.helL; g.beginPath(); g.ellipse(head[0] - 0.9, head[1] - 1.3, 1.3, 0.8, -0.5, 0, 7); g.fill();
   g.strokeStyle = C.jer; g.lineWidth = 0.9; g.beginPath(); g.arc(head[0], head[1], 2.4, Math.PI * 1.12, Math.PI * 1.62); g.stroke(); // stripe
   const mask = figAt(head, 90 - lean, 1.6); // front of the helmet (the side he's facing)
-  g.fillStyle = FIG_SKIN; g.beginPath(); g.ellipse(mask[0] + 0.5, mask[1] + 0.3, 1.0, 1.4, 0, 0, 7); g.fill(); // face behind the bars
+  g.fillStyle = C.sk; g.beginPath(); g.ellipse(mask[0] + 0.5, mask[1] + 0.3, 1.0, 1.4, 0, 0, 7); g.fill(); // face behind the bars
   g.fillStyle = C.ol; g.fillRect(mask[0] + 0.2, mask[1] - 0.4, 0.7, 0.6); // eye
   figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 1.6, C.ol); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 1.6, C.ol);
   figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 0.6, '#c8ccd4'); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 0.6, '#c8ccd4');
@@ -143,7 +148,7 @@ function figFront(g, C, frame, carry, back) {
     const pump = run ? Math.sin(p) * (back ? 0.45 : 1) : -0.3, elbY = shY + 2.6 - pump * 0.6, handY = ball ? shY + 3.1 : shY + (back ? 5.0 : 4.0) - pump * 2.6;
     const ex = sx * (back ? 1.18 : 1.12), hx = ball ? sx * 0.3 : sx * (back ? 1.12 : 0.95 - Math.max(0, pump) * 0.35);
     figLine(g, [sx, shY + 0.6], [ex, elbY], 3.5, C.ol); figLine(g, [ex, elbY], [hx, handY], 3, C.ol);
-    figLine(g, [sx, shY + 0.6], [ex, elbY], 2.6, C.jer); figLine(g, [ex, elbY], [hx, handY], 2.1, FIG_SKIN); figDot(g, [hx, handY], 1.25, FIG_SKIN);
+    figLine(g, [sx, shY + 0.6], [ex, elbY], 2.6, C.jer); figLine(g, [ex, elbY], [hx, handY], 2.1, C.sk); figDot(g, [hx, handY], 1.25, C.sk);
   };
   g.translate(sway, 0);
   // the planted leg first, then the moving one
@@ -173,19 +178,19 @@ function figFront(g, C, frame, carry, back) {
   if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
   if (C.bare) { // no helmet: face (or the back of his head) and short hair
-    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : FIG_SKIN);
+    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : C.sk);
     if (!back) { g.fillStyle = C.hel; g.beginPath(); g.arc(0, headY + 0.2, 2.35, Math.PI, Math.PI * 2); g.fill(); g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.6, 0.7, 0.8); g.fillRect(0.4, headY + 0.6, 0.7, 0.8); }
     return;
   }
   if (C.ref) { // cap and face
-    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, FIG_SKIN);
+    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, C.sk);
     g.fillStyle = C.hel; g.fillRect(-2.6, headY - 2.4, 5.2, 2); g.fillRect(-1.6, headY - 0.6, 3.2, 0.7);
     g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.6, 0.7, 0.8); g.fillRect(0.4, headY + 0.6, 0.7, 0.8); return;
   }
   figDot(g, [0, headY], 3.3, C.ol); figDot(g, [0, headY], 2.7, C.hel);
   if (!back) { // the face behind the facemask
     g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, headY + 1.1, 2.3, 2.0, 0, 0, 7); g.fill();
-    g.fillStyle = FIG_SKIN; g.beginPath(); g.ellipse(0, headY + 1.1, 1.75, 1.5, 0, 0, 7); g.fill();
+    g.fillStyle = C.sk; g.beginPath(); g.ellipse(0, headY + 1.1, 1.75, 1.5, 0, 0, 7); g.fill();
     g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.4, 0.7, 0.8); g.fillRect(0.4, headY + 0.4, 0.7, 0.8);
     g.fillStyle = C.jer; g.fillRect(-0.45, headY - 2.85, 0.9, 1.9); // stripe over the top
     g.strokeStyle = C.ol; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-2.2, headY + 1.4); g.lineTo(2.2, headY + 1.4); g.moveTo(-1.7, headY + 2.6); g.lineTo(1.7, headY + 2.6); g.moveTo(0, headY + 1.4); g.lineTo(0, headY + 2.9); g.stroke();

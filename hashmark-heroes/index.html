@@ -250,8 +250,14 @@ let PID = 1;
 // speed by position, relative to a player's overall quality: backs and receivers are the burners,
 // quarterbacks vary (a few scramblers), linemen are slowest
 const SPD_OFS = { QB: -5, RB: 11, WR: 10, TE: -4, OL: -22, DL: -5, LB: 6, CB: 9, S: 6 };
+// six skin tones, [skin, shadow]; weighted toward the darker tones, like real rosters
+const SKIN_TONES = [['#f2cba6', '#d2a27c'], ['#e0aa7e', '#bd875c'], ['#c68b5c', '#9f6a40'], ['#a3683f', '#7d4d2c'], ['#7c4a2a', '#5c341c'], ['#5a3420', '#3f2314']];
+const SKIN_W = [0.1, 0.12, 0.14, 0.2, 0.24, 0.2];
+function rollSkin() { let r = rng(); for (let i = 0; i < SKIN_W.length; i++) { r -= SKIN_W[i]; if (r <= 0) return i; } return 4; }
+// players saved before skin tones existed get a fixed one from their id, so it never changes between visits
+function skinOf(p) { if (!p) return 3; if (p.skin == null) { let h = (p.id || 0) * 2654435761 % 4294967296, r = (h % 1000) / 1000; let i = 0; for (; i < SKIN_W.length - 1; i++) { r -= SKIN_W[i]; if (r <= 0) break; } p.skin = i; } return p.skin; }
 function makePlayer(pos, q, age) {
-  const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0 };
+  const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0, skin: rollSkin() };
   const w = POS_ATTR[pos];
   for (const a of ATTRS) p[a] = clamp(Math.round(w[a] ? rng.norm(q, 7) : rng.norm(q - 22, 10)), 25, 99);
   if (pos === 'K') { for (const a of ATTRS) if (!w[a]) p[a] = clamp(Math.round(rng.norm(40, 8)), 20, 60); }
@@ -396,7 +402,7 @@ function playLabel(p) { return p.form + ' ' + p.name; }
 const FW = 53.33, CY = FW / 2;
 const KNEEL_RUN = 30;
 const KICK_Z = 0.38; // a ball on the tee / spotted by the holder sits at the height of the kicker's toe
-const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd']; // fixed body poses sent to the renderer
+const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd', 'hh', 'sw', 'ct']; // fixed body poses sent to the renderer
 const POSCODE = { QB: 0, RB: 1, WR1: 2, WR2: 3, TE: 4, OL1: 5, OL2: 6, DL1: 7, DL2: 8, LB1: 9, LB2: 10, CB1: 11, CB2: 12, S: 13, WR3: 14, OL3: 15, OL4: 16, OL5: 17, DL3: 18, DL4: 19, LB3: 20, S2: 21, K: 22, P: 23, H: 24, KR: 25 };
 for (let i = 1; i <= 11; i++) { POSCODE['C' + i] = 25 + i; POSCODE['R' + i] = 36 + i; }
 const ELIG = ['RB', 'WR1', 'WR2', 'TE', 'WR3'];
@@ -497,6 +503,8 @@ class Game {
   // ---------- the main loop ----------
   update(dt) {
     if (this.phase === 'over') return;
+    this.gt = (this.gt || 0) + dt;
+    if (this.incFx) this.stepIncFx(dt);
     if (this.msg) { this.msg.time -= dt; if (this.msg.time <= 0 && this.phase !== 'dead') this.msg = null; }
     if (this.helpOff) { if (this.phase === 'live' || this.phase === 'kick' || this.phase === 'over') this.helpOff = null; else this.stepHelpOff(dt); }
     if (this.phase === 'call') {
@@ -528,7 +536,7 @@ class Game {
       this.deadT -= dt;
       if (this.cut && !this.cut.skip && this.cut.age > 1.3 && [0, 1].some(t => this.isHuman(t) && this.inputs[t].ap)) { this.cut.skip = true; this.deadT = Math.min(this.deadT, 0.9); }
       if (this.cut) { const was = this.cut.age; this.cut.age += dt; if (was < 1 && this.cut.age >= 1 && !this.cut.skip) this.sfx(this.cut.k === 'inj2' || this.cut.k === 'inj3' ? 'cheer' : 'cut'); }
-      for (const a of this.actors) { a.vx *= 0.9; a.vy *= 0.9; a.x += a.vx * dt; a.y += a.vy * dt; }
+      for (const a of this.actors) { a.vx *= 0.9; a.vy *= 0.9; a.x += a.vx * dt; a.y += a.vy * dt; if (a.dive > 0) { a.dive -= dt; if (a.dive <= 0 && a.diveMiss) { a.diveMiss = false; a.down = 2; } } } // a receiver who laid out for it ends up on the turf
       if (this.deadT <= 0) { this.msg = null; this.cut = null; this.afterDead(); }
     }
     for (const inp of this.inputs) { inp.ap = 0; inp.bp = 0; inp.tap = -1; }
@@ -742,7 +750,8 @@ class Game {
 
   // which actor does a human on `team` control right now?
   controlled(team) {
-    const P = this.play; if (!P || this.phase === 'kick') return null;
+    const P = this.play; if (!P) return null;
+    if (this.phase === 'kick') return this.koCtl != null && team === this.poss ? this.get(this.koCtl) : null;
     const car = P.carrier;
     if (car && car.team === team && this.ball.s === 0) {
       if (!P.handed) return P.play.kind === 'run' && P.play.who === 'RB' ? null : car;
@@ -966,9 +975,10 @@ class Game {
     let df = null, dd = 1e9;
     for (const a of this.actors) if (!a.off && a.down <= 0) { const x = dist(a, pt); if (x < dd) { dd = x; df = a; } }
     const qb = P.passer;
-    if (pt.y < 0 || pt.y > FW || pt.x > 110) return this.endPlay({ type: 'inc' });
-    let outcome = 'inc';
+    if (pt.y < 0 || pt.y > FW || pt.x > 110) { this.incAnim('over', r, df, pt); return this.endPlay({ type: 'inc' }); }
+    let outcome = 'inc', why = 'over';
     if (dr <= rr) {
+      why = 'drop';
       const base = clamp(0.6 + r.p.hnd * 0.0045 - (dr > 0.9 ? (lp > 0 ? 0.05 : 0.18) : 0) - (this.weather === 'rain' ? 0.07 : 0) + lp * 0.07, 0.3, 0.97);
       if (dd < 1.1) {
         const fight = r.p.hnd * 0.5 + r.p.jmp * 0.5, dbBall = df.p.cov * 0.4 + df.p.bsk * 0.6;
@@ -976,18 +986,50 @@ class Game {
         const pBrk = clamp(0.13 + (df.p.cov - fight) * 0.004 + (P.match ? 0.08 : 0), 0.08, 0.5) * (lp > 0 ? 0.45 : lp < 0 ? 1.2 : 1);
         const top = P.cov === 'zone' && df.zone && df.zone.deep && df.x > pt.x - 0.2 ? 1 : 0; // a deep zone defender sitting on top of the route sees it all the way
         const x = rng(); outcome = x < pInt + top * 0.03 ? 'int' : x < pInt + pBrk + top * 0.2 ? 'inc' : rng() < base ? 'catch' : 'inc';
+        if (x >= pInt + top * 0.03 && x < pInt + pBrk + top * 0.2) why = 'swat';
+        // now and then a big hit arrives with the ball and jars it loose
+        if (outcome === 'catch' && rng() < 0.06 + Math.max(0, df.p.tkl - 70) * 0.002) { outcome = 'inc'; why = 'jar'; }
         // a defender all over a receiver on an incompletion can draw a flag
         if (outcome === 'inc' && this.pens && !this.conv && pt.x > P.los + 1 && rng() < 0.12) return this.endPlay({ type: 'dpi', spot: Math.min(99, pt.x), by: df });
       } else outcome = rng() < base ? 'catch' : 'inc';
     } else if (dd < 1.3) outcome = rng() < 0.3 + df.p.bsk * 0.002 ? 'int' : 'inc';
     if (outcome === 'catch') {
       B.s = 0; P.carrier = r; P.caught = { r, x: r.x }; this.stat(qb, 'pc', 1); this.stat(r, 'rec', 1); this.sfx('catch');
+      r.react = { pose: 'ct', from: this.gt, to: this.gt + 0.24 }; // hands in, ball to the chest, then he tucks it and runs
       this.target[this.poss] = this.eligibles().indexOf(r);
     } else if (outcome === 'int') {
       B.s = 0; P.carrier = df; P.intBy = df; df.face = -1; this.stat(qb, 'pint', 1); this.stat(df, 'int', 1); this.sfx('int');
       for (const t of [0, 1]) if (t !== this.poss) this.userDef[t] = df.k;
       this.setMsg('INTERCEPTED!', '', 1.2);
-    } else this.endPlay({ type: 'inc' });
+    } else { this.incAnim(why, r, df, pt); this.endPlay({ type: 'inc' }); }
+  }
+  // ---------- what an incompletion looks like ----------
+  // drop: off his hands and up; swat: the defender knocks it away; over: overthrown, it skips along the grass
+  // (a receiver who was close lays out for it); jar: a big hit as the ball arrives pops it loose
+  incAnim(why, r, df, pt) {
+    const B = this.ball, m = Math.hypot(B.lx - B.fx, B.ly - B.fy) || 1, ux = (B.lx - B.fx) / m, uy = (B.ly - B.fy) / m, side = rng() < 0.5 ? -1 : 1;
+    let vx, vy, vz;
+    const hh = (a, d) => { if (a && a.down <= 0) a.react = { pose: 'hh', from: this.gt + d, to: this.gt + d + 1.4 }; };
+    if (why === 'drop') { vx = ux * 2.5 - uy * side * 2; vy = uy * 2.5 + ux * side * 2; vz = 5; hh(r, 0.45); }
+    else if (why === 'swat' && df) { const dx = B.x - df.x, dy = B.y - df.y, dm = Math.hypot(dx, dy) || 1; vx = dx / dm * 6 + ux * 2; vy = dy / dm * 6 + uy * 2; vz = 3.5; df.react = { pose: 'sw', from: this.gt, to: this.gt + 0.45 }; hh(r, 0.6); }
+    else if (why === 'jar' && df) { vx = -ux * 2 + side * uy * 2; vy = -uy * 2 - side * ux * 2; vz = 6; this.knock(r, df); }
+    else { // overthrown or off target
+      vx = ux * 11; vy = uy * 11; vz = -1.5;
+      if (r && dist(r, pt) < 4.5 && r.down <= 0) { r.dive = 0.45; r.diveMiss = true; r.vx = (pt.x - r.x) * 2.2; r.vy = (pt.y - r.y) * 2.2; } else hh(r, 0.5);
+    }
+    this.incFx = { t: 0, vx, vy, vz, b: 0 }; B.z = Math.max(B.z, 0.9);
+  }
+  stepIncFx(dt) {
+    const F = this.incFx, B = this.ball; F.t += dt;
+    if (F.t > 1.6 || this.phase === 'call' || this.phase === 'live') { this.incFx = null; B.z = 0.1; return; }
+    B.x += F.vx * dt; B.y += F.vy * dt; B.z += F.vz * dt; F.vz -= 16 * dt;
+    if (B.z <= 0.1) { B.z = 0.1; if (F.vz < -1.5) { F.vz = -F.vz * 0.42; F.vx *= 0.6; F.vy *= 0.6; if (!F.b++) this.sfx('bump'); } else { F.vz = 0; F.vx *= 0.9; F.vy *= 0.9; } }
+  }
+  // a big hit: the ball carrier gets knocked back a yard or two and spins to the turf
+  knock(c, a) {
+    const dx = c.x - a.x, dy = c.y - a.y, m = Math.hypot(dx, dy) || 1, sp = 8 + rng() * 4;
+    c.vx = dx / m * sp + a.vx * 0.4; c.vy = dy / m * sp + a.vy * 0.4; c.kb = this.gt; c.down = Math.max(c.down, 9);
+    this.boom = { x: c.x, y: c.y, at: this.gt }; this.sfx('sack');
   }
   checkCarrier(dt) {
     const P = this.play, c = P.carrier, B = this.ball; if (B.s !== 0 || P.ended) return;
@@ -1015,7 +1057,9 @@ class Game {
         // big hits (a diving tackle, a strip sack, a carrier fighting for yards) can knock the ball loose
         const pf = 0.011 + (a.dive > 0 ? 0.02 : 0) + Math.min(6, mashes) * 0.004 + (sackish ? 0.025 : 0) + Math.max(0, 75 - c.p.bsc) * 0.0005;
         if (offCar && !P.ret && !this.conv && rng() < pf) return this.fumble(c, a);
-        if (offCar && !P.ret) this.rollInjury(c, a, a.dive > 0 || sackish || mashes >= 3);
+        const bigHit = offCar && rng() < 0.07 + (a.dive > 0 ? 0.18 : 0) + (Math.hypot(c.vx, c.vy) > 6 ? 0.06 : 0) + Math.max(0, a.p.tkl + a.p.str * 0.3 - 100) * 0.003;
+        if (offCar && !P.ret) this.rollInjury(c, a, a.dive > 0 || sackish || mashes >= 3 || bigHit);
+        if (bigHit) this.knock(c, a);
         c.down = 9; a.down = 9; a.dive = 0; c.cdive = false; // both end up on the turf
         if (sackish) { this.stat(a, 'sk', 1); return this.endPlay({ type: 'sack', spot: c.x, by: a }); }
         if (!offCar) return this.endPlay({ type: 'intend', spot: c.x });
@@ -1491,7 +1535,7 @@ class Game {
     const side = a.y < CY ? -1 : 1, edge = side < 0 ? -2.5 : FW + 2.5, mate = this.actors.filter(x => x.team === a.team && x !== a).sort((u, v) => dist(u, a) - dist(v, a))[0];
     a.hide = true; if (mate) mate.hide = true;
     this.helpOff = { t: 0, team: a.team, side, x: a.x, y: a.y, num: a.p.num, face: a.face,
-      f: [{ x: a.x, y: a.y, kind: 0, anim: 0 }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0 }, { x: a.x + 2, y: edge, kind: 2, anim: 0 }] };
+      f: [{ x: a.x, y: a.y, kind: 0, anim: 0, sk: skinOf(a.p) }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0, sk: mate ? skinOf(mate.p) : 2 }, { x: a.x + 2, y: edge, kind: 2, anim: 0, sk: (a.p.id || 0) % 6 }] };
     this.deadT = Math.max(this.deadT, 5.2);
   }
   stepHelpOff(dt) {
@@ -1507,7 +1551,7 @@ class Game {
   // big moments get a cut scene; it plays during the dead-ball time and can be skipped with A or a tap
   cutScene(k, hero, sub, victim) {
     if (!hero || !hero.p) return;
-    this.cut = { id: ++this.cutId, k, tm: hero.team, num: hero.p.num, name: (hero.p.first ? hero.p.first[0] + '. ' : '') + hero.p.last, sub: sub || '', vt: victim ? victim.team : 1 - hero.team, age: 0, skip: false };
+    this.cut = { id: ++this.cutId, k, tm: hero.team, num: hero.p.num, name: (hero.p.first ? hero.p.first[0] + '. ' : '') + hero.p.last, sub: sub || '', vt: victim ? victim.team : 1 - hero.team, sk: skinOf(hero.p), vsk: victim && victim.p ? skinOf(victim.p) : (hero.p.num * 3 + 1) % 6, age: 0, skip: false };
     this.deadT = Math.max(this.deadT, 4.4); if (this.msg) this.msg.time = Math.max(this.msg.time, 4.4); // 1 s to see the end of the play, then the scene
   }
   nextSnap() { this.checkClockThen(() => { this.startCall(); }); }
@@ -1557,7 +1601,7 @@ class Game {
     return out;
   }
   startKick(type, label) {
-    this.lastRunoff = 0; this.flag = null;
+    this.lastRunoff = 0; this.flag = null; this.koCtl = null;
     const o = this.poss, d = 1 - o, To = this.teams[o], Td = this.teams[d], Lo = lineup(To, this.out), Ld = lineup(Td, this.out);
     const uo = new Set([Lo.K[0].id, Lo.QB[0].id]), ud = new Set(), A = [];
     const mk = (k, team, p, x, y) => {
@@ -1646,7 +1690,20 @@ class Game {
       a.kickT += dt; a.pose = a.kickT < 0.1 ? 'k2' : a.kickT < 0.7 ? 'k3' : ''; a.tx = a.x; a.ty = a.y;
       if (a.kickT >= 0.7) a.kickT = null;
     }
+    this.coverControl(o, dt);
     this.move(dt);
+  }
+  // kickoffs and punts: once the ball is in the air the kicking team's human runs a cover man
+  // (the one nearest where it will come down), and B switches to whoever is closest to the ball
+  coverControl(o) {
+    const K = this.kick; if (!K || this.phase !== 'kick' || !this.isHuman(o) || K.type === 'fg' || K.type === 'pat' || (K.stage !== 'air' && K.stage !== 'loose')) return;
+    const inp = this.inputs[o], cover = this.actors.filter(a => a.k[0] === 'C' && a.down <= 0), F = K.fl, B = this.ball;
+    const near = (x, y) => cover.slice().sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0];
+    if (this.koCtl == null) { const c = near(F.lx, F.ly); if (c) this.koCtl = c.k; }
+    if (inp.bp) { const c = near(B.x, B.y); if (c) { this.koCtl = c.k; this.sfx('tick'); } }
+    const me = this.get(this.koCtl); if (!me || me.down > 0) return;
+    const m = Math.hypot(inp.ax, inp.ay), fl = this.flipped() ? -1 : 1;
+    if (m > 0.2) { me.tx = me.x + fl * inp.ax / Math.max(1, m) * 3; me.ty = me.y + fl * inp.ay / Math.max(1, m) * 3; me.mult = 1; me.touched = true; }
   }
   kickGo() {
     const K = this.kick, P = this.play, B = this.ball, los = P.los, cy = P.cy;
@@ -1794,7 +1851,9 @@ class Game {
     B.s = 0; B.x = kr.x; B.y = kr.y;
     this.play = { play: { kind: 'ret', name: K.type === 'ko' ? 'Kickoff return' : 'Punt return' }, ret: K.type, t: 0, los: kr.x, cy: kr.y, holeY: kr.y, fdx: 100, thrown: false, handed: true, crossed: true, carrier: kr, passer: null, readT: 0, nextRead: 0 };
     this.kick = null; this.phase = 'live';
-    const d = 1 - this.poss, near = this.nearestTo(kr, false); if (near) this.userDef[d] = near.k;
+    const d = 1 - this.poss, near = this.nearestTo(kr, false), mine = this.koCtl != null && this.get(this.koCtl);
+    if (mine && this.isHuman(d)) this.userDef[d] = this.koCtl; else if (near) this.userDef[d] = near.k;
+    this.koCtl = null;
   }
   placeResult() {
     const K = this.kick, P = this.play, o = this.poss, dist2 = Math.round(117 - P.los), pat = K.type === 'pat', k = this.get('K');
@@ -1854,17 +1913,18 @@ class Game {
         let f = 0; if (P && P.carrier === a && this.ball.s === 0) f |= 1; if (a.down > 0) f |= 2; if (ctl[0] === a) f |= 4; if (ctl[1] === a) f |= 8;
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
           if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
-        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
-        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.pose ? POSE_CODES.indexOf(a.pose) : 0];
+        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.kb != null && this.gt - a.kb < 0.7) f |= 32768; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
+        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : 0, skinOf(a.p)];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
       snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
       to: this.tos, toOK: [this.canTimeout(0), this.canTimeout(1)], flag: this.flag ? { x: r2(X(this.flag.x)), y: r2(Y(this.flag.y)) } : null,
-      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0]) } : null,
+      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0, h.sk || 0]) } : null,
+      boom: this.boom && this.gt - this.boom.at < 0.7 ? [r2(X(this.boom.x)), r2(Y(this.boom.y)), r2(this.gt - this.boom.at)] : null,
       conv: !!this.conv, brk: this.brk ? { q: this.brk.q, qs: this.brk.qs, stars: this.brk.stars, t: Math.round(this.brk.t * 10) / 10 } : null,
       km: this.phase === 'kick' && this.kick ? { ty: this.kick.type, st: this.kick.stage, pw: r2(this.kick.pwSet != null ? this.kick.pwSet : this.kick.pw), aim: r2(this.kick.aimSet != null ? this.kick.aimSet : this.kick.aim), set: this.kick.pwSet != null, aset: this.kick.aimSet != null, k: o, d: Math.round(117 - this.x), ons: this.kick.onside, fc: this.kick.fc, side: this.flipped() ? -this.kick.side : this.kick.side } : null,
-      cut: this.phase === 'dead' && this.cut && !this.cut.skip && this.cut.age >= 1.0 ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub } : null,
+      cut: this.phase === 'dead' && this.cut && !this.cut.skip && this.cut.age >= 1.0 ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub, sk: this.cut.sk, vsk: this.cut.vsk } : null,
     };
     if (this.phase === 'call') {
       S.call = { spike: this.lastRunoff > 0, pb: this.teams[o].pb.slice(), picks: this.picks.map(p => !!p), fourth: this.down === 4 && !this.conv, conv: !!this.conv, fgd: Math.round(100 - this.x + 17) };
@@ -2549,6 +2609,7 @@ class Renderer {
     const hw = VW / 2 / SX, hh = (VH - HUD) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
     const tx = fit(bx + 7 * dir, -10 + hw - ex, 110 - hw + ex), ty = 2 * hh >= FW + 3 ? FW / 2 + 0.6 : fit(by, hh - 6, FW - hh + 6);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
+    if (snap.boom && snap.boom[2] < 0.22) { this.cam.x += (Math.random() - 0.5) * 0.5; this.cam.y += (Math.random() - 0.5) * 0.5; } // the hit shakes the camera
     g.fillStyle = '#245a23'; g.fillRect(0, 0, VW, VH);
     this.crowdT = (this.crowdT || 0) + dt * (snap.cut || (snap.msg && /TOUCHDOWN|GOOD|INTERCEPT|PICK|SACK|SAFETY/.test(snap.msg.t)) ? 3 : 1);
     const [fx, fy] = this.toScreen(-20, -16); g.drawImage(this.fields ? this.fields[Math.floor(this.crowdT / 0.45) % 2] : this.field, fx, fy);
@@ -2563,6 +2624,12 @@ class Renderer {
     const order = snap.a.map((a, i) => i).sort((i, j) => snap.a[i][1] - snap.a[j][1]);
     for (const i of order) this.drawPlayer(snap.a[i], snap, me, i);
     if (snap.hx) this.drawHelpers(snap);
+    if (snap.boom) { // impact burst for a big hit
+      const [bx2, by2, age] = snap.boom, [sx, sy] = this.toScreen(bx2, by2), k = clamp(age / 0.18, 0, 1), fade = clamp(1 - (age - 0.35) / 0.35, 0, 1);
+      g.save(); g.globalAlpha = fade; g.translate(sx, sy - 22); g.scale(0.4 + 0.6 * k, 0.4 + 0.6 * k);
+      this.starBurst(0, 0, 26, 15, '#ffe14d', age); g.font = '11px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#111'; g.strokeText('BOOM', 0, 1); g.fillStyle = '#e8322b'; g.fillText('BOOM', 0, 1);
+      g.restore();
+    }
     if (snap.flag) this.drawFlag(snap.flag);
     this.drawPosts();
     // ball
@@ -2710,8 +2777,9 @@ class Renderer {
   }
   banner(t, s) {
     const g = this.g, w = Math.max(200, t.length * 14 + 40), h = s ? 48 : 34, x = (VW - w) / 2, y = 64;
-    g.fillStyle = 'rgba(10,12,20,.82)'; g.fillRect(x, y, w, h); g.fillStyle = '#ffe14d'; g.fillRect(x, y, w, 2); g.fillRect(x, y + h - 2, w, 2);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#fff'; g.fillText(t, VW / 2, y + 17);
+    const inc = /^incomplete/i.test(t), edge = inc ? '#ff4a4a' : '#ffe14d'; // an incomplete pass gets a red banner so it reads at a glance
+    g.fillStyle = inc ? 'rgba(120,14,18,.9)' : 'rgba(10,12,20,.82)'; g.fillRect(x, y, w, h); g.fillStyle = edge; g.fillRect(x, y, w, 2); g.fillRect(x, y + h - 2, w, 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#fff'; g.fillText(inc ? t.toUpperCase() : t, VW / 2, y + 17);
     if (s) { g.font = '8px ' + FONT; g.fillStyle = '#cfd6e6'; g.fillText(s, VW / 2, y + 36); }
   }
 }
@@ -2834,16 +2902,16 @@ Object.assign(Renderer.prototype, {
     this.hxLast = this.hxLast || [];
     const order = H.f.map((h, i) => i).sort((i, j) => H.f[i][1] - H.f[j][1]);
     for (const i of order) {
-      const [x, y, kind, down, anim] = H.f[i], [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
+      const [x, y, kind, down, anim, , sk] = H.f[i], [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
       const vx = x - lp[0], vy = y - lp[1], moving = Math.hypot(vx, vy) > 0.001;
       const c1 = kind === 2 ? 'TRN' : T.c1, c2 = kind === 2 ? T.c1 : T.c2, face = vx < -0.001 ? -1 : 1;
       g.save(); g.translate(px, py);
       g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
-      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1), dx, dy, FW2, FH2); }
+      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk), dx, dy, FW2, FH2); }
       else {
         const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
         const limp = kind === 0 && moving ? Math.abs(Math.sin(anim * 1.4)) * 1.5 : 0; // he favours one leg
-        g.drawImage(figSprite(c1, c2, view, frame, false, face), Math.round(dx), Math.round(dy + limp), FW2, FH2);
+        g.drawImage(figSprite(c1, c2, view, frame, false, face, sk), Math.round(dx), Math.round(dy + limp), FW2, FH2);
       }
       g.restore();
     }
@@ -2854,7 +2922,7 @@ Object.assign(Renderer.prototype, {
     try { this.drawSprite(a, snap, me, i); } finally { this.g.restore(); }
   },
   drawSprite(a, snap, me, i) {
-    const g = this.g, [, , team, pc, f, num, face, anim] = a, T = snap.tm[team], K = SPK;
+    const g = this.g, [, , team, pc, f, num, face, anim, , sk] = a, T = snap.tm[team], K = SPK;
     if (f & 16384) return; // hurt, or helping him off: drawn by drawHelpers instead
     this.lastAnim = this.lastAnim || [];
     const moving = this.lastAnim[i] !== undefined && Math.abs(this.lastAnim[i] - anim) > 0.001; this.lastAnim[i] = anim;
@@ -2865,9 +2933,15 @@ Object.assign(Renderer.prototype, {
       g.strokeStyle = '#ffe14d'; g.lineWidth = 1.6; g.stroke();
     }
     const FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
+    this.kbT = this.kbT || []; if (f & 32768) this.kbT[i] = (this.kbT[i] || 0) + 1 / 60; else this.kbT[i] = 0;
+    if ((f & 32768) && this.kbT[i] < 0.42) { // a big hit: he's lifted off his feet and spun to the turf
+      const k = this.kbT[i] / 0.42, e = 1 - Math.pow(1 - k, 2), lift = Math.sin(k * Math.PI) * 9 * FK;
+      g.save(); g.translate(0, -lift - 10 * FK * (1 - e)); g.rotate((face > 0 ? -1 : 1) * (Math.PI / 2 * e + Math.sin(k * Math.PI) * 0.6));
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk), dx, dy + 10 * FK, FW2, FH2); g.restore(); return;
+    }
     if (f & 2) { // knocked down: lying on his back
       g.save(); g.translate(face > 0 ? -9 * FK : 9 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face), dx, dy, FW2, FH2); g.restore(); return; // a tackled runner keeps the ball in his arms
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk), dx, dy, FW2, FH2); g.restore(); return; // a tackled runner keeps the ball in his arms
     }
     if (a[8]) { // fixed poses (kicking, holding). A kicker is lined up so his toe meets the ball at contact
       const pose = POSE_CODES[a[8]]; this.kshift = this.kshift || [];
@@ -2875,14 +2949,14 @@ Object.assign(Renderer.prototype, {
         const toe = figToe('k2'), [bx] = this.toScreen(snap.b[0], snap.b[1]), [px] = this.toScreen(a[0], a[1]);
         this.kshift[i] = clamp(bx - (px + face * toe[0] * FK), -16, 16);
       } else if (pose !== 'k3') this.kshift[i] = 0;
-      g.drawImage(figSprite(T.c1, T.c2, 'side', pose, false, face), Math.round(dx + (this.kshift[i] || 0)), Math.round(dy), FW2, FH2); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', pose, false, face, sk), Math.round(dx + (this.kshift[i] || 0)), Math.round(dy), FW2, FH2); return;
     }
     if (this.kshift) this.kshift[i] = 0;
     // leaping for a pass (B), or celebrating a touchdown: arms up, off the ground
     this.jt = this.jt || []; this.jt[i] = (f & 128) ? (this.jt[i] || 0) + 1 / 60 : 0;
     if (f & (128 | 256)) {
       const lift = (f & 128) ? Math.sin(Math.min(1, this.jt[i] / 0.55) * Math.PI) * 15 * FK : Math.abs(Math.sin(performance.now() / 1000 * 7)) * 9 * FK;
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 'j', false, face), Math.round(dx), Math.round(dy - lift), FW2, FH2); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 'j', false, face, sk), Math.round(dx), Math.round(dy - lift), FW2, FH2); return;
     }
     // which way is he running? side view toward an end zone, front / back view toward a sideline
     this.vel = this.vel || []; this.view = this.view || [];
@@ -2894,8 +2968,8 @@ Object.assign(Renderer.prototype, {
     else if (sp < 0.4 && !((this.moveT[i] || 0) > 0)) view = 'side';
     this.view[i] = view;
     const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
-    const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face);
-    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face), dx, dy, FW2, FH2); g.restore(); }
+    const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk);
+    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk), dx, dy, FW2, FH2); g.restore(); }
     else g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
     let top = -20 * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
@@ -2990,9 +3064,10 @@ Renderer.prototype.drawBreak = function (b, snap) {
 // view: 'side' (running toward an end zone), 'front' (running down the screen), 'back' (running up the screen)
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
-const FIG_SKIN = '#b9825a', FIG_SKIN_D = '#8f5e3c';
-function figSprite(c1, c2, view, frame, carry, face) {
-  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r'); if (FIG[key]) return FIG[key];
+function figSprite(c1, c2, view, frame, carry, face, skin) {
+  skin = skin == null ? 3 : skin;
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin; if (FIG[key]) return FIG[key];
+  const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
   g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
@@ -3000,6 +3075,7 @@ function figSprite(c1, c2, view, frame, carry, face) {
     : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
     pant: mixHex(c2, 0.82, 255), pantD: mixHex(c2, 0.45, 255), sock: c1, sockD: mixHex(c1, 0.62), ol: '#121318' };
+  pal.sk = FIG_SKIN; pal.skD = FIG_SKIN_D;
   (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
   // crisp edges: snap the alpha so the figure reads as clean 16-bit art
   const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
@@ -3020,6 +3096,9 @@ const FIG_POSES = {
   kn: { lean: 14, near: [85, 2], far: [2, -92], na: [62, 98], fa: [70, 104] }, // holder down on one knee
   ph: { lean: 6, near: [18, -8], far: [-12, -30], na: [88, 92], fa: [84, 96] }, // punter: ball held out in front
   pd: { lean: 2, near: [-30, -95], far: [10, 4], na: [70, 60], fa: [64, 56] }, // punter drops the ball onto his foot
+  hh: { lean: -4, near: [6, 2], far: [-6, -2], na: [150, 232], fa: [158, 238] }, // hands on his helmet after a miss
+  sw: { lean: 10, near: [30, 8], far: [-24, -50], na: [168, 176], fa: [40, 70] }, // defender swats the ball away
+  ct: { lean: 6, near: [28, 6], far: [-22, -48], na: [70, 150], fa: [78, 158] }, // hands in, ball to the chest
 };
 // where the toe of the kicking (near) foot is in a fixed pose, in figure units from the feet (x forward, y down)
 function figToe(frame) {
@@ -3056,8 +3135,8 @@ function figSide(g, C, frame, carry) {
   const arm = (up, fore, far, ball) => {
     const elb = figAt(sh, up, 2.8), hand = figAt(elb, fore, 2.6);
     figLine(g, sh, elb, 3.6, C.ol); figLine(g, elb, hand, 3, C.ol);
-    figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? FIG_SKIN_D : FIG_SKIN);
-    figDot(g, hand, 1.3, far ? FIG_SKIN_D : FIG_SKIN);
+    figLine(g, sh, elb, 2.6, far ? C.jerD : C.jer); figLine(g, elb, hand, 2.1, far ? C.skD : C.sk);
+    figDot(g, hand, 1.3, far ? C.skD : C.sk);
     if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.1, 2.05, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.4, 1.4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.7, -0.35, 1.4, 0.55); g.restore(); }
   };
   // arms swing opposite the legs; the ball carrier tucks it in the near arm
@@ -3079,9 +3158,9 @@ function figSide(g, C, frame, carry) {
   const num = figAt(sh, 180 - lean - 90, -0.2); g.fillStyle = C.hel; g.fillRect(num[0] - 1, num[1] + 0.6, 2, 2);
   leg(legs[0], false);
   // helmet with stripe and facemask
-  figLine(g, sh, neck, 2.4, FIG_SKIN_D);
+  figLine(g, sh, neck, 2.4, C.skD);
   if (C.bare) { // no helmet: face, short hair
-    figDot(g, head, 3.0, C.ol); figDot(g, head, 2.4, FIG_SKIN);
+    figDot(g, head, 3.0, C.ol); figDot(g, head, 2.4, C.sk);
     g.fillStyle = C.hel; g.beginPath(); g.arc(head[0] - 0.3, head[1] - 0.2, 2.45, Math.PI * 0.95, Math.PI * 1.85); g.fill();
     const fc = figAt(head, 90 - lean, 1.4); g.fillStyle = C.ol; g.fillRect(fc[0] + 0.1, fc[1] - 0.5, 0.7, 0.6);
     arm(nearArm[0], nearArm[1], false, carry); return;
@@ -3090,7 +3169,7 @@ function figSide(g, C, frame, carry) {
   g.fillStyle = C.helL; g.beginPath(); g.ellipse(head[0] - 0.9, head[1] - 1.3, 1.3, 0.8, -0.5, 0, 7); g.fill();
   g.strokeStyle = C.jer; g.lineWidth = 0.9; g.beginPath(); g.arc(head[0], head[1], 2.4, Math.PI * 1.12, Math.PI * 1.62); g.stroke(); // stripe
   const mask = figAt(head, 90 - lean, 1.6); // front of the helmet (the side he's facing)
-  g.fillStyle = FIG_SKIN; g.beginPath(); g.ellipse(mask[0] + 0.5, mask[1] + 0.3, 1.0, 1.4, 0, 0, 7); g.fill(); // face behind the bars
+  g.fillStyle = C.sk; g.beginPath(); g.ellipse(mask[0] + 0.5, mask[1] + 0.3, 1.0, 1.4, 0, 0, 7); g.fill(); // face behind the bars
   g.fillStyle = C.ol; g.fillRect(mask[0] + 0.2, mask[1] - 0.4, 0.7, 0.6); // eye
   figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 1.6, C.ol); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 1.6, C.ol);
   figLine(g, [mask[0] + 0.3, mask[1] - 0.6], [mask[0] + 1.7, mask[1] - 0.6], 0.6, '#c8ccd4'); figLine(g, [mask[0] + 0.3, mask[1] + 0.9], [mask[0] + 1.6, mask[1] + 1.1], 0.6, '#c8ccd4');
@@ -3130,7 +3209,7 @@ function figFront(g, C, frame, carry, back) {
     const pump = run ? Math.sin(p) * (back ? 0.45 : 1) : -0.3, elbY = shY + 2.6 - pump * 0.6, handY = ball ? shY + 3.1 : shY + (back ? 5.0 : 4.0) - pump * 2.6;
     const ex = sx * (back ? 1.18 : 1.12), hx = ball ? sx * 0.3 : sx * (back ? 1.12 : 0.95 - Math.max(0, pump) * 0.35);
     figLine(g, [sx, shY + 0.6], [ex, elbY], 3.5, C.ol); figLine(g, [ex, elbY], [hx, handY], 3, C.ol);
-    figLine(g, [sx, shY + 0.6], [ex, elbY], 2.6, C.jer); figLine(g, [ex, elbY], [hx, handY], 2.1, FIG_SKIN); figDot(g, [hx, handY], 1.25, FIG_SKIN);
+    figLine(g, [sx, shY + 0.6], [ex, elbY], 2.6, C.jer); figLine(g, [ex, elbY], [hx, handY], 2.1, C.sk); figDot(g, [hx, handY], 1.25, C.sk);
   };
   g.translate(sway, 0);
   // the planted leg first, then the moving one
@@ -3160,19 +3239,19 @@ function figFront(g, C, frame, carry, back) {
   if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
   if (C.bare) { // no helmet: face (or the back of his head) and short hair
-    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : FIG_SKIN);
+    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : C.sk);
     if (!back) { g.fillStyle = C.hel; g.beginPath(); g.arc(0, headY + 0.2, 2.35, Math.PI, Math.PI * 2); g.fill(); g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.6, 0.7, 0.8); g.fillRect(0.4, headY + 0.6, 0.7, 0.8); }
     return;
   }
   if (C.ref) { // cap and face
-    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, FIG_SKIN);
+    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, C.sk);
     g.fillStyle = C.hel; g.fillRect(-2.6, headY - 2.4, 5.2, 2); g.fillRect(-1.6, headY - 0.6, 3.2, 0.7);
     g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.6, 0.7, 0.8); g.fillRect(0.4, headY + 0.6, 0.7, 0.8); return;
   }
   figDot(g, [0, headY], 3.3, C.ol); figDot(g, [0, headY], 2.7, C.hel);
   if (!back) { // the face behind the facemask
     g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, headY + 1.1, 2.3, 2.0, 0, 0, 7); g.fill();
-    g.fillStyle = FIG_SKIN; g.beginPath(); g.ellipse(0, headY + 1.1, 1.75, 1.5, 0, 0, 7); g.fill();
+    g.fillStyle = C.sk; g.beginPath(); g.ellipse(0, headY + 1.1, 1.75, 1.5, 0, 0, 7); g.fill();
     g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.4, 0.7, 0.8); g.fillRect(0.4, headY + 0.4, 0.7, 0.8);
     g.fillStyle = C.jer; g.fillRect(-0.45, headY - 2.85, 0.9, 1.9); // stripe over the top
     g.strokeStyle = C.ol; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-2.2, headY + 1.4); g.lineTo(2.2, headY + 1.4); g.moveTo(-1.7, headY + 2.6); g.lineTo(1.7, headY + 2.6); g.moveTo(0, headY + 1.4); g.lineTo(0, headY + 2.9); g.stroke();
@@ -3254,60 +3333,77 @@ function pupCanvas(pose, c1, c2, res, smooth) {
 function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
   opt = opt || {};
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
-  g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.lineCap = 'round'; g.lineJoin = 'round';
-  const OL = '#111218', ow = 1.15, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 6.2), neck = at(hip, ta, 7.3), hd = at(hip, ta, 10.0), low = at(hip, ta, 1.4);
-  const pant = mixHex(c2, 0.82, 255), pantD = mixHex(c2, 0.5, 255), jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255), skin = '#b9825a', skinD = '#8f5e3c';
+  g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.translate(0, -1.9); g.lineCap = 'round'; g.lineJoin = 'round';
+  const OL = '#0c0d12', ow = 1.0, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 7.6), neck = at(hip, ta, 8.7), hd = at(hip, ta, 11.1), low = at(hip, ta, 1.4);
+  const pant = mixHex(c2, 0.82, 255), pantD = mixHex(c2, 0.5, 255), jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255);
+  const [skin, skinD] = SKIN_TONES[opt.skin != null ? opt.skin : 3] || SKIN_TONES[3], glove = opt.glove || '#1b1c22', tape = '#f1f1ec';
   const line = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
   const dot = (p, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); };
+  const mid = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
   const leg = (L, far) => {
-    const knee = at(hip, L[0], 4.4), ank = at(knee, L[1], 4.6), toe = at(ank, L[1] + 90, 2.6), sk = at(knee, L[1], 1.9);
-    line(hip, knee, 4.6 + ow, OL); line(knee, ank, 3.6 + ow, OL); line(ank, toe, 2.6 + ow, OL);
-    line(hip, knee, 4.6, far ? pantD : pant); line(knee, sk, 3.5, far ? pantD : pant);
-    line(sk, ank, 3.1, far ? jerD : c1); line(at(knee, L[1], 2.85), at(knee, L[1], 3.5), 3.1, far ? '#c8c8c8' : '#f4f4f4');
-    line(ank, toe, 2.6, '#26272e'); line(at(ank, L[1] + 90, 0.4), at(ank, L[1] + 90, 2.2), 0.6, '#5b5d66');
+    const knee = at(hip, L[0], 5.4), ank = at(knee, L[1], 5.5), toe = at(ank, L[1] + 90, 2.8), sk = at(knee, L[1], 2.1);
+    line(hip, knee, 4.6 + ow, OL); line(knee, ank, 3.2 + ow, OL); line(ank, toe, 2.8 + ow, OL);
+    line(hip, knee, 4.6, far ? pantD : pant); line(mid(hip, knee, 0.15), mid(hip, knee, 0.75), 0.8, far ? pantD : mixHex(c1, 0.3, 255)); // thigh stripe
+    line(knee, sk, 3.3, far ? pantD : pant); dot(knee, 1.8, far ? pantD : mixHex(c2, 0.7, 255)); // knee pad
+    line(sk, ank, 2.9, far ? jerD : c1); line(at(knee, L[1], 3.3), at(knee, L[1], 4.0), 2.9, far ? '#c8c8c8' : '#f4f4f4');
+    line(ank, toe, 2.8, '#1e1f26'); line(at(ank, L[1] + 90, 0.4), at(ank, L[1] + 90, 2.4), 0.6, far ? '#3a3c44' : '#6b6e78'); // cleat
+    line(at(ank, L[1], -0.5), at(ank, L[1], 0.4), 2.7, far ? '#bdbdb8' : tape); // spat tape on the ankle
   };
   const arm = (A, far) => {
-    const elb = at(sh, A[0], 3.6), hand = at(elb, A[1], 3.4);
-    line(sh, elb, 3.6 + ow, OL); line(elb, hand, 2.9 + ow, OL); dot(hand, 1.55 + ow / 2, OL);
-    line(sh, elb, 3.6, far ? jerD : c1); line(elb, hand, 2.9, far ? skinD : skin); dot(hand, 1.55, far ? skinD : skin);
+    const elb = at(sh, A[0], 4.4), hand = at(elb, A[1], 4.2), wr = at(elb, A[1], 3.1);
+    line(sh, elb, 3.6 + ow, OL); line(elb, hand, 2.7 + ow, OL); dot(hand, 1.45 + ow / 2, OL);
+    line(sh, elb, 3.6, far ? jerD : c1); line(at(sh, A[0], 3.2), elb, 3.3, far ? shade(c2, 0.6) : c2); // sleeve band
+    line(elb, wr, 2.7, far ? skinD : skin); line(at(elb, A[1], 0.2), at(elb, A[1], 0.9), 2.7, far ? jerD : mixHex(c1, 0.15)); // elbow sleeve
+    line(wr, at(elb, A[1], 3.7), 2.7, far ? '#c4c4bf' : tape); // wrist tape
+    dot(hand, 1.45, far ? shade(glove === '#1b1c22' ? '#2a2c35' : glove, 0.7) : glove);
     return hand;
   };
   arm(P.ba, true); leg(P.bl, true);
-  // torso and shoulder pads
-  line(low, sh, 7.4 + ow, OL); line(low, sh, 7.4, c1); line(at(low, ta + 90, 1.9), at(sh, ta + 90, 1.9), 1.5, jerL);
-  dot(hip, 3.6 + ow / 2, OL); dot(hip, 3.6, pant); line(at(hip, ta, 1.0).map((v, i) => v + (i ? 0 : -2.8)), at(hip, ta, 1.0).map((v, i) => v + (i ? 0 : 2.8)), 1.1, '#1d1d22');
+  // torso, belt and shoulder pads: wide up top, narrow at the waist
+  const chest = at(low, ta, 4.2);
+  line(low, chest, 6.2 + ow, OL); line(chest, sh, 8.4 + ow, OL);
+  line(low, chest, 6.2, c1); line(chest, sh, 8.4, c1); line(at(low, ta + 90, 2.2), at(sh, ta + 90, 2.6), 1.5, jerL);
+  line(at(low, ta - 90, 2.4), at(sh, ta - 90, 3.0), 1.3, jerD);
+  dot(hip, 3.4 + ow / 2, OL); dot(hip, 3.4, pant); line(at(hip, ta, 1.0).map((v, i) => v + (i ? 0 : -2.9)), at(hip, ta, 1.0).map((v, i) => v + (i ? 0 : 2.9)), 1.1, '#16161b');
   g.save(); g.translate(sh[0], sh[1]); g.rotate(-P.lean * R);
-  g.fillStyle = OL; g.beginPath(); g.ellipse(0.4, 0.6, 5.7, 3.1, 0, 0, 7); g.fill(); g.fillStyle = c1; g.beginPath(); g.ellipse(0.4, 0.6, 5.0, 2.45, 0, 0, 7); g.fill();
-  g.fillStyle = jerL; g.beginPath(); g.ellipse(-0.6, -0.3, 2.8, 0.9, 0, 0, 7); g.fill();
+  g.fillStyle = OL; g.beginPath(); g.ellipse(0.4, 0.5, 6.0, 3.1, 0, 0, 7); g.fill(); g.fillStyle = c1; g.beginPath(); g.ellipse(0.4, 0.5, 5.3, 2.45, 0, 0, 7); g.fill();
+  g.fillStyle = c2; g.fillRect(-4.6, -0.1, 9.8, 0.65); // shoulder stripe
+  g.fillStyle = jerL; g.beginPath(); g.ellipse(-0.8, -0.8, 3.3, 1.0, 0, 0, 7); g.fill();
   if (num != null) { // jersey number on the side of the chest
-    g.font = 'bold 4.2px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 0.9; g.strokeStyle = OL;
-    g.save(); g.translate(0.6, 3.1); if (flip) g.scale(-1, 1); g.strokeText(String(num), 0, 0); g.fillStyle = c2; g.fillText(String(num), 0, 0); g.restore();
+    g.font = 'bold 5.2px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 1.1; g.strokeStyle = OL;
+    g.save(); g.translate(0.6, 4.4); if (flip) g.scale(-1, 1); g.strokeText(String(num), 0, 0); g.fillStyle = c2; g.fillText(String(num), 0, 0); g.restore();
   }
   g.restore();
   leg(P.fl, false);
-  // helmet: shell, stripe, ear hole, facemask, and the face behind it
+  // neck roll, then the helmet (or bare head)
   line(sh, neck, 2.8, skinD);
-  if (opt.bare) { // helmet off: face, ear and short hair
-    g.save(); g.translate(hd[0], hd[1]); g.rotate(-P.lean * R);
-    dot([0.4, 0.3], 3.3 + ow / 2, OL); dot([0.4, 0.3], 3.3, skin);
-    g.fillStyle = '#1d1510'; g.beginPath(); g.arc(0.2, 0.1, 3.35, Math.PI * 0.82, Math.PI * 1.9); g.fill();
-    dot([-0.4, 0.9], 0.9, skinD); g.fillStyle = OL; g.fillRect(2.4, -0.1, 0.8, 0.7); g.fillRect(2.0, 2.0, 1.4, 0.45);
-    g.restore();
+  g.save(); g.translate(sh[0], sh[1]); g.rotate(-P.lean * R); g.fillStyle = OL; g.beginPath(); g.ellipse(0.2, -1.5, 2.5, 1.0, 0, 0, 7); g.fill(); g.fillStyle = shade(c1, 0.8); g.beginPath(); g.ellipse(0.2, -1.5, 1.9, 0.6, 0, 0, 7); g.fill(); g.restore();
+  g.save(); g.translate(hd[0], hd[1]); g.rotate(-P.lean * R); g.scale(0.82, 0.82);
+  if (opt.bare) { // helmet off: face, ear, short hair, eye black
+    dot([0.4, 0.3], 3.4 + ow / 2, OL); dot([0.4, 0.3], 3.4, skin);
+    g.fillStyle = skinD; g.beginPath(); g.ellipse(-0.2, 1.6, 2.6, 1.6, 0, 0, Math.PI); g.fill(); // jaw shadow
+    g.fillStyle = opt.skin >= 4 ? '#0e0b09' : '#1d1510'; g.beginPath(); g.arc(0.2, 0.1, 3.45, Math.PI * 0.82, Math.PI * 1.9); g.fill();
+    dot([-0.4, 0.9], 0.9, skinD); g.fillStyle = OL; g.fillRect(2.4, -0.1, 0.8, 0.7); g.fillRect(2.0, 2.1, 1.4, 0.45);
+    g.fillStyle = '#111'; g.fillRect(2.0, 0.8, 1.6, 0.5); // eye black
   } else {
-  dot(hd, 3.95 + ow / 2, OL); dot(hd, 3.95, c2);
-  g.save(); g.translate(hd[0], hd[1]); g.rotate(-P.lean * R);
-  g.fillStyle = skin; g.beginPath(); g.ellipse(2.6, 0.9, 1.5, 1.9, 0, 0, 7); g.fill(); // face
-  g.fillStyle = OL; g.fillRect(2.6, -0.2, 0.8, 0.6); // eye
-  g.strokeStyle = c1; g.lineWidth = 1.1; g.beginPath(); g.arc(0, 0, 3.2, Math.PI * 1.05, Math.PI * 1.62); g.stroke(); // stripe
-  g.fillStyle = mixHex(c2, 0.5, 255); g.beginPath(); g.ellipse(-1.2, -1.8, 1.5, 0.8, -0.5, 0, 7); g.fill(); // shine
-  dot([0.2, 0.6], 0.8, OL);
-  g.strokeStyle = OL; g.lineWidth = 1.5; g.beginPath(); g.moveTo(2.2, -0.9); g.lineTo(4.9, -0.9); g.moveTo(2.4, 1.0); g.lineTo(4.8, 1.2); g.moveTo(4.6, -1.4); g.lineTo(4.4, 2.6); g.stroke();
-  g.strokeStyle = '#d2d6de'; g.lineWidth = 0.6; g.stroke();
-  g.restore();
+    dot([0, 0], 4.35 + ow / 2, OL); dot([0, 0], 4.35, c2);
+    g.fillStyle = shade(c2, 0.72); g.beginPath(); g.arc(0, 0, 4.35, Math.PI * 0.35, Math.PI * 0.95); g.lineTo(0, 0); g.fill(); // shell shadow
+    g.fillStyle = skin; g.beginPath(); g.ellipse(2.9, 1.0, 1.6, 2.0, 0, 0, 7); g.fill(); // face
+    g.fillStyle = skinD; g.fillRect(2.0, 1.9, 2.0, 1.0);
+    g.fillStyle = 'rgba(20,24,34,.88)'; g.fillRect(2.1, -0.75, 2.5, 1.35); // tinted visor
+    g.fillStyle = 'rgba(160,220,255,.55)'; g.fillRect(3.4, -0.6, 0.9, 0.4);
+    g.strokeStyle = c1; g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, 3.5, Math.PI * 1.05, Math.PI * 1.65); g.stroke(); // stripe
+    g.fillStyle = mixHex(c2, 0.55, 255); g.beginPath(); g.ellipse(-1.3, -2.0, 1.7, 0.85, -0.5, 0, 7); g.fill(); // shine
+    dot([0.1, 0.7], 0.9, OL); dot([0.1, 0.7], 0.45, shade(c2, 0.6)); // ear hole
+    g.strokeStyle = OL; g.lineWidth = 1.6; g.beginPath(); // facemask cage
+    g.moveTo(2.2, -1.1); g.lineTo(5.3, -1.0); g.moveTo(2.4, 0.9); g.lineTo(5.2, 1.1); g.moveTo(2.4, 2.6); g.lineTo(4.8, 2.9); g.moveTo(5.0, -1.5); g.lineTo(4.6, 3.3); g.stroke();
+    g.strokeStyle = opt.mask || '#d2d6de'; g.lineWidth = 0.65; g.stroke();
+    g.strokeStyle = OL; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-0.6, 2.6); g.lineTo(2.4, 3.6); g.stroke(); // chin strap
   }
+  g.restore();
   const hand = arm(P.fa, false);
   if (P.ball) { // the football: tucked against the chest or held in the hand
-    const b = P.ball === 'tuck' ? at(at(sh, P.fa[0], 4.6), P.fa[1], 1.2) : hand;
+    const b = P.ball === 'tuck' ? at(at(sh, P.fa[0], 5.2), P.fa[1], 1.4) : hand;
     g.save(); g.translate(b[0] + 0.5, b[1] - 0.2); g.rotate(-0.5);
     g.fillStyle = OL; g.beginPath(); g.ellipse(0, 0, 3.4, 2.2, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.7, 1.6, 0, 0, 7); g.fill();
     g.fillStyle = '#b8743e'; g.beginPath(); g.ellipse(-0.6, -0.6, 1.4, 0.5, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.9, -0.3, 1.8, 0.45); g.restore();
@@ -3369,56 +3465,56 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
     if (!hurt) for (let i = 0; i < 6; i++) { const s = Math.floor(t * 14 + i * 7) % 40; if ((s * 7 + i) % 3 === 0) { g.fillStyle = '#fff'; const xx = 12 + s * 12, yy = ground - 44; g.fillRect(xx - 4, yy, 9, 1.5); g.fillRect(xx, yy - 4, 1.5, 9); } }
   }
   const ball = (bx, by, s, ang) => { g.save(); g.translate(bx, by); g.rotate(ang || 0); g.scale(s, s); g.fillStyle = '#111'; g.beginPath(); g.ellipse(0, 0, 8, 5.2, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 6.6, 4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-2.5, -0.8, 5, 1.4); g.restore(); };
-  const num = cut.num;
+  const num = cut.num, hs = { skin: cut.sk }, vs = { skin: cut.vsk }, mate = n => ({ skin: (cut.num * 7 + n * 5) % 6 });
   // the players
   if (k === 'td' || k === 'pick6') {
     // goalpost behind the scorer
     const gx = CW * 0.78; g.fillStyle = '#111'; g.fillRect(gx - 4, ground - 150, 8, 150); g.fillRect(gx - 60, ground - 152, 120, 9); g.fillRect(gx - 60, ground - 250, 9, 104); g.fillRect(gx + 51, ground - 250, 9, 104);
     g.fillStyle = '#ffd23f'; g.fillRect(gx - 2, ground - 148, 4, 146); g.fillRect(gx - 58, ground - 150, 116, 5); g.fillRect(gx - 58, ground - 248, 5, 100); g.fillRect(gx + 53, ground - 248, 5, 100);
     const pose = t < 0.75 ? 'spikeUp' : t < 1.4 ? 'spikeDown' : 'armsUp';
-    drawPup(g, pose, T.c1, T.c2, CW * 0.55, hy, S4, 0, false, 0, true, num);
+    drawPup(g, pose, T.c1, T.c2, CW * 0.55, hy, S4, 0, false, 0, true, num, hs);
     if (t >= 0.75 && t < 1.6) { const bt = t - 0.75; ball(CW * 0.55 + 30 + bt * 70, ground + 4 - Math.abs(Math.sin(bt * 9)) * 34 * (1 - bt), 1.1, bt * 12); }
   } else if (k === 'pick') {
     // the pass comes in, the defender leaps in front of the receiver and takes it away
     const jump = Math.sin(clamp(t / 0.8, 0, 1) * Math.PI * 0.5) * 38;
-    drawPup(g, 'reach', V.c1, V.c2, CW * 0.66, hy + 4, S4 * 0.95, 0.05, true);
-    drawPup(g, t < 0.45 ? 'reach' : 'leap', T.c1, T.c2, CW * 0.5, hy - jump, S4, -0.12, false, 0, true, num);
+    drawPup(g, 'reach', V.c1, V.c2, CW * 0.66, hy + 4, S4 * 0.95, 0.05, true, 0, true, null, vs);
+    drawPup(g, t < 0.45 ? 'reach' : 'leap', T.c1, T.c2, CW * 0.5, hy - jump, S4, -0.12, false, 0, true, num, hs);
     if (t < 0.45) { const f = t / 0.45; ball(CW + 20 - f * (CW * 0.5 - 10), hy - 120 + f * 40 - jump, 1.1, 0.3); }
   } else if (k === 'sack' || k === 'safety') {
     const hit = clamp((t - 0.05) / 0.35, 0, 1), fall = ease((t - 0.35) / 0.5);
-    drawPup(g, 'fall', V.c1, V.c2, CW * 0.66 - fall * 16, hy + fall * 26, S4, -fall * 1.2);
-    drawPup(g, 'dive', T.c1, T.c2, CW * 0.18 + ease(hit) * CW * 0.38, hy + 4 + fall * 22, S4, 1.3 + fall * 0.25, false, 0, true, num);
+    drawPup(g, 'fall', V.c1, V.c2, CW * 0.66 - fall * 16, hy + fall * 26, S4, -fall * 1.2, false, 0, true, null, vs);
+    drawPup(g, 'dive', T.c1, T.c2, CW * 0.18 + ease(hit) * CW * 0.38, hy + 4 + fall * 22, S4, 1.3 + fall * 0.25, false, 0, true, num, hs);
     if (t > 0.38) for (let i = 0; i < 8; i++) { const a2 = i / 8 * Math.PI * 2, r = 20 + (t - 0.38) * 70; g.fillStyle = 'rgba(230,214,170,' + clamp(0.9 - (t - 0.38) * 1.1, 0, 1) + ')'; g.beginPath(); g.arc(CW * 0.62 + Math.cos(a2) * r, ground + 2 + Math.sin(a2) * r * 0.3, 10 - (t - 0.38) * 4, 0, 7); g.fill(); }
   } else if (k === 'fg') {
-    drawPup(g, t < 0.3 ? 'stand' : 'kick', T.c1, T.c2, CW * 0.3, hy, S4, 0, false, 0, true, num);
+    drawPup(g, t < 0.3 ? 'stand' : 'kick', T.c1, T.c2, CW * 0.3, hy, S4, 0, false, 0, true, num, hs);
     const px = CW * 0.8, py = ground - 120; g.fillStyle = '#111'; g.fillRect(px - 3, py + 40, 6, 80); g.fillRect(px - 40, py + 38, 80, 7); g.fillRect(px - 40, py - 40, 7, 82); g.fillRect(px + 33, py - 40, 7, 82);
     g.fillStyle = '#ffd23f'; g.fillRect(px - 1.5, py + 41, 3, 78); g.fillRect(px - 39, py + 39, 78, 4); g.fillRect(px - 39, py - 39, 4, 80); g.fillRect(px + 34, py - 39, 4, 80);
     if (t > 0.3) { const f = ease((t - 0.3) / 1.0), sx0 = CW * 0.3 + 30, bx = sx0 + (px - sx0) * f, by = ground - 8 - Math.sin(f * Math.PI * 0.8) * 150 - f * 20; ball(bx, by, 1.2 - f * 0.6, f * 14); }
   } else if (k === 'block') {
-    drawPup(g, 'armsUp', T.c1, T.c2, CW * 0.55, hy, S4, 0, false, 0, true, num);
+    drawPup(g, 'armsUp', T.c1, T.c2, CW * 0.55, hy, S4, 0, false, 0, true, num, hs);
     if (t > 0.38) { const f = t - 0.38, bx = CW * 0.55 + 30 + f * 150, by = y0 + 60 - f * 40 + f * f * 130; this.starBurst(bx, by, 18, 10, '#fff', t); ball(bx, by, 1, f * 10); }
   } else if (k === 'inj2') { // helped off: an arm over each teammate's shoulders, a slow walk toward the sideline
     const step = Math.floor(t / 0.34) % 2, bx = CW * 0.3 + t * 34, bob = step ? 1.5 : 0;
-    drawPup(g, 'helpF', T.c1, T.c2, bx - 40, hy - 10, S4 * 0.94, 0, false, 0, true, null);
-    drawPup(g, step ? 'limp1' : 'limp2', T.c1, T.c2, bx, hy - 3 + bob, S4, 0, false, 0, true, num, { bare: true });
-    drawPup(g, 'helpN', T.c1, T.c2, bx + 40, hy + 6, S4 * 1.03, 0, false, 0, true, null);
+    drawPup(g, 'helpF', T.c1, T.c2, bx - 40, hy - 10, S4 * 0.94, 0, false, 0, true, null, mate(1));
+    drawPup(g, step ? 'limp1' : 'limp2', T.c1, T.c2, bx, hy - 3 + bob, S4, 0, false, 0, true, num, { bare: true, skin: cut.sk });
+    drawPup(g, 'helpN', T.c1, T.c2, bx + 40, hy + 6, S4 * 1.03, 0, false, 0, true, null, mate(2));
   } else if (k === 'inj3') { // carted off: both teams take a knee while the cart drives him away
     const kn = [[0.12, V], [0.3, T], [0.7, V], [0.86, T]];
-    for (const [fx2, TT] of kn) drawPup(g, 'kneel', TT.c1, TT.c2, CW * fx2, ground - 12 - 4.7 * S4 * 0.72, S4 * 0.72, 0, fx2 > 0.5, 0, true, null);
+    for (const [fx2, TT] of kn) drawPup(g, 'kneel', TT.c1, TT.c2, CW * fx2, ground - 12 - 4.7 * S4 * 0.72, S4 * 0.72, 0, fx2 > 0.5, 0, true, null, mate(Math.round(fx2 * 10)));
     const cx0 = -230 + (t / LEN) * (CW + 300), cy0 = ground - 14, spin = t * 8;
     // flatbed with the player lying on it, cab up front
     g.fillStyle = '#111'; g.fillRect(cx0 - 4, cy0 - 30, 200, 26);
     g.fillStyle = '#f2f2f2'; g.fillRect(cx0, cy0 - 27, 192, 20); g.fillStyle = '#cfd3da'; g.fillRect(cx0, cy0 - 12, 192, 5);
     g.fillStyle = '#d8232a'; g.fillRect(cx0 + 150, cy0 - 25, 6, 16); g.fillRect(cx0 + 145, cy0 - 20, 16, 6); // red cross on the side
-    drawPup(g, 'stand', T.c1, T.c2, cx0 + 70, cy0 - 36, S4 * 0.85, -Math.PI / 2, false, 0, true, num, { bare: true });
-    drawPup(g, 'sit', '#3a4150', '#dfe3ea', cx0 + 170, cy0 - 36, S4 * 0.85, 0, false, 0, true, null, { bare: true }); // the driver
+    drawPup(g, 'stand', T.c1, T.c2, cx0 + 70, cy0 - 36, S4 * 0.85, -Math.PI / 2, false, 0, true, num, { bare: true, skin: cut.sk });
+    drawPup(g, 'sit', '#3a4150', '#dfe3ea', cx0 + 170, cy0 - 36, S4 * 0.85, 0, false, 0, true, null, { bare: true, skin: (cut.num + 2) % 6 }); // the driver
     g.fillStyle = '#111'; g.fillRect(cx0 + 140, cy0 - 92, 5, 66); g.fillRect(cx0 + 191, cy0 - 92, 5, 66); g.fillRect(cx0 + 132, cy0 - 98, 70, 9);
     g.fillStyle = '#f2f2f2'; g.fillRect(cx0 + 134, cy0 - 96, 66, 5);
     for (const wx of [cx0 + 30, cx0 + 165]) { g.fillStyle = '#111'; g.beginPath(); g.arc(wx, cy0, 14, 0, 7); g.fill(); g.fillStyle = '#555b66'; g.beginPath(); g.arc(wx, cy0, 7, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 3; i++) { const a = spin + i * 2.09; g.moveTo(wx, cy0); g.lineTo(wx + Math.cos(a) * 7, cy0 + Math.sin(a) * 7); } g.stroke(); }
   } else { // big play: breaking away, a defender diving and missing behind him
     const fr = Math.floor(t / 0.11) % 2;
-    drawPup(g, 'dive', V.c1, V.c2, CW * 0.2 + ease(t / 0.8) * 40, hy + 30, S4 * 0.9, 1.35, false);
-    drawPup(g, fr ? 'run1' : 'run2', T.c1, T.c2, CW * 0.55, hy + (fr ? 0 : -4), S4, 0, false, 0, true, num);
+    drawPup(g, 'dive', V.c1, V.c2, CW * 0.2 + ease(t / 0.8) * 40, hy + 30, S4 * 0.9, 1.35, false, 0, true, null, vs);
+    drawPup(g, fr ? 'run1' : 'run2', T.c1, T.c2, CW * 0.55, hy + (fr ? 0 : -4), S4, 0, false, 0, true, num, hs);
   }
   // comic burst with the call
   const pop = hurt ? 0 : t < 0.2 ? 0 : t < 0.38 ? 1.35 - 0.35 * ((t - 0.2) / 0.18) : 1;
@@ -3548,8 +3644,8 @@ function drawTitleArt(cv) {
   // two players flanking the menu
   const sc = Math.max(3.2, Math.min(6.5, H / 120));
   g.imageSmoothingEnabled = true;
-  drawPup(g, 'spikeUp', '#1d4fa8', '#f4d03f', W * 0.15, H * 0.72 + 3.4 * sc, 0, false, 4, true);
-  drawPup(g, 'run1', '#c0392b', '#f2f2f2', W * 0.85, H * 0.74 + 3.4 * sc, 0, true, 4, true);
+  drawPup(g, 'spikeUp', '#1d4fa8', '#f4d03f', W * 0.15, H * 0.72 + 3.4 * sc, sc, 0, false, 4, true, 12, { skin: 4 });
+  drawPup(g, 'run1', '#c0392b', '#f2f2f2', W * 0.85, H * 0.74 + 3.4 * sc, sc, 0, true, 4, true, 88, { skin: 1 });
 }
 
 // ---------- net.js : same-Wi-Fi play through the tiny LAN server (server.js) ----------
@@ -3799,7 +3895,7 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <li>Run plays: the QB hands off by himself, then the runner is all yours. He only moves when you move him.</li>
   <li>Cross the line of scrimmage with the QB and he becomes a runner. While carrying the ball, mash <b>A</b> to break tackles.</li></ul>
   <h3>Defense</h3>
-  <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball.</li>
+  <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball. On your kickoffs and punts you take over a cover man as soon as the ball is in the air.</li>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
   <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 17-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
@@ -4597,7 +4693,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.
 fitStage();
 show(titleScreen);
 Cloud.init();
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud }; // handy for testing in the console
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup }; // handy for testing in the console
 
 })();
 </script>

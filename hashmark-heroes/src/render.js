@@ -46,6 +46,7 @@ class Renderer {
     const hw = VW / 2 / SX, hh = (VH - HUD) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
     const tx = fit(bx + 7 * dir, -10 + hw - ex, 110 - hw + ex), ty = 2 * hh >= FW + 3 ? FW / 2 + 0.6 : fit(by, hh - 6, FW - hh + 6);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
+    if (snap.boom && snap.boom[2] < 0.22) { this.cam.x += (Math.random() - 0.5) * 0.5; this.cam.y += (Math.random() - 0.5) * 0.5; } // the hit shakes the camera
     g.fillStyle = '#245a23'; g.fillRect(0, 0, VW, VH);
     this.crowdT = (this.crowdT || 0) + dt * (snap.cut || (snap.msg && /TOUCHDOWN|GOOD|INTERCEPT|PICK|SACK|SAFETY/.test(snap.msg.t)) ? 3 : 1);
     const [fx, fy] = this.toScreen(-20, -16); g.drawImage(this.fields ? this.fields[Math.floor(this.crowdT / 0.45) % 2] : this.field, fx, fy);
@@ -60,6 +61,12 @@ class Renderer {
     const order = snap.a.map((a, i) => i).sort((i, j) => snap.a[i][1] - snap.a[j][1]);
     for (const i of order) this.drawPlayer(snap.a[i], snap, me, i);
     if (snap.hx) this.drawHelpers(snap);
+    if (snap.boom) { // impact burst for a big hit
+      const [bx2, by2, age] = snap.boom, [sx, sy] = this.toScreen(bx2, by2), k = clamp(age / 0.18, 0, 1), fade = clamp(1 - (age - 0.35) / 0.35, 0, 1);
+      g.save(); g.globalAlpha = fade; g.translate(sx, sy - 22); g.scale(0.4 + 0.6 * k, 0.4 + 0.6 * k);
+      this.starBurst(0, 0, 26, 15, '#ffe14d', age); g.font = '11px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#111'; g.strokeText('BOOM', 0, 1); g.fillStyle = '#e8322b'; g.fillText('BOOM', 0, 1);
+      g.restore();
+    }
     if (snap.flag) this.drawFlag(snap.flag);
     this.drawPosts();
     // ball
@@ -207,8 +214,9 @@ class Renderer {
   }
   banner(t, s) {
     const g = this.g, w = Math.max(200, t.length * 14 + 40), h = s ? 48 : 34, x = (VW - w) / 2, y = 64;
-    g.fillStyle = 'rgba(10,12,20,.82)'; g.fillRect(x, y, w, h); g.fillStyle = '#ffe14d'; g.fillRect(x, y, w, 2); g.fillRect(x, y + h - 2, w, 2);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#fff'; g.fillText(t, VW / 2, y + 17);
+    const inc = /^incomplete/i.test(t), edge = inc ? '#ff4a4a' : '#ffe14d'; // an incomplete pass gets a red banner so it reads at a glance
+    g.fillStyle = inc ? 'rgba(120,14,18,.9)' : 'rgba(10,12,20,.82)'; g.fillRect(x, y, w, h); g.fillStyle = edge; g.fillRect(x, y, w, 2); g.fillRect(x, y + h - 2, w, 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '14px ' + FONT; g.fillStyle = '#fff'; g.fillText(inc ? t.toUpperCase() : t, VW / 2, y + 17);
     if (s) { g.font = '8px ' + FONT; g.fillStyle = '#cfd6e6'; g.fillText(s, VW / 2, y + 36); }
   }
 }

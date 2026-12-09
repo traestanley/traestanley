@@ -2,7 +2,7 @@
 const FW = 53.33, CY = FW / 2;
 const KNEEL_RUN = 30;
 const KICK_Z = 0.38; // a ball on the tee / spotted by the holder sits at the height of the kicker's toe
-const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd']; // fixed body poses sent to the renderer
+const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd', 'hh', 'sw', 'ct']; // fixed body poses sent to the renderer
 const POSCODE = { QB: 0, RB: 1, WR1: 2, WR2: 3, TE: 4, OL1: 5, OL2: 6, DL1: 7, DL2: 8, LB1: 9, LB2: 10, CB1: 11, CB2: 12, S: 13, WR3: 14, OL3: 15, OL4: 16, OL5: 17, DL3: 18, DL4: 19, LB3: 20, S2: 21, K: 22, P: 23, H: 24, KR: 25 };
 for (let i = 1; i <= 11; i++) { POSCODE['C' + i] = 25 + i; POSCODE['R' + i] = 36 + i; }
 const ELIG = ['RB', 'WR1', 'WR2', 'TE', 'WR3'];
@@ -103,6 +103,8 @@ class Game {
   // ---------- the main loop ----------
   update(dt) {
     if (this.phase === 'over') return;
+    this.gt = (this.gt || 0) + dt;
+    if (this.incFx) this.stepIncFx(dt);
     if (this.msg) { this.msg.time -= dt; if (this.msg.time <= 0 && this.phase !== 'dead') this.msg = null; }
     if (this.helpOff) { if (this.phase === 'live' || this.phase === 'kick' || this.phase === 'over') this.helpOff = null; else this.stepHelpOff(dt); }
     if (this.phase === 'call') {
@@ -134,7 +136,7 @@ class Game {
       this.deadT -= dt;
       if (this.cut && !this.cut.skip && this.cut.age > 1.3 && [0, 1].some(t => this.isHuman(t) && this.inputs[t].ap)) { this.cut.skip = true; this.deadT = Math.min(this.deadT, 0.9); }
       if (this.cut) { const was = this.cut.age; this.cut.age += dt; if (was < 1 && this.cut.age >= 1 && !this.cut.skip) this.sfx(this.cut.k === 'inj2' || this.cut.k === 'inj3' ? 'cheer' : 'cut'); }
-      for (const a of this.actors) { a.vx *= 0.9; a.vy *= 0.9; a.x += a.vx * dt; a.y += a.vy * dt; }
+      for (const a of this.actors) { a.vx *= 0.9; a.vy *= 0.9; a.x += a.vx * dt; a.y += a.vy * dt; if (a.dive > 0) { a.dive -= dt; if (a.dive <= 0 && a.diveMiss) { a.diveMiss = false; a.down = 2; } } } // a receiver who laid out for it ends up on the turf
       if (this.deadT <= 0) { this.msg = null; this.cut = null; this.afterDead(); }
     }
     for (const inp of this.inputs) { inp.ap = 0; inp.bp = 0; inp.tap = -1; }
@@ -348,7 +350,8 @@ class Game {
 
   // which actor does a human on `team` control right now?
   controlled(team) {
-    const P = this.play; if (!P || this.phase === 'kick') return null;
+    const P = this.play; if (!P) return null;
+    if (this.phase === 'kick') return this.koCtl != null && team === this.poss ? this.get(this.koCtl) : null;
     const car = P.carrier;
     if (car && car.team === team && this.ball.s === 0) {
       if (!P.handed) return P.play.kind === 'run' && P.play.who === 'RB' ? null : car;
@@ -572,9 +575,10 @@ class Game {
     let df = null, dd = 1e9;
     for (const a of this.actors) if (!a.off && a.down <= 0) { const x = dist(a, pt); if (x < dd) { dd = x; df = a; } }
     const qb = P.passer;
-    if (pt.y < 0 || pt.y > FW || pt.x > 110) return this.endPlay({ type: 'inc' });
-    let outcome = 'inc';
+    if (pt.y < 0 || pt.y > FW || pt.x > 110) { this.incAnim('over', r, df, pt); return this.endPlay({ type: 'inc' }); }
+    let outcome = 'inc', why = 'over';
     if (dr <= rr) {
+      why = 'drop';
       const base = clamp(0.6 + r.p.hnd * 0.0045 - (dr > 0.9 ? (lp > 0 ? 0.05 : 0.18) : 0) - (this.weather === 'rain' ? 0.07 : 0) + lp * 0.07, 0.3, 0.97);
       if (dd < 1.1) {
         const fight = r.p.hnd * 0.5 + r.p.jmp * 0.5, dbBall = df.p.cov * 0.4 + df.p.bsk * 0.6;
@@ -582,18 +586,50 @@ class Game {
         const pBrk = clamp(0.13 + (df.p.cov - fight) * 0.004 + (P.match ? 0.08 : 0), 0.08, 0.5) * (lp > 0 ? 0.45 : lp < 0 ? 1.2 : 1);
         const top = P.cov === 'zone' && df.zone && df.zone.deep && df.x > pt.x - 0.2 ? 1 : 0; // a deep zone defender sitting on top of the route sees it all the way
         const x = rng(); outcome = x < pInt + top * 0.03 ? 'int' : x < pInt + pBrk + top * 0.2 ? 'inc' : rng() < base ? 'catch' : 'inc';
+        if (x >= pInt + top * 0.03 && x < pInt + pBrk + top * 0.2) why = 'swat';
+        // now and then a big hit arrives with the ball and jars it loose
+        if (outcome === 'catch' && rng() < 0.06 + Math.max(0, df.p.tkl - 70) * 0.002) { outcome = 'inc'; why = 'jar'; }
         // a defender all over a receiver on an incompletion can draw a flag
         if (outcome === 'inc' && this.pens && !this.conv && pt.x > P.los + 1 && rng() < 0.12) return this.endPlay({ type: 'dpi', spot: Math.min(99, pt.x), by: df });
       } else outcome = rng() < base ? 'catch' : 'inc';
     } else if (dd < 1.3) outcome = rng() < 0.3 + df.p.bsk * 0.002 ? 'int' : 'inc';
     if (outcome === 'catch') {
       B.s = 0; P.carrier = r; P.caught = { r, x: r.x }; this.stat(qb, 'pc', 1); this.stat(r, 'rec', 1); this.sfx('catch');
+      r.react = { pose: 'ct', from: this.gt, to: this.gt + 0.24 }; // hands in, ball to the chest, then he tucks it and runs
       this.target[this.poss] = this.eligibles().indexOf(r);
     } else if (outcome === 'int') {
       B.s = 0; P.carrier = df; P.intBy = df; df.face = -1; this.stat(qb, 'pint', 1); this.stat(df, 'int', 1); this.sfx('int');
       for (const t of [0, 1]) if (t !== this.poss) this.userDef[t] = df.k;
       this.setMsg('INTERCEPTED!', '', 1.2);
-    } else this.endPlay({ type: 'inc' });
+    } else { this.incAnim(why, r, df, pt); this.endPlay({ type: 'inc' }); }
+  }
+  // ---------- what an incompletion looks like ----------
+  // drop: off his hands and up; swat: the defender knocks it away; over: overthrown, it skips along the grass
+  // (a receiver who was close lays out for it); jar: a big hit as the ball arrives pops it loose
+  incAnim(why, r, df, pt) {
+    const B = this.ball, m = Math.hypot(B.lx - B.fx, B.ly - B.fy) || 1, ux = (B.lx - B.fx) / m, uy = (B.ly - B.fy) / m, side = rng() < 0.5 ? -1 : 1;
+    let vx, vy, vz;
+    const hh = (a, d) => { if (a && a.down <= 0) a.react = { pose: 'hh', from: this.gt + d, to: this.gt + d + 1.4 }; };
+    if (why === 'drop') { vx = ux * 2.5 - uy * side * 2; vy = uy * 2.5 + ux * side * 2; vz = 5; hh(r, 0.45); }
+    else if (why === 'swat' && df) { const dx = B.x - df.x, dy = B.y - df.y, dm = Math.hypot(dx, dy) || 1; vx = dx / dm * 6 + ux * 2; vy = dy / dm * 6 + uy * 2; vz = 3.5; df.react = { pose: 'sw', from: this.gt, to: this.gt + 0.45 }; hh(r, 0.6); }
+    else if (why === 'jar' && df) { vx = -ux * 2 + side * uy * 2; vy = -uy * 2 - side * ux * 2; vz = 6; this.knock(r, df); }
+    else { // overthrown or off target
+      vx = ux * 11; vy = uy * 11; vz = -1.5;
+      if (r && dist(r, pt) < 4.5 && r.down <= 0) { r.dive = 0.45; r.diveMiss = true; r.vx = (pt.x - r.x) * 2.2; r.vy = (pt.y - r.y) * 2.2; } else hh(r, 0.5);
+    }
+    this.incFx = { t: 0, vx, vy, vz, b: 0 }; B.z = Math.max(B.z, 0.9);
+  }
+  stepIncFx(dt) {
+    const F = this.incFx, B = this.ball; F.t += dt;
+    if (F.t > 1.6 || this.phase === 'call' || this.phase === 'live') { this.incFx = null; B.z = 0.1; return; }
+    B.x += F.vx * dt; B.y += F.vy * dt; B.z += F.vz * dt; F.vz -= 16 * dt;
+    if (B.z <= 0.1) { B.z = 0.1; if (F.vz < -1.5) { F.vz = -F.vz * 0.42; F.vx *= 0.6; F.vy *= 0.6; if (!F.b++) this.sfx('bump'); } else { F.vz = 0; F.vx *= 0.9; F.vy *= 0.9; } }
+  }
+  // a big hit: the ball carrier gets knocked back a yard or two and spins to the turf
+  knock(c, a) {
+    const dx = c.x - a.x, dy = c.y - a.y, m = Math.hypot(dx, dy) || 1, sp = 8 + rng() * 4;
+    c.vx = dx / m * sp + a.vx * 0.4; c.vy = dy / m * sp + a.vy * 0.4; c.kb = this.gt; c.down = Math.max(c.down, 9);
+    this.boom = { x: c.x, y: c.y, at: this.gt }; this.sfx('sack');
   }
   checkCarrier(dt) {
     const P = this.play, c = P.carrier, B = this.ball; if (B.s !== 0 || P.ended) return;
@@ -621,7 +657,9 @@ class Game {
         // big hits (a diving tackle, a strip sack, a carrier fighting for yards) can knock the ball loose
         const pf = 0.011 + (a.dive > 0 ? 0.02 : 0) + Math.min(6, mashes) * 0.004 + (sackish ? 0.025 : 0) + Math.max(0, 75 - c.p.bsc) * 0.0005;
         if (offCar && !P.ret && !this.conv && rng() < pf) return this.fumble(c, a);
-        if (offCar && !P.ret) this.rollInjury(c, a, a.dive > 0 || sackish || mashes >= 3);
+        const bigHit = offCar && rng() < 0.07 + (a.dive > 0 ? 0.18 : 0) + (Math.hypot(c.vx, c.vy) > 6 ? 0.06 : 0) + Math.max(0, a.p.tkl + a.p.str * 0.3 - 100) * 0.003;
+        if (offCar && !P.ret) this.rollInjury(c, a, a.dive > 0 || sackish || mashes >= 3 || bigHit);
+        if (bigHit) this.knock(c, a);
         c.down = 9; a.down = 9; a.dive = 0; c.cdive = false; // both end up on the turf
         if (sackish) { this.stat(a, 'sk', 1); return this.endPlay({ type: 'sack', spot: c.x, by: a }); }
         if (!offCar) return this.endPlay({ type: 'intend', spot: c.x });
@@ -1097,7 +1135,7 @@ class Game {
     const side = a.y < CY ? -1 : 1, edge = side < 0 ? -2.5 : FW + 2.5, mate = this.actors.filter(x => x.team === a.team && x !== a).sort((u, v) => dist(u, a) - dist(v, a))[0];
     a.hide = true; if (mate) mate.hide = true;
     this.helpOff = { t: 0, team: a.team, side, x: a.x, y: a.y, num: a.p.num, face: a.face,
-      f: [{ x: a.x, y: a.y, kind: 0, anim: 0 }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0 }, { x: a.x + 2, y: edge, kind: 2, anim: 0 }] };
+      f: [{ x: a.x, y: a.y, kind: 0, anim: 0, sk: skinOf(a.p) }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0, sk: mate ? skinOf(mate.p) : 2 }, { x: a.x + 2, y: edge, kind: 2, anim: 0, sk: (a.p.id || 0) % 6 }] };
     this.deadT = Math.max(this.deadT, 5.2);
   }
   stepHelpOff(dt) {
@@ -1113,7 +1151,7 @@ class Game {
   // big moments get a cut scene; it plays during the dead-ball time and can be skipped with A or a tap
   cutScene(k, hero, sub, victim) {
     if (!hero || !hero.p) return;
-    this.cut = { id: ++this.cutId, k, tm: hero.team, num: hero.p.num, name: (hero.p.first ? hero.p.first[0] + '. ' : '') + hero.p.last, sub: sub || '', vt: victim ? victim.team : 1 - hero.team, age: 0, skip: false };
+    this.cut = { id: ++this.cutId, k, tm: hero.team, num: hero.p.num, name: (hero.p.first ? hero.p.first[0] + '. ' : '') + hero.p.last, sub: sub || '', vt: victim ? victim.team : 1 - hero.team, sk: skinOf(hero.p), vsk: victim && victim.p ? skinOf(victim.p) : (hero.p.num * 3 + 1) % 6, age: 0, skip: false };
     this.deadT = Math.max(this.deadT, 4.4); if (this.msg) this.msg.time = Math.max(this.msg.time, 4.4); // 1 s to see the end of the play, then the scene
   }
   nextSnap() { this.checkClockThen(() => { this.startCall(); }); }
@@ -1163,7 +1201,7 @@ class Game {
     return out;
   }
   startKick(type, label) {
-    this.lastRunoff = 0; this.flag = null;
+    this.lastRunoff = 0; this.flag = null; this.koCtl = null;
     const o = this.poss, d = 1 - o, To = this.teams[o], Td = this.teams[d], Lo = lineup(To, this.out), Ld = lineup(Td, this.out);
     const uo = new Set([Lo.K[0].id, Lo.QB[0].id]), ud = new Set(), A = [];
     const mk = (k, team, p, x, y) => {
@@ -1252,7 +1290,20 @@ class Game {
       a.kickT += dt; a.pose = a.kickT < 0.1 ? 'k2' : a.kickT < 0.7 ? 'k3' : ''; a.tx = a.x; a.ty = a.y;
       if (a.kickT >= 0.7) a.kickT = null;
     }
+    this.coverControl(o, dt);
     this.move(dt);
+  }
+  // kickoffs and punts: once the ball is in the air the kicking team's human runs a cover man
+  // (the one nearest where it will come down), and B switches to whoever is closest to the ball
+  coverControl(o) {
+    const K = this.kick; if (!K || this.phase !== 'kick' || !this.isHuman(o) || K.type === 'fg' || K.type === 'pat' || (K.stage !== 'air' && K.stage !== 'loose')) return;
+    const inp = this.inputs[o], cover = this.actors.filter(a => a.k[0] === 'C' && a.down <= 0), F = K.fl, B = this.ball;
+    const near = (x, y) => cover.slice().sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0];
+    if (this.koCtl == null) { const c = near(F.lx, F.ly); if (c) this.koCtl = c.k; }
+    if (inp.bp) { const c = near(B.x, B.y); if (c) { this.koCtl = c.k; this.sfx('tick'); } }
+    const me = this.get(this.koCtl); if (!me || me.down > 0) return;
+    const m = Math.hypot(inp.ax, inp.ay), fl = this.flipped() ? -1 : 1;
+    if (m > 0.2) { me.tx = me.x + fl * inp.ax / Math.max(1, m) * 3; me.ty = me.y + fl * inp.ay / Math.max(1, m) * 3; me.mult = 1; me.touched = true; }
   }
   kickGo() {
     const K = this.kick, P = this.play, B = this.ball, los = P.los, cy = P.cy;
@@ -1400,7 +1451,9 @@ class Game {
     B.s = 0; B.x = kr.x; B.y = kr.y;
     this.play = { play: { kind: 'ret', name: K.type === 'ko' ? 'Kickoff return' : 'Punt return' }, ret: K.type, t: 0, los: kr.x, cy: kr.y, holeY: kr.y, fdx: 100, thrown: false, handed: true, crossed: true, carrier: kr, passer: null, readT: 0, nextRead: 0 };
     this.kick = null; this.phase = 'live';
-    const d = 1 - this.poss, near = this.nearestTo(kr, false); if (near) this.userDef[d] = near.k;
+    const d = 1 - this.poss, near = this.nearestTo(kr, false), mine = this.koCtl != null && this.get(this.koCtl);
+    if (mine && this.isHuman(d)) this.userDef[d] = this.koCtl; else if (near) this.userDef[d] = near.k;
+    this.koCtl = null;
   }
   placeResult() {
     const K = this.kick, P = this.play, o = this.poss, dist2 = Math.round(117 - P.los), pat = K.type === 'pat', k = this.get('K');
@@ -1460,17 +1513,18 @@ class Game {
         let f = 0; if (P && P.carrier === a && this.ball.s === 0) f |= 1; if (a.down > 0) f |= 2; if (ctl[0] === a) f |= 4; if (ctl[1] === a) f |= 8;
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
           if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
-        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
-        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.pose ? POSE_CODES.indexOf(a.pose) : 0];
+        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.kb != null && this.gt - a.kb < 0.7) f |= 32768; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
+        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : 0, skinOf(a.p)];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
       snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
       to: this.tos, toOK: [this.canTimeout(0), this.canTimeout(1)], flag: this.flag ? { x: r2(X(this.flag.x)), y: r2(Y(this.flag.y)) } : null,
-      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0]) } : null,
+      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0, h.sk || 0]) } : null,
+      boom: this.boom && this.gt - this.boom.at < 0.7 ? [r2(X(this.boom.x)), r2(Y(this.boom.y)), r2(this.gt - this.boom.at)] : null,
       conv: !!this.conv, brk: this.brk ? { q: this.brk.q, qs: this.brk.qs, stars: this.brk.stars, t: Math.round(this.brk.t * 10) / 10 } : null,
       km: this.phase === 'kick' && this.kick ? { ty: this.kick.type, st: this.kick.stage, pw: r2(this.kick.pwSet != null ? this.kick.pwSet : this.kick.pw), aim: r2(this.kick.aimSet != null ? this.kick.aimSet : this.kick.aim), set: this.kick.pwSet != null, aset: this.kick.aimSet != null, k: o, d: Math.round(117 - this.x), ons: this.kick.onside, fc: this.kick.fc, side: this.flipped() ? -this.kick.side : this.kick.side } : null,
-      cut: this.phase === 'dead' && this.cut && !this.cut.skip && this.cut.age >= 1.0 ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub } : null,
+      cut: this.phase === 'dead' && this.cut && !this.cut.skip && this.cut.age >= 1.0 ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub, sk: this.cut.sk, vsk: this.cut.vsk } : null,
     };
     if (this.phase === 'call') {
       S.call = { spike: this.lastRunoff > 0, pb: this.teams[o].pb.slice(), picks: this.picks.map(p => !!p), fourth: this.down === 4 && !this.conv, conv: !!this.conv, fgd: Math.round(100 - this.x + 17) };

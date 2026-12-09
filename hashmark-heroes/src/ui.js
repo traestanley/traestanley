@@ -217,7 +217,7 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <li>Run plays: the QB hands off by himself, then the runner is all yours. He only moves when you move him.</li>
   <li>Cross the line of scrimmage with the QB and he becomes a runner. While carrying the ball, mash <b>A</b> to break tackles.</li></ul>
   <h3>Defense</h3>
-  <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball.</li>
+  <ul><li>You control the defender with the yellow marker. He plays on his own until you move him, then he's all yours. <b>B</b> switches to the defender nearest the ball. On your kickoffs and punts you take over a cover man as soon as the ball is in the air.</li>
   <li><b>A</b> dives. If you are locked up with a blocker, mash <b>A</b> to shed him.</li></ul>
   <h3>Franchise</h3>
   <p>Run a team for up to ${MAX_SEASONS} seasons: 32 teams, a 17-game schedule, an 8-team playoff, draft, free agency from a pool of 48, salary cap and a full depth chart. Every player in the league has stats tracked, so league leaders and awards cover everyone, not just your team.</p>
@@ -1015,4 +1015,4 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.
 fitStage();
 show(titleScreen);
 Cloud.init();
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud }; // handy for testing in the console
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup }; // handy for testing in the console
