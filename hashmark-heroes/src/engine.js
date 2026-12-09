@@ -608,7 +608,18 @@ class Game {
     for (const b of A) {
       if (b.eng) { // engaged pair
         const dfn = b.off ? b.eng : b;
-        if (!dfn.off) { dfn.shed -= dt; if (dfn.shed <= 0 || P.carrier === dfn.eng || this.ball.s === 1 && P.t > 0) { const bl = dfn.eng; if (bl) bl.eng = null; dfn.eng = null; dfn.shedCD = 1.1; } }
+        if (!dfn.off) {
+          dfn.shed -= dt; if (dfn.shed <= 0 || P.carrier === dfn.eng || this.ball.s === 1 && P.t > 0) { const bl = dfn.eng; if (bl) bl.eng = null; dfn.eng = null; dfn.shedCD = 1.1; continue; }
+          // the winner of the block moves the pair: a blocker who wins drives his man back (and off the hole on runs);
+          // a defender who wins walks the blocker into the backfield (into the hole, or into the QB's lap)
+          const bl = dfn.eng, adv = dfn.blkAdv || 0, push = adv * dt;
+          if (bl && Math.abs(adv) > 0.01) {
+            let dx, dy;
+            if (P.play.kind === 'run' && !P.ret) { const s = dfn.y >= P.holeY ? 1 : -1; dx = adv > 0 ? 1 : -1; dy = adv > 0 ? s * 0.6 : -s * 0.4; }
+            else { const q = P.carrier, vx = dfn.x - q.x, vy = dfn.y - q.y, m = Math.hypot(vx, vy) || 1; dx = vx / m; dy = vy / m; }
+            const m = Math.hypot(dx, dy) || 1; dfn.x += dx / m * push; dfn.y += dy / m * push; bl.x += dx / m * push; bl.y += dy / m * push;
+          }
+        }
         continue;
       }
     }
@@ -622,10 +633,14 @@ class Game {
         if (dist(b, dfn) < 1.15) {
           // on runs the line holds its blocks; linebackers often slip a block and shed quickly to fill the hole
           const lb = P.play.kind === 'run' && dfn.k.startsWith('LB');
-          if (lb && rng() < 0.3) { dfn.shedCD = 0.6; continue; }
           const run = P.play.kind === 'run' || P.ret, bl = b.k.startsWith('OL') ? (run ? b.p.rbk : b.p.pbk) : b.p.blk;
-          const ratio = (bl * 1.1) / (run ? dfn.p.rst * 0.6 + dfn.p.str * 0.4 : dfn.p.prs * 0.6 + dfn.p.str * 0.2 + dfn.p.spd * 0.2);
-          dfn.shed = clamp((3.0 + rng() * 2.8) * ratio, 1.6, 7) * (P.play.kind === 'run' ? (lb ? 0.4 : DLS.includes(dfn.k) ? 0.95 : 0.6) : P.ret ? 0.7 : 1);
+          const dr = run ? dfn.p.rst * 0.6 + dfn.p.str * 0.4 : dfn.p.prs * 0.6 + dfn.p.str * 0.2 + dfn.p.spd * 0.2;
+          // a good blocker gets his hands on a linebacker; a poor one lets him slip by
+          if (lb && rng() < clamp(0.3 - (bl - dr) * 0.009, 0.05, 0.6)) { dfn.shedCD = 0.6; continue; }
+          // how long the block holds follows the matchup closely, with no cap hiding an elite blocker
+          const ratio = (bl * 1.1) / dr, hold = ratio * Math.pow(ratio / 1.1, 1.3);
+          dfn.shed = clamp((3.0 + rng() * 2.8) * hold, 0.8, 12) * (P.play.kind === 'run' ? (lb ? 0.4 : DLS.includes(dfn.k) ? 0.95 : 0.6) : P.ret ? 0.7 : 1);
+          dfn.blkAdv = P.ret ? 0 : clamp((bl - dr) / 30, -1, 1) * (run ? 1.1 : 0.8); // yards a second the winner moves the pile
           b.eng = dfn; dfn.eng = b; break;
         }
       }
