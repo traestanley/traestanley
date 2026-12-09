@@ -3289,7 +3289,7 @@ const POSES = {
   kneel:     { lean: 8,   fa: [40, 4],    ba: [12, 30],    fl: [92, 2],    bl: [-4, -92] },
   sit:       { lean: -4,  fa: [62, 88],   ba: [56, 82],    fl: [92, 4],    bl: [88, 2] },
 };
-const SKIN = '#b07a4f', PANTS = '#ececec';
+const SKIN = '#b07a4f', PANTS = '#ececec'; let PANT_STYLE = 'white';
 const PUP = {};
 // res = detail multiplier (2 = finer 16-bit pixels); smooth = no pixel snapping (menu art)
 function pupCanvas(pose, c1, c2, res, smooth) {
@@ -3335,19 +3335,28 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.translate(0, -1.9); g.lineCap = 'round'; g.lineJoin = 'round';
   const OL = '#0c0d12', ow = 1.0, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 7.6), neck = at(hip, ta, 8.7), hd = at(hip, ta, 11.1), low = at(hip, ta, 1.4);
-  const pant = mixHex(c2, 0.82, 255), pantD = mixHex(c2, 0.5, 255), jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255);
+  const PS = opt.pants || PANT_STYLE, pc = PS === 'team' ? c2 : PS === 'gray' ? '#b9bdc6' : PS === 'dark' ? mixHex(c1, 0.55) : '#f1f2f4';
+  const pant = pc, pantD = PS === 'white' ? '#bfc3cb' : mixHex(pc[0] === '#' ? pc : '#808080', 0.68), pstripe = PS === 'team' || PS === 'dark' ? (PS === 'dark' ? c2 : c1) : c1, sock = opt.sock || (PS === 'dark' ? c2 : c1);
+  const jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255);
   const [skin, skinD] = SKIN_TONES[opt.skin != null ? opt.skin : 3] || SKIN_TONES[3], glove = opt.glove || '#1b1c22', tape = '#f1f1ec';
   const line = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
   const dot = (p, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); };
   const mid = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  const taper = (a, b, wa, wb, c, grow) => { // a limb segment that narrows from a to b
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, ga = wa / 2 + (grow || 0), gb = wb / 2 + (grow || 0);
+    g.fillStyle = c; g.beginPath(); g.moveTo(a[0] + nx * ga, a[1] + ny * ga); g.lineTo(b[0] + nx * gb, b[1] + ny * gb); g.arc(b[0], b[1], gb, Math.atan2(ny, nx), Math.atan2(ny, nx) + Math.PI, false);
+    g.lineTo(a[0] - nx * ga, a[1] - ny * ga); g.arc(a[0], a[1], ga, Math.atan2(-ny, -nx), Math.atan2(-ny, -nx) + Math.PI, false); g.fill();
+  };
   const leg = (L, far) => {
-    const knee = at(hip, L[0], 5.4), ank = at(knee, L[1], 5.5), toe = at(ank, L[1] + 90, 2.8), sk = at(knee, L[1], 2.1);
-    line(hip, knee, 4.6 + ow, OL); line(knee, ank, 3.2 + ow, OL); line(ank, toe, 2.8 + ow, OL);
-    line(hip, knee, 4.6, far ? pantD : pant); line(mid(hip, knee, 0.15), mid(hip, knee, 0.75), 0.8, far ? pantD : mixHex(c1, 0.3, 255)); // thigh stripe
-    line(knee, sk, 3.3, far ? pantD : pant); dot(knee, 1.8, far ? pantD : mixHex(c2, 0.7, 255)); // knee pad
-    line(sk, ank, 2.9, far ? jerD : c1); line(at(knee, L[1], 3.3), at(knee, L[1], 4.0), 2.9, far ? '#c8c8c8' : '#f4f4f4');
-    line(ank, toe, 2.8, '#1e1f26'); line(at(ank, L[1] + 90, 0.4), at(ank, L[1] + 90, 2.4), 0.6, far ? '#3a3c44' : '#6b6e78'); // cleat
-    line(at(ank, L[1], -0.5), at(ank, L[1], 0.4), 2.7, far ? '#bdbdb8' : tape); // spat tape on the ankle
+    const knee = at(hip, L[0], 5.4), ank = at(knee, L[1], 5.5), toe = at(ank, L[1] + 90, 2.8), calf = at(knee, L[1], 1.8), pk = at(knee, L[1], 1.0);
+    const P1 = far ? pantD : pant, S1 = far ? mixHex(sock, 0.62) : sock;
+    taper(hip, knee, 5.0, 3.5, OL, ow / 2); taper(knee, ank, 3.4, 2.1, OL, ow / 2); line(ank, toe, 2.7 + ow, OL);
+    taper(hip, knee, 5.0, 3.5, P1); // thigh, tapering to the knee
+    taper(knee, pk, 3.5, 3.4, P1); // pants end just under the knee
+    taper(pk, calf, 3.4, 3.4, S1); taper(calf, ank, 3.4, 2.1, S1); // sock over a calf muscle
+    if (!far) { line(mid(hip, knee, 0.12), mid(hip, knee, 0.95), 0.75, pstripe); g.fillStyle = 'rgba(0,0,0,.14)'; g.beginPath(); g.arc(knee[0], knee[1], 1.4, 0, 7); g.fill(); } // pant stripe and knee pad
+    line(at(ank, L[1], -0.6), at(ank, L[1], 0.3), 2.5, far ? '#bdbdb8' : tape); // ankle tape
+    line(ank, toe, 2.7, '#1e1f26'); line(at(ank, L[1] + 90, 0.4), at(ank, L[1] + 90, 2.4), 0.6, far ? '#3a3c44' : '#6b6e78'); // cleat
   };
   const arm = (A, far) => {
     const elb = at(sh, A[0], 4.4), hand = at(elb, A[1], 4.2), wr = at(elb, A[1], 3.1);
@@ -3360,11 +3369,12 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
   };
   arm(P.ba, true); leg(P.bl, true);
   // torso, belt and shoulder pads: wide up top, narrow at the waist
-  const chest = at(low, ta, 4.2);
-  line(low, chest, 6.2 + ow, OL); line(chest, sh, 8.4 + ow, OL);
-  line(low, chest, 6.2, c1); line(chest, sh, 8.4, c1); line(at(low, ta + 90, 2.2), at(sh, ta + 90, 2.6), 1.5, jerL);
+  const chest = at(low, ta, 4.2), tuck = at(low, ta, 1.0);
+  taper(tuck, chest, 5.8, 8.0, OL, ow / 2); line(chest, sh, 8.4 + ow, OL);
+  taper(tuck, chest, 5.8, 8.0, c1); line(chest, sh, 8.4, c1); line(at(low, ta + 90, 2.2), at(sh, ta + 90, 2.6), 1.5, jerL);
   line(at(low, ta - 90, 2.4), at(sh, ta - 90, 3.0), 1.3, jerD);
-  dot(hip, 3.4 + ow / 2, OL); dot(hip, 3.4, pant); line(at(hip, ta, 1.0).map((v, i) => v + (i ? 0 : -2.9)), at(hip, ta, 1.0).map((v, i) => v + (i ? 0 : 2.9)), 1.1, '#16161b');
+  taper(at(hip, ta, -0.6), at(low, ta, 0.6), 5.4, 6.0, OL, ow / 2); taper(at(hip, ta, -0.6), at(low, ta, 0.6), 5.4, 6.0, pant); // seat of the pants, slim
+  g.lineCap = 'butt'; line(at(at(low, ta, 0.6), ta + 90, 3.0), at(at(low, ta, 0.6), ta - 90, 3.0), 0.9, '#16161b'); g.lineCap = 'round'; g.fillStyle = '#c9a43a'; { const bk = at(at(low, ta, 0.2), ta + 90, 1.6), bk2 = at(bk, ta, 0.8); g.fillRect(Math.min(bk[0], bk2[0]) - 0.4, Math.min(bk[1], bk2[1]) - 0.1, 0.8, 0.8); } // belt and buckle
   g.save(); g.translate(sh[0], sh[1]); g.rotate(-P.lean * R);
   g.fillStyle = OL; g.beginPath(); g.ellipse(0.4, 0.5, 6.0, 3.1, 0, 0, 7); g.fill(); g.fillStyle = c1; g.beginPath(); g.ellipse(0.4, 0.5, 5.3, 2.45, 0, 0, 7); g.fill();
   g.fillStyle = c2; g.fillRect(-4.6, -0.1, 9.8, 0.65); // shoulder stripe
