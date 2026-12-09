@@ -44,6 +44,7 @@ ul,ol{padding-left:1.3em}li{margin:.3em 0}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}.row.between{justify-content:space-between}
 .row.sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 10px;margin:0}
+.cloudnote{margin:14px auto 0;max-width:420px;text-align:center;font-size:13px;opacity:.85;min-height:1em}.cloudnote.on{color:#8fe39a}.cloudnote.error{color:#ffb35c;opacity:1}
 .warn{color:#ff8a7a}.nowrap{white-space:nowrap}td select{font:inherit;font-size:14px;padding:4px 6px;border-radius:8px;background:#1b2233;color:#fff;border:1px solid #3a4560}
 .row.simahead{margin-top:4px;gap:8px}.simahead select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;background:#1b2233;color:#fff;border:1px solid #3a4560}
 .teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
@@ -2072,7 +2073,18 @@ function finishOffseason(L) {
 }
 
 // ---- save / load ----
-function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(saveKey(L.single), JSON.stringify(L)); return true; } catch (e) { return false; } }
+// the newest copy written this visit is kept in memory too, in case this browser won't store it
+const SaveMem = {};
+function readSlot(single) { const k = saveKey(single); if (k in SaveMem) return SaveMem[k]; try { return localStorage.getItem(k); } catch (e) { return null; } }
+function writeSlot(single, s) { const k = saveKey(single); SaveMem[k] = s; try { localStorage.setItem(k, s); return true; } catch (e) { return false; } }
+function dropSlot(single) { const k = saveKey(single); SaveMem[k] = null; try { localStorage.removeItem(k); } catch (e) {} }
+function saveLeague(L) {
+  L.nextPid = PID; L.savedAt = Date.now();
+  let s; try { s = JSON.stringify(L); } catch (e) { return false; }
+  const ok = writeSlot(L.single, s);
+  if (typeof Cloud !== 'undefined') Cloud.push(!!L.single, s, L.savedAt);
+  return ok;
+}
 // older saves: give speed ratings the same position spread new players get (contracts are left alone)
 // v1 -> v2: speed spread by position. v2 -> v3: position-specific attributes
 const OLD_POS_ATTR = { QB: { thr: .65, spd: .2, str: .15 }, RB: { spd: .45, str: .3, hnd: .25 }, WR: { spd: .5, hnd: .5 }, TE: { spd: .3, hnd: .35, blk: .35 },
@@ -2097,10 +2109,10 @@ function migrateLeague(L) {
   if ((L.v || 1) < 5) all(p => { if (p && !(p.yrs >= 0)) p.yrs = 1 + (p.id % 4); }); // v5: contracts. Existing deals run 1-4 more seasons at today's salary
   L.v = 5;
 }
-function loadLeague(single) { try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
-function clearSave(single) { try { localStorage.removeItem(saveKey(single)); } catch (e) {} }
+function loadLeague(single) { try { const s = readSlot(single); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
+function clearSave(single) { dropSlot(single); if (typeof Cloud !== 'undefined') Cloud.drop(!!single); }
 function peekSave(single) { // team and season of a save, for the title menu, without loading it
-  try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s), t = L.teams.find(x => x.id === L.user);
+  try { const s = readSlot(single); if (!s) return null; const L = JSON.parse(s), t = L.teams.find(x => x.id === L.user);
     return { ab: t ? t.ab : '?', season: L.season, week: L.week, phase: L.phase }; } catch (e) { return null; }
 }
 // ---- simulating ahead: every game, the user's included ----
@@ -2120,6 +2132,130 @@ function simUserGame(L) { // sims the user's game this week (or this playoff rou
 function simToWeek(L, wk) { while (L.phase === 'season' && L.week < wk - 1) simUserGame(L); } // wk = the week (1-based) to stop at, unplayed
 function simToPlayoffs(L) { while (L.phase === 'season') simUserGame(L); }
 function simPlayoffs(L) { while (L.phase === 'playoffs') simUserGame(L); }
+
+// ---- cloud saves: the franchise and single season follow the player's Claude account ----
+// Each save is one JSON string (~400-550K chars). Documents are capped at 256 KiB, so a save is split
+// into chunks. Two chunk sets (g = 0 / 1) alternate: the new set is written first and the small meta doc
+// last, so an interrupted upload never damages the save the meta doc points at.
+// Paths (all private to the signed-in person): data/users/<id>/hh_<slot>  and  hh_<slot>_<g>_<i>
+const Cloud = {
+  state: 'local', // local: not inside Claude · connecting · slow · on · off: signed out · error
+  db: null, uid: null, inited: false, meta: {}, lastTs: {}, pend: {}, busy: {}, timer: {}, synced: false, waiters: [],
+  slot: single => single ? 'season' : 'franchise',
+  ref(name) { return this.db.collection('data/users/' + this.uid).doc(name); },
+  tsOf(s) { const m = s && /"savedAt":(\d+)/.exec(s); return m ? +m[1] : 0; },
+  note() {
+    switch (this.state) {
+      case 'connecting': return 'Checking your account for saves…';
+      case 'slow': return 'Still reaching your account. Your saves on this device work meanwhile.';
+      case 'on': return '✓ Saved to your account';
+      case 'off': return 'Saving on this device only. Sign in to Claude to keep saves in your account.';
+      case 'error': return '⚠ ' + (this.err || 'Could not reach your account.') + ' Your progress is saved on this device.';
+      default: return '';
+    }
+  },
+  refresh(full) { if (typeof cur === 'undefined' || cur !== titleScreen) return; if (full) show(titleScreen); else { const el = $('#cloudNote'); if (el) { el.textContent = this.note(); el.className = 'cloudnote ' + this.state; } } },
+  // resolves once the first sync is done (or after ms), so Continue never opens a stale copy
+  ready(ms) { if (this.synced || this.state === 'local' || this.state === 'off') return Promise.resolve(); return new Promise(r => { this.waiters.push(r); setTimeout(r, ms); }); },
+  done() { this.synced = true; for (const r of this.waiters.splice(0)) r(); },
+  async init() {
+    if (typeof window === 'undefined' || !window.claude || typeof window.claude.use !== 'function') return;
+    this.state = 'connecting'; this.refresh();
+    const slow = setTimeout(() => { if (this.state === 'connecting') { this.state = 'slow'; this.refresh(); this.done(); } }, 10000);
+    try {
+      const db = await window.claude.use('db'), user = db ? await window.claude.use('user') : null, id = user ? await user.id() : null;
+      clearTimeout(slow);
+      if (!db || !id) { this.state = 'off'; this.done(); this.refresh(true); return; }
+      this.db = db; this.uid = id;
+      await this.syncSlot(false); await this.syncSlot(true);
+      this.state = 'on';
+    } catch (e) { clearTimeout(slow); if (!this.db) { this.state = 'off'; } else this.fail(e); }
+    this.inited = !!this.db;
+    this.done(); this.refresh(true);
+    for (const slot in this.pend) this.kick(slot, 0); // saves made while we were connecting
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.checkNewer(); });
+  },
+  fail(e) {
+    const c = e && e.code;
+    this.err = c === 'quota_exceeded' ? 'Your account storage for this game is full.' : c === 'revoked' || c === 'not_granted' ? 'This page lost access to your account.' : 'Could not save to your account.';
+    const was = this.state; this.state = 'error'; this.refresh();
+    if (was !== 'error' && typeof toast === 'function') toast('⚠ ' + this.err + ' Saved on this device.');
+  },
+  async read(name) { // one retry on a transient error
+    try { return await this.ref(name).get(); } catch (e) { if (e && e.code === 'unavailable') { await new Promise(r => setTimeout(r, 600 + Math.random() * 900)); return this.ref(name).get(); } throw e; }
+  },
+  async write(name, body) {
+    try { await this.ref(name).set(body); } catch (e) { if (e && e.code === 'unavailable') { await new Promise(r => setTimeout(r, 600 + Math.random() * 900)); return this.ref(name).set(body); } throw e; }
+  },
+  async download(slot, m) {
+    const parts = await Promise.all(Array.from({ length: m.n }, (_, i) => this.read('hh_' + slot + '_' + m.g + '_' + i)));
+    const s = parts.map(p => p.exists ? p.data().s : '').join('');
+    if (s.length !== m.len) return null;
+    try { JSON.parse(s); } catch (e) { return null; }
+    return s;
+  },
+  // first look at the account: the newer copy wins; an older device save moves into the account
+  async syncSlot(single) {
+    const slot = this.slot(single), ms = await this.read('hh_' + slot), local = readSlot(single), lts = local ? (this.tsOf(local) || 1) : 0;
+    if (ms.exists) {
+      const m = ms.data(); this.meta[slot] = m;
+      if (m.del) { if (lts && lts <= m.ts) dropSlot(single); else if (local) this.queue(slot, { s: local, ts: lts }); this.lastTs[slot] = m.ts; return; }
+      if (m.ts > lts) { const s = await this.download(slot, m); if (s) { writeSlot(single, s); this.lastTs[slot] = m.ts; } else if (local) this.queue(slot, { s: local, ts: lts }); }
+      else if (m.ts < lts) this.queue(slot, { s: local, ts: lts });
+      else this.lastTs[slot] = m.ts;
+    } else if (local && !ms.metadata.fromCache) this.queue(slot, { s: local, ts: lts });
+  },
+  // after the app comes back to the front: another device may have played since
+  async checkNewer() {
+    if (this.state !== 'on' && this.state !== 'error') return;
+    if (typeof game !== 'undefined' && game) return;
+    for (const single of [false, true]) {
+      const slot = this.slot(single); if (this.busy[slot] || this.pend[slot]) continue;
+      try {
+        const ms = await this.read('hh_' + slot); if (!ms.exists || ms.metadata.fromCache) continue;
+        const m = ms.data(); if (!(m.ts > (this.lastTs[slot] || 0)) || m.ts <= this.tsOf(readSlot(single))) continue;
+        this.meta[slot] = m;
+        if (m.del) { dropSlot(single); this.lastTs[slot] = m.ts; if (L && !!L.single === single) { L = null; show(titleScreen); } else this.refresh(true); continue; }
+        const s = await this.download(slot, m); if (!s) continue;
+        writeSlot(single, s); this.lastTs[slot] = m.ts;
+        if (L && !!L.single === single && !game) { L = loadLeague(single); toast('Loaded your newer save from another device'); showHub(); }
+        else this.refresh(true);
+      } catch (e) { /* stay quiet: the next save reports problems */ }
+    }
+  },
+  push(single, s, ts) { if (this.state === 'local' || this.state === 'off') return; const slot = this.slot(single); this.queue(slot, { s, ts }); },
+  drop(single) { if (this.state === 'local' || this.state === 'off') return; this.queue(this.slot(single), { del: true, ts: Date.now() }); },
+  queue(slot, job) { this.pend[slot] = job; if (this.inited) this.kick(slot, 1500); },
+  kick(slot, ms) { clearTimeout(this.timer[slot]); this.timer[slot] = setTimeout(() => this.flush(slot), ms); },
+  async flush(slot) { // one upload at a time per save; only the newest pending copy is sent
+    if (this.busy[slot] || !this.pend[slot] || !this.inited) return;
+    this.busy[slot] = true;
+    try {
+      while (this.pend[slot]) {
+        const job = this.pend[slot]; delete this.pend[slot];
+        const old = this.meta[slot] || {}, g = (old.g | 0) ^ 1;
+        let m;
+        if (job.del) m = { del: 1, ts: job.ts, g: old.g | 0, n: 0, len: 0 };
+        else {
+          const parts = splitSave(job.s);
+          for (let i = 0; i < parts.length; i++) await this.write('hh_' + slot + '_' + g + '_' + i, { s: parts[i] });
+          m = { ts: job.ts, g, n: parts.length, len: job.s.length };
+        }
+        await this.write('hh_' + slot, m);
+        this.meta[slot] = m; this.lastTs[slot] = m.ts;
+        if (this.state !== 'on') { this.state = 'on'; this.refresh(); }
+      }
+    } catch (e) { this.fail(e); }
+    this.busy[slot] = false;
+  },
+};
+// pieces of at most ~240 KB once stored (escaping can grow a piece, so oversized ones are split again)
+function splitSave(s) {
+  const out = [], enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null, size = c => enc ? enc.encode(JSON.stringify({ s: c })).length : JSON.stringify({ s: c }).length * 3;
+  let i = 0, step = 150000;
+  while (i < s.length) { let c = s.slice(i, i + step); while (size(c) > 240000) c = c.slice(0, c.length >> 1); out.push(c); i += c.length; }
+  return out;
+}
 
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
 // The view always shows the whole field from sideline to sideline; its width follows the screen's shape.
@@ -3328,7 +3464,7 @@ function titleScreen() {
       ${btn('wifi', 'Play a friend on Wi-Fi', undefined, 'big')}
       ${btn('howto', 'How to play', undefined, 'ghost')}
       ${btn('titleAudio', Sound.on && Sound.musicOn ? 'Sound and music: on' : 'Sound and music: off', undefined, 'ghost')}
-    </div></div>`;
+    </div><p id="cloudNote" class="cloudnote ${Cloud.state}">${esc(Cloud.note())}</p></div>`;
 }
 ACT.home = () => { leaveNet(); show(titleScreen); };
 ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
@@ -3351,6 +3487,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <p>One season and the playoffs with the team of your choice, with no off-season. It saves separately from your franchise.</p>
   <h3>Contracts and the cap</h3>
   <p>In franchise mode every player is signed for 1 to 5 seasons at a fixed salary, and your payroll must stay under the <b>$${SALARY_CAP}M</b> cap. Each off-season, players whose deals run out ask for a new one on the <b>Re-sign</b> screen: pay his asking price for as many years as he'll accept (veterans take shorter deals), or let him go to free agency. Other teams re-sign most of their starters and bid on the best free agents. Draft picks get cheap rookie deals. Cutting a player frees his salary. You can't start a new season over the cap.</p>
+  <h3>Saving</h3>
+  <p>Your franchise and single season save after every game and every off-season step. When you play inside Claude while signed in, the save is kept in your Claude account, so you can pick it up in the Claude app, in a browser, or from an iPhone home-screen tile. Each person who opens the game gets their own private saves. A copy also stays on the device in case your account can't be reached.</p>
   <h3>Skipping games</h3>
   <p>In both modes, <b>Sim game</b> skips your next game. <b>Sim to this week</b> and <b>Sim to playoffs</b> skip several weeks at once, and <b>Sim rest of the playoffs</b> plays it out to a champion. Simulated games count for standings and stats.</p>
   <h3>Wi-Fi</h3>
@@ -3499,8 +3637,12 @@ ACT.nfDiff = a => { ui.nf.diff = a; rerender(); };
 ACT.nfQ = a => { ui.nf.qlen = +a; rerender(); };
 ACT.nfPen = a => { ui.nf.pens = +a; rerender(); };
 ACT.nfGo = () => { L = newLeague(ui.nf.team, { diff: ui.nf.diff, qlen: ui.nf.qlen }); L.pens = ui.nf.pens; if (ui.nf.single) L.single = true; rng = RNG(Date.now() & 0xffffffff); saveLeague(L); ui.hubTab = 'home'; showHub(); };
-ACT.contFranchise = () => { L = L && !L.single ? L : loadLeague(false); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub(); };
-ACT.contSeason = () => { L = L && L.single ? L : loadLeague(true); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub(); };
+async function contSave(single) { // waits (up to 10 s) for the account check so a newer save from another device is used
+  if (!(L && !!L.single === single) && !Cloud.synced && (Cloud.state === 'connecting')) { toast('Loading your save…'); await Cloud.ready(10000); }
+  L = L && !!L.single === single ? L : loadLeague(single); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub();
+}
+ACT.contFranchise = () => contSave(false);
+ACT.contSeason = () => contSave(true);
 const contLeague = () => (L && L.single ? ACT.contSeason : ACT.contFranchise)();
 function showHub() { show(hubScreen); }
 ACT.tab = a => { ui.hubTab = a; rerender(); };
@@ -4006,7 +4148,8 @@ document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches |
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.fieldKey = null; });
 fitStage();
 show(titleScreen);
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; } }; // handy for testing in the console
+Cloud.init();
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud }; // handy for testing in the console
 
 })();
 </script>

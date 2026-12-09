@@ -203,7 +203,7 @@ function titleScreen() {
       ${btn('wifi', 'Play a friend on Wi-Fi', undefined, 'big')}
       ${btn('howto', 'How to play', undefined, 'ghost')}
       ${btn('titleAudio', Sound.on && Sound.musicOn ? 'Sound and music: on' : 'Sound and music: off', undefined, 'ghost')}
-    </div></div>`;
+    </div><p id="cloudNote" class="cloudnote ${Cloud.state}">${esc(Cloud.note())}</p></div>`;
 }
 ACT.home = () => { leaveNet(); show(titleScreen); };
 ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
@@ -226,6 +226,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <p>One season and the playoffs with the team of your choice, with no off-season. It saves separately from your franchise.</p>
   <h3>Contracts and the cap</h3>
   <p>In franchise mode every player is signed for 1 to 5 seasons at a fixed salary, and your payroll must stay under the <b>$${SALARY_CAP}M</b> cap. Each off-season, players whose deals run out ask for a new one on the <b>Re-sign</b> screen: pay his asking price for as many years as he'll accept (veterans take shorter deals), or let him go to free agency. Other teams re-sign most of their starters and bid on the best free agents. Draft picks get cheap rookie deals. Cutting a player frees his salary. You can't start a new season over the cap.</p>
+  <h3>Saving</h3>
+  <p>Your franchise and single season save after every game and every off-season step. When you play inside Claude while signed in, the save is kept in your Claude account, so you can pick it up in the Claude app, in a browser, or from an iPhone home-screen tile. Each person who opens the game gets their own private saves. A copy also stays on the device in case your account can't be reached.</p>
   <h3>Skipping games</h3>
   <p>In both modes, <b>Sim game</b> skips your next game. <b>Sim to this week</b> and <b>Sim to playoffs</b> skip several weeks at once, and <b>Sim rest of the playoffs</b> plays it out to a champion. Simulated games count for standings and stats.</p>
   <h3>Wi-Fi</h3>
@@ -374,8 +376,12 @@ ACT.nfDiff = a => { ui.nf.diff = a; rerender(); };
 ACT.nfQ = a => { ui.nf.qlen = +a; rerender(); };
 ACT.nfPen = a => { ui.nf.pens = +a; rerender(); };
 ACT.nfGo = () => { L = newLeague(ui.nf.team, { diff: ui.nf.diff, qlen: ui.nf.qlen }); L.pens = ui.nf.pens; if (ui.nf.single) L.single = true; rng = RNG(Date.now() & 0xffffffff); saveLeague(L); ui.hubTab = 'home'; showHub(); };
-ACT.contFranchise = () => { L = L && !L.single ? L : loadLeague(false); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub(); };
-ACT.contSeason = () => { L = L && L.single ? L : loadLeague(true); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub(); };
+async function contSave(single) { // waits (up to 10 s) for the account check so a newer save from another device is used
+  if (!(L && !!L.single === single) && !Cloud.synced && (Cloud.state === 'connecting')) { toast('Loading your save…'); await Cloud.ready(10000); }
+  L = L && !!L.single === single ? L : loadLeague(single); if (!L) return show(titleScreen); ui.hubTab = 'home'; showHub();
+}
+ACT.contFranchise = () => contSave(false);
+ACT.contSeason = () => contSave(true);
 const contLeague = () => (L && L.single ? ACT.contSeason : ACT.contFranchise)();
 function showHub() { show(hubScreen); }
 ACT.tab = a => { ui.hubTab = a; rerender(); };
@@ -881,4 +887,5 @@ document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches |
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.fieldKey = null; });
 fitStage();
 show(titleScreen);
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; } }; // handy for testing in the console
+Cloud.init();
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud }; // handy for testing in the console

@@ -296,7 +296,18 @@ function finishOffseason(L) {
 }
 
 // ---- save / load ----
-function saveLeague(L) { try { L.nextPid = PID; localStorage.setItem(saveKey(L.single), JSON.stringify(L)); return true; } catch (e) { return false; } }
+// the newest copy written this visit is kept in memory too, in case this browser won't store it
+const SaveMem = {};
+function readSlot(single) { const k = saveKey(single); if (k in SaveMem) return SaveMem[k]; try { return localStorage.getItem(k); } catch (e) { return null; } }
+function writeSlot(single, s) { const k = saveKey(single); SaveMem[k] = s; try { localStorage.setItem(k, s); return true; } catch (e) { return false; } }
+function dropSlot(single) { const k = saveKey(single); SaveMem[k] = null; try { localStorage.removeItem(k); } catch (e) {} }
+function saveLeague(L) {
+  L.nextPid = PID; L.savedAt = Date.now();
+  let s; try { s = JSON.stringify(L); } catch (e) { return false; }
+  const ok = writeSlot(L.single, s);
+  if (typeof Cloud !== 'undefined') Cloud.push(!!L.single, s, L.savedAt);
+  return ok;
+}
 // older saves: give speed ratings the same position spread new players get (contracts are left alone)
 // v1 -> v2: speed spread by position. v2 -> v3: position-specific attributes
 const OLD_POS_ATTR = { QB: { thr: .65, spd: .2, str: .15 }, RB: { spd: .45, str: .3, hnd: .25 }, WR: { spd: .5, hnd: .5 }, TE: { spd: .3, hnd: .35, blk: .35 },
@@ -321,10 +332,10 @@ function migrateLeague(L) {
   if ((L.v || 1) < 5) all(p => { if (p && !(p.yrs >= 0)) p.yrs = 1 + (p.id % 4); }); // v5: contracts. Existing deals run 1-4 more seasons at today's salary
   L.v = 5;
 }
-function loadLeague(single) { try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
-function clearSave(single) { try { localStorage.removeItem(saveKey(single)); } catch (e) {} }
+function loadLeague(single) { try { const s = readSlot(single); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
+function clearSave(single) { dropSlot(single); if (typeof Cloud !== 'undefined') Cloud.drop(!!single); }
 function peekSave(single) { // team and season of a save, for the title menu, without loading it
-  try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s), t = L.teams.find(x => x.id === L.user);
+  try { const s = readSlot(single); if (!s) return null; const L = JSON.parse(s), t = L.teams.find(x => x.id === L.user);
     return { ab: t ? t.ab : '?', season: L.season, week: L.week, phase: L.phase }; } catch (e) { return null; }
 }
 // ---- simulating ahead: every game, the user's included ----
