@@ -118,7 +118,7 @@ Object.assign(Renderer.prototype, {
     for (const i of order) {
       const [x, y, kind, down, anim, hnum, sk] = H.f[i], gr = hnum % 3, [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
       const vx = x - lp[0], vy = y - lp[1], moving = Math.hypot(vx, vy) > 0.001;
-      const c1 = kind === 2 ? 'TRN' : T.c1, c2 = kind === 2 ? T.c1 : T.c2, face = vx < -0.001 ? -1 : 1;
+      const c1 = kind === 2 ? 'TRN' : kitC1(snap.tm, H.tm), c2 = kind === 2 ? T.c1 : T.c2, face = vx < -0.001 ? -1 : 1;
       g.save(); g.translate(px, py);
       g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
       if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk, gr), dx, dy, FW2, FH2); }
@@ -136,7 +136,7 @@ Object.assign(Renderer.prototype, {
     try { this.drawSprite(a, snap, me, i); } finally { this.g.restore(); }
   },
   drawSprite(a, snap, me, i) {
-    const g = this.g, [, , team, pc, f, num, face, anim, , sk] = a, gr = num % 3, T = snap.tm[team], K = SPK;
+    const g = this.g, [, , team, pc, f, num, face, anim, , sk] = a, gr = num % 3, T = { c1: kitC1(snap.tm, team), c2: snap.tm[team].c2 }, K = SPK;
     if (f & 16384) return; // hurt, or helping him off: drawn by drawHelpers instead
     this.lastAnim = this.lastAnim || [];
     const moving = this.lastAnim[i] !== undefined && Math.abs(this.lastAnim[i] - anim) > 0.001; this.lastAnim[i] = anim;

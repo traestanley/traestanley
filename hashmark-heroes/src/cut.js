@@ -70,7 +70,10 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.translate(0, -1.9); g.lineCap = 'round'; g.lineJoin = 'round';
   const OL = '#0c0d12', ow = 1.0, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 7.6), neck = at(hip, ta, 8.7), hd = at(hip, ta, 11.1), low = at(hip, ta, 1.4);
-  const PC = pantsOf(c1, c2, opt.pants), pant = PC.pant, pantD = PC.pantD, pstripe = PC.stripe, sock = opt.sock || PC.sock;
+  // opt.away = the white road uniform: white jersey and pants, trim and numbers in the team color, same helmet
+  const HEL = c2, TR = opt.away ? (hexLum(c1) < 0.75 ? c1 : c2) : c2, HSTR = opt.away ? TR : c1;
+  const PC = opt.away ? { pant: '#f1f2f4', pantD: '#bfc3cb', stripe: TR, sock: TR } : pantsOf(c1, c2, opt.pants), pant = PC.pant, pantD = PC.pantD, pstripe = PC.stripe, sock = opt.sock || PC.sock;
+  if (opt.away) { c1 = '#f2f3f5'; c2 = TR; }
   const jerD = mixHex(c1, 0.62), jerL = mixHex(c1, 0.35, 255);
   const [skin, skinD] = SKIN_TONES[opt.skin != null ? opt.skin : 3] || SKIN_TONES[3], glove = opt.glove || '#1b1c22', tape = '#f1f1ec';
   const line = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
@@ -130,15 +133,15 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
     dot([-0.4, 0.9], 0.9, skinD); g.fillStyle = OL; g.fillRect(2.4, -0.1, 0.8, 0.7); g.fillRect(2.0, 2.1, 1.4, 0.45);
     g.fillStyle = '#111'; g.fillRect(2.0, 0.8, 1.6, 0.5); // eye black
   } else {
-    dot([0, 0], 4.35 + ow / 2, OL); dot([0, 0], 4.35, c2);
-    g.fillStyle = shade(c2, 0.72); g.beginPath(); g.arc(0, 0, 4.35, Math.PI * 0.35, Math.PI * 0.95); g.lineTo(0, 0); g.fill(); // shell shadow
+    dot([0, 0], 4.35 + ow / 2, OL); dot([0, 0], 4.35, HEL);
+    g.fillStyle = shade(HEL, 0.72); g.beginPath(); g.arc(0, 0, 4.35, Math.PI * 0.35, Math.PI * 0.95); g.lineTo(0, 0); g.fill(); // shell shadow
     g.fillStyle = skin; g.beginPath(); g.ellipse(2.9, 1.0, 1.6, 2.0, 0, 0, 7); g.fill(); // face
     g.fillStyle = skinD; g.fillRect(2.0, 1.9, 2.0, 1.0);
     g.fillStyle = 'rgba(20,24,34,.88)'; g.fillRect(2.1, -0.75, 2.5, 1.35); // tinted visor
     g.fillStyle = 'rgba(160,220,255,.55)'; g.fillRect(3.4, -0.6, 0.9, 0.4);
-    g.strokeStyle = c1; g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, 3.5, Math.PI * 1.05, Math.PI * 1.65); g.stroke(); // stripe
-    g.fillStyle = mixHex(c2, 0.55, 255); g.beginPath(); g.ellipse(-1.3, -2.0, 1.7, 0.85, -0.5, 0, 7); g.fill(); // shine
-    dot([0.1, 0.7], 0.9, OL); dot([0.1, 0.7], 0.45, shade(c2, 0.6)); // ear hole
+    g.strokeStyle = HSTR; g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, 3.5, Math.PI * 1.05, Math.PI * 1.65); g.stroke(); // stripe
+    g.fillStyle = mixHex(HEL, 0.55, 255); g.beginPath(); g.ellipse(-1.3, -2.0, 1.7, 0.85, -0.5, 0, 7); g.fill(); // shine
+    dot([0.1, 0.7], 0.9, OL); dot([0.1, 0.7], 0.45, shade(HEL, 0.6)); // ear hole
     g.strokeStyle = OL; g.lineWidth = 1.6; g.beginPath(); // facemask cage
     g.moveTo(2.2, -1.1); g.lineTo(5.3, -1.0); g.moveTo(2.4, 0.9); g.lineTo(5.2, 1.1); g.moveTo(2.4, 2.6); g.lineTo(4.8, 2.9); g.moveTo(5.0, -1.5); g.lineTo(4.6, 3.3); g.stroke();
     g.strokeStyle = opt.mask || '#d2d6de'; g.lineWidth = 0.65; g.stroke();
@@ -209,7 +212,8 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
     if (!hurt) for (let i = 0; i < 6; i++) { const s = Math.floor(t * 14 + i * 7) % 40; if ((s * 7 + i) % 3 === 0) { g.fillStyle = '#fff'; const xx = 12 + s * 12, yy = ground - 44; g.fillRect(xx - 4, yy, 9, 1.5); g.fillRect(xx, yy - 4, 1.5, 9); } }
   }
   const ball = (bx, by, s, ang) => { g.save(); g.translate(bx, by); g.rotate(ang || 0); g.scale(s, s); g.fillStyle = '#111'; g.beginPath(); g.ellipse(0, 0, 8, 5.2, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 6.6, 4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-2.5, -0.8, 5, 1.4); g.restore(); };
-  const num = cut.num, hs = { skin: cut.sk }, vs = { skin: cut.vsk }, mate = n => ({ skin: (cut.num * 7 + n * 5) % 6 });
+  const aw = tm => kitC1(snap.tm, tm)[0] === '~'; // the road team wears white
+  const num = cut.num, hs = { skin: cut.sk, away: aw(cut.tm) }, vs = { skin: cut.vsk, away: aw(cut.vt) }, mate = (n, tm) => ({ skin: (cut.num * 7 + n * 5) % 6, away: aw(tm == null ? cut.tm : tm) });
   // the players
   if (k === 'td' || k === 'pick6') {
     // goalpost behind the scorer
@@ -240,17 +244,17 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
   } else if (k === 'inj2') { // helped off: an arm over each teammate's shoulders, a slow walk toward the sideline
     const step = Math.floor(t / 0.34) % 2, bx = CW * 0.3 + t * 34, bob = step ? 1.5 : 0;
     drawPup(g, 'helpF', T.c1, T.c2, bx - 40, hy - 10, S4 * 0.94, 0, false, 0, true, null, mate(1));
-    drawPup(g, step ? 'limp1' : 'limp2', T.c1, T.c2, bx, hy - 3 + bob, S4, 0, false, 0, true, num, { bare: true, skin: cut.sk });
+    drawPup(g, step ? 'limp1' : 'limp2', T.c1, T.c2, bx, hy - 3 + bob, S4, 0, false, 0, true, num, { bare: true, skin: cut.sk, away: aw(cut.tm) });
     drawPup(g, 'helpN', T.c1, T.c2, bx + 40, hy + 6, S4 * 1.03, 0, false, 0, true, null, mate(2));
   } else if (k === 'inj3') { // carted off: both teams take a knee while the cart drives him away
     const kn = [[0.12, V], [0.3, T], [0.7, V], [0.86, T]];
-    for (const [fx2, TT] of kn) drawPup(g, 'kneel', TT.c1, TT.c2, CW * fx2, ground - 12 - 4.7 * S4 * 0.72, S4 * 0.72, 0, fx2 > 0.5, 0, true, null, mate(Math.round(fx2 * 10)));
+    for (const [fx2, TT] of kn) drawPup(g, 'kneel', TT.c1, TT.c2, CW * fx2, ground - 12 - 4.7 * S4 * 0.72, S4 * 0.72, 0, fx2 > 0.5, 0, true, null, mate(Math.round(fx2 * 10), TT === T ? cut.tm : cut.vt));
     const cx0 = -230 + (t / LEN) * (CW + 300), cy0 = ground - 14, spin = t * 8;
     // flatbed with the player lying on it, cab up front
     g.fillStyle = '#111'; g.fillRect(cx0 - 4, cy0 - 30, 200, 26);
     g.fillStyle = '#f2f2f2'; g.fillRect(cx0, cy0 - 27, 192, 20); g.fillStyle = '#cfd3da'; g.fillRect(cx0, cy0 - 12, 192, 5);
     g.fillStyle = '#d8232a'; g.fillRect(cx0 + 150, cy0 - 25, 6, 16); g.fillRect(cx0 + 145, cy0 - 20, 16, 6); // red cross on the side
-    drawPup(g, 'stand', T.c1, T.c2, cx0 + 70, cy0 - 36, S4 * 0.85, -Math.PI / 2, false, 0, true, num, { bare: true, skin: cut.sk });
+    drawPup(g, 'stand', T.c1, T.c2, cx0 + 70, cy0 - 36, S4 * 0.85, -Math.PI / 2, false, 0, true, num, { bare: true, skin: cut.sk, away: aw(cut.tm) });
     drawPup(g, 'sit', '#3a4150', '#dfe3ea', cx0 + 170, cy0 - 36, S4 * 0.85, 0, false, 0, true, null, { bare: true, skin: (cut.num + 2) % 6 }); // the driver
     g.fillStyle = '#111'; g.fillRect(cx0 + 140, cy0 - 92, 5, 66); g.fillRect(cx0 + 191, cy0 - 92, 5, 66); g.fillRect(cx0 + 132, cy0 - 98, 70, 9);
     g.fillStyle = '#f2f2f2'; g.fillRect(cx0 + 134, cy0 - 96, 66, 5);

@@ -3,9 +3,13 @@
 // view: 'side' (running toward an end zone), 'front' (running down the screen), 'back' (running up the screen)
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 // game pants: white, gray, team color or dark, with a stripe down the side and team socks
-let PANT_STYLE = 'white';
+let PANT_STYLE = 'kit'; // 'kit' = home and away uniforms; the other styles are only used for art previews
+function hexLum(h) { if (!h || h[0] !== '#') return 0.5; const n = parseInt(h.slice(1, 7), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; }
+// which jersey a team wears: the road team wears white, unless the home team's own jersey is already light
+function kitC1(tm, team) { const T = tm[team]; return team === 1 && hexLum(tm[0].c1) < 0.8 ? '~' + T.c1 : T.c1; }
 function pantsOf(c1, c2, style) {
-  const PS = style || PANT_STYLE, pant = PS === 'team' ? c2 : PS === 'gray' ? '#b9bdc6' : PS === 'dark' ? mixHex(c1, 0.55) : '#f1f2f4';
+  let PS = style || PANT_STYLE; if (PS === 'kit') PS = hexLum(c2) > 0.8 ? 'dark' : 'team'; // home: team-color pants, or dark ones if the second color is white
+  const pant = PS === 'team' ? c2 : PS === 'gray' ? '#b9bdc6' : PS === 'dark' ? mixHex(c1, 0.55) : '#f1f2f4';
   const pantD = PS === 'white' ? '#bfc3cb' : PS === 'gray' ? '#8d929c' : PS === 'dark' ? mixHex(c1, 0.38) : mixHex(c2, 0.68);
   const sock = PS === 'dark' ? c2 : c1;
   return { pant, pantD, stripe: PS === 'dark' ? c2 : c1, sock, sockD: PS === 'dark' ? mixHex(c2, 0.62) : mixHex(c1, 0.62) };
@@ -13,6 +17,7 @@ function pantsOf(c1, c2, style) {
 const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
 function figSprite(c1, c2, view, frame, carry, face, skin, gear) {
   skin = skin == null ? 3 : skin; gear = gear || 0;
+  const away = c1[0] === '~'; // '~' + color = the white road uniform
   const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear; if (FIG[key]) return FIG[key];
   const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
@@ -20,6 +25,9 @@ function figSprite(c1, c2, view, frame, carry, face, skin, gear) {
   g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
   const pal = c1 === 'TRN' ? { jer: c2, jerD: mixHex(c2, 0.62), jerL: mixHex(c2, 0.3, 255), hel: '#2b1d14', helD: '#1c130d', helL: '#4a3426', pant: '#c9b68c', pantD: '#9c8a64', sock: '#eeeeee', sockD: '#bbbbbb', ol: '#121318', bare: true } // athletic trainer: team polo, khakis, no helmet
     : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
+    : away ? (() => { const k = c1.slice(1), tr = hexLum(k) < 0.75 ? k : c2; // road: white jersey and pants, numbers and trim in the team color
+      return { jer: '#f2f3f5', jerD: '#c3c7ce', jerL: '#ffffff', hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255), num: tr,
+        pant: '#f1f2f4', pantD: '#bfc3cb', stripe: tr, sock: tr, sockD: mixHex(tr, 0.62), ol: '#121318' }; })()
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
     ...pantsOf(c1, c2), ol: '#121318' };
   pal.sk = FIG_SKIN; pal.skD = FIG_SKIN_D;
@@ -42,7 +50,7 @@ function figArm(g, C, sh, elb, hand, far) {
   const m = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], hem = m(sh, elb, 0.5), wr = m(elb, hand, 0.74);
   figLine(g, sh, elb, 3.9, C.ol); figLine(g, elb, hand, 3.3, C.ol); figDot(g, hand, 1.75, C.ol); figDot(g, m(sh, elb, 0.72), 2.05, C.ol);
   figLine(g, sh, hem, 3.0, far ? C.jerD : C.jer); // sleeve over the pads
-  figLine(g, m(sh, elb, 0.38), m(sh, elb, 0.46), 3.0, far ? C.gloveD : (C.hel || C.jerL)); // sleeve stripe
+  figLine(g, m(sh, elb, 0.38), m(sh, elb, 0.46), 3.0, far ? C.gloveD : (C.num || C.hel || C.jerL)); // sleeve stripe
   figLine(g, hem, elb, 2.5, far ? C.skD : C.sk); figDot(g, m(sh, elb, 0.72), 1.5, far ? C.skD : C.sk); // bicep
   figLine(g, elb, wr, 2.2, C.fore ? (far ? '#0f1014' : C.fore) : far ? C.skD : C.sk); // forearm
   figLine(g, wr, m(elb, hand, 0.9), 2.2, far ? '#bdbec2' : '#f4f4f2'); // wrist tape
@@ -135,7 +143,7 @@ function figSide(g, C, frame, carry) {
   figLine(g, L(5.6, -1.7), L(5.8, 0.6), 0.8, C.jerL); // shine on top of the pads
   g.lineCap = 'butt'; figLine(g, L(1.2, -2.0), L(1.2, 2.0), 0.7, '#1d1d22'); g.lineCap = 'round'; // belt
   // sleeve number patch
-  const num = L(4.3, -0.6); g.fillStyle = C.hel; g.fillRect(num[0] - 0.9, num[1] - 0.6, 1.8, 1.8);
+  const num = L(4.3, -0.6); g.fillStyle = C.num || C.hel; g.fillRect(num[0] - 0.9, num[1] - 0.6, 1.8, 1.8);
   leg(legs[0], false);
   // helmet with stripe and facemask
   figLine(g, sh, neck, 2.4, C.skD);
@@ -208,9 +216,9 @@ function figFront(g, C, frame, carry, back) {
   else if (back) { // the back: nameplate across the shoulders and a big number
     g.fillStyle = C.jerD; g.fillRect(-2.9, shY + 0.7, 5.8, 0.9);
     g.fillStyle = C.ol; g.fillRect(-3.0, shY + 1.8, 2.6, 3.4); g.fillRect(0.4, shY + 1.8, 2.6, 3.4);
-    g.fillStyle = C.hel; g.fillRect(-2.6, shY + 2.05, 1.9, 2.9); g.fillRect(0.7, shY + 2.05, 1.9, 2.9);
+    g.fillStyle = C.num || C.hel; g.fillRect(-2.6, shY + 2.05, 1.9, 2.9); g.fillRect(0.7, shY + 2.05, 1.9, 2.9);
     g.fillStyle = C.jer; g.fillRect(-1.95, shY + 2.7, 0.6, 1.6); g.fillRect(1.35, shY + 2.7, 0.6, 1.6);
-  } else { g.fillStyle = C.hel; g.fillRect(-1.7, shY + 1.4, 1.2, 2.6); g.fillRect(0.5, shY + 1.4, 1.2, 2.6); } // small chest number
+  } else { g.fillStyle = C.num || C.hel; g.fillRect(-1.7, shY + 1.4, 1.2, 2.6); g.fillRect(0.5, shY + 1.4, 1.2, 2.6); } // small chest number
   // shoulder pads
   g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, shY + 0.4, 6, 2.6, 0, 0, 7); g.fill();
   g.fillStyle = C.jer; g.beginPath(); g.ellipse(0, shY + 0.4, 5.3, 2, 0, 0, 7); g.fill();
