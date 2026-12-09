@@ -21,6 +21,7 @@ An original 16-bit-style football game for phones and desktop browsers. You call
 - **Man / Zone / Blitz.** On defense you call a coverage as well as guessing the play. Man sticks to receivers and takes away short throws; Zone plays three deep and takes away the deep ball but leaves room underneath; Blitz sends two linebackers for fast pressure but leaves the back and short routes open. The computer mixes its calls by down, distance and score.
 - **Stats in the pause menu.** Pause any game and tap Stats for the score by quarter, team totals and the full box score so far; in a franchise or season, a second tab shows your players' season stats.
 - **Kick coverage.** On your kickoffs and punts you control a cover man while the ball is in the air; B switches to the one nearest the ball.
+- **Kick returns.** When a kickoff or punt is coming to you, steer your returner under it while it's in the air, or press B for a fair catch. Kickoffs that land in the end zone are yours to catch: take a knee with B for a touchback at the 25, or run it out. Only kicks that sail out the back are automatic touchbacks. An interception downed in your own end zone is a touchback at the 20, and B takes a knee there too.
 - **Catches, drops and big hits.** A catch is a quick tuck and go. Incompletions read clearly: the ball pops loose and bounces, gets swatted away, sails over a diving receiver, or is jarred out by the hit, with a red INCOMPLETE banner. Now and then a big hit lifts the ball carrier off his feet with a BOOM.
 - **Players.** Players have a range of skin tones, on the field and in the cut scenes, and the cut-scene players are drawn with pads, gloves, wrist tape, visors and eye black.
 - **Uniforms.** The home team wears its colors with team-color pants; the road team wears white with team-color trim (unless the home jersey is already light).
@@ -87,7 +88,7 @@ The server prints an address like `http://192.168.1.20:8080`. Open that address 
 | Throw to a specific receiver | – | Tap them |
 | Call play 1–8 | 1–8 | Tap a card |
 | Kick: set power, then aim | Z / Space | A button |
-| Onside kick (on the kick meter) / fair catch (on a punt) | X | B button |
+| Onside kick (on the kick meter) / fair catch (on a kickoff or punt) / kneel in the end zone | X | B button |
 | Skip a cut scene | Z / Space | A button or tap |
 
 Nothing moves on its own. The play waits for you to snap, and your ball carrier only runs where you steer him. The defender you control plays on his own until you first move him.
