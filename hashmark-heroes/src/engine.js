@@ -1135,7 +1135,7 @@ class Game {
     const side = a.y < CY ? -1 : 1, edge = side < 0 ? -2.5 : FW + 2.5, mate = this.actors.filter(x => x.team === a.team && x !== a).sort((u, v) => dist(u, a) - dist(v, a))[0];
     a.hide = true; if (mate) mate.hide = true;
     this.helpOff = { t: 0, team: a.team, side, x: a.x, y: a.y, num: a.p.num, face: a.face,
-      f: [{ x: a.x, y: a.y, kind: 0, anim: 0, sk: skinOf(a.p) }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0, sk: mate ? skinOf(mate.p) : 2 }, { x: a.x + 2, y: edge, kind: 2, anim: 0, sk: (a.p.id || 0) % 6 }] };
+      f: [{ x: a.x, y: a.y, kind: 0, anim: 0, sk: skinOf(a.p), bd: bodyOf(a.p) }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0, sk: mate ? skinOf(mate.p) : 2, bd: mate ? bodyOf(mate.p) : 0 }, { x: a.x + 2, y: edge, kind: 2, anim: 0, sk: (a.p.id || 0) % 6 }] };
     this.deadT = Math.max(this.deadT, 5.2);
   }
   stepHelpOff(dt) {
@@ -1514,13 +1514,13 @@ class Game {
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
           if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
         if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.kb != null && this.gt - a.kb < 0.7) f |= 32768; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
-        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : 0, skinOf(a.p)];
+        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : 0, skinOf(a.p), bodyOf(a.p)];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
       snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
       to: this.tos, toOK: [this.canTimeout(0), this.canTimeout(1)], flag: this.flag ? { x: r2(X(this.flag.x)), y: r2(Y(this.flag.y)) } : null,
-      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0, h.sk || 0]) } : null,
+      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0, h.sk || 0, h.bd || 0]) } : null,
       boom: this.boom && this.gt - this.boom.at < 0.7 ? [r2(X(this.boom.x)), r2(Y(this.boom.y)), r2(this.gt - this.boom.at)] : null,
       conv: !!this.conv, brk: this.brk ? { q: this.brk.q, qs: this.brk.qs, stars: this.brk.stars, t: Math.round(this.brk.t * 10) / 10 } : null,
       km: this.phase === 'kick' && this.kick ? { ty: this.kick.type, st: this.kick.stage, pw: r2(this.kick.pwSet != null ? this.kick.pwSet : this.kick.pw), aim: r2(this.kick.aimSet != null ? this.kick.aimSet : this.kick.aim), set: this.kick.pwSet != null, aset: this.kick.aimSet != null, k: o, d: Math.round(117 - this.x), ons: this.kick.onside, fc: this.kick.fc, side: this.flipped() ? -this.kick.side : this.kick.side } : null,

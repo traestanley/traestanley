@@ -255,6 +255,7 @@ const SKIN_TONES = [['#f2cba6', '#d2a27c'], ['#e0aa7e', '#bd875c'], ['#c68b5c', 
 const SKIN_W = [0.1, 0.12, 0.14, 0.2, 0.24, 0.2];
 function rollSkin() { let r = rng(); for (let i = 0; i < SKIN_W.length; i++) { r -= SKIN_W[i]; if (r <= 0) return i; } return 4; }
 // players saved before skin tones existed get a fixed one from their id, so it never changes between visits
+function bodyOf(p) { const q = p && p.pos; return q === 'QB' ? 2 : q === 'OL' || q === 'DL' ? 3 : q === 'TE' || q === 'LB' || !q ? 0 : 1; } // body type for the on-field figure
 function skinOf(p) { if (!p) return 3; if (p.skin == null) { let h = (p.id || 0) * 2654435761 % 4294967296, r = (h % 1000) / 1000; let i = 0; for (; i < SKIN_W.length - 1; i++) { r -= SKIN_W[i]; if (r <= 0) break; } p.skin = i; } return p.skin; }
 function makePlayer(pos, q, age) {
   const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0, skin: rollSkin() };
@@ -1535,7 +1536,7 @@ class Game {
     const side = a.y < CY ? -1 : 1, edge = side < 0 ? -2.5 : FW + 2.5, mate = this.actors.filter(x => x.team === a.team && x !== a).sort((u, v) => dist(u, a) - dist(v, a))[0];
     a.hide = true; if (mate) mate.hide = true;
     this.helpOff = { t: 0, team: a.team, side, x: a.x, y: a.y, num: a.p.num, face: a.face,
-      f: [{ x: a.x, y: a.y, kind: 0, anim: 0, sk: skinOf(a.p) }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0, sk: mate ? skinOf(mate.p) : 2 }, { x: a.x + 2, y: edge, kind: 2, anim: 0, sk: (a.p.id || 0) % 6 }] };
+      f: [{ x: a.x, y: a.y, kind: 0, anim: 0, sk: skinOf(a.p), bd: bodyOf(a.p) }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0, sk: mate ? skinOf(mate.p) : 2, bd: mate ? bodyOf(mate.p) : 0 }, { x: a.x + 2, y: edge, kind: 2, anim: 0, sk: (a.p.id || 0) % 6 }] };
     this.deadT = Math.max(this.deadT, 5.2);
   }
   stepHelpOff(dt) {
@@ -1914,13 +1915,13 @@ class Game {
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
           if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
         if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.kb != null && this.gt - a.kb < 0.7) f |= 32768; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
-        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : 0, skinOf(a.p)];
+        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : 0, skinOf(a.p), bodyOf(a.p)];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
       snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
       to: this.tos, toOK: [this.canTimeout(0), this.canTimeout(1)], flag: this.flag ? { x: r2(X(this.flag.x)), y: r2(Y(this.flag.y)) } : null,
-      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0, h.sk || 0]) } : null,
+      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0, h.sk || 0, h.bd || 0]) } : null,
       boom: this.boom && this.gt - this.boom.at < 0.7 ? [r2(X(this.boom.x)), r2(Y(this.boom.y)), r2(this.gt - this.boom.at)] : null,
       conv: !!this.conv, brk: this.brk ? { q: this.brk.q, qs: this.brk.qs, stars: this.brk.stars, t: Math.round(this.brk.t * 10) / 10 } : null,
       km: this.phase === 'kick' && this.kick ? { ty: this.kick.type, st: this.kick.stage, pw: r2(this.kick.pwSet != null ? this.kick.pwSet : this.kick.pw), aim: r2(this.kick.aimSet != null ? this.kick.aimSet : this.kick.aim), set: this.kick.pwSet != null, aset: this.kick.aimSet != null, k: o, d: Math.round(117 - this.x), ons: this.kick.onside, fc: this.kick.fc, side: this.flipped() ? -this.kick.side : this.kick.side } : null,
@@ -2902,16 +2903,16 @@ Object.assign(Renderer.prototype, {
     this.hxLast = this.hxLast || [];
     const order = H.f.map((h, i) => i).sort((i, j) => H.f[i][1] - H.f[j][1]);
     for (const i of order) {
-      const [x, y, kind, down, anim, hnum, sk] = H.f[i], gr = hnum % 3, [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
+      const [x, y, kind, down, anim, hnum, sk, hbd] = H.f[i], bd = kind === 2 ? 0 : hbd || 0, gr = hnum % 3, [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
       const vx = x - lp[0], vy = y - lp[1], moving = Math.hypot(vx, vy) > 0.001;
       const c1 = kind === 2 ? 'TRN' : kitC1(snap.tm, H.tm), c2 = kind === 2 ? T.c1 : T.c2, face = vx < -0.001 ? -1 : 1;
       g.save(); g.translate(px, py);
       g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
-      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk, gr), dx, dy, FW2, FH2); }
+      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk, gr, bd), dx, dy, FW2, FH2); }
       else {
         const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
         const limp = kind === 0 && moving ? Math.abs(Math.sin(anim * 1.4)) * 1.5 : 0; // he favours one leg
-        g.drawImage(figSprite(c1, c2, view, frame, false, face, sk, gr), Math.round(dx), Math.round(dy + limp), FW2, FH2);
+        g.drawImage(figSprite(c1, c2, view, frame, false, face, sk, gr, bd), Math.round(dx), Math.round(dy + limp), FW2, FH2);
       }
       g.restore();
     }
@@ -2922,7 +2923,7 @@ Object.assign(Renderer.prototype, {
     try { this.drawSprite(a, snap, me, i); } finally { this.g.restore(); }
   },
   drawSprite(a, snap, me, i) {
-    const g = this.g, [, , team, pc, f, num, face, anim, , sk] = a, gr = num % 3, T = { c1: kitC1(snap.tm, team), c2: snap.tm[team].c2 }, K = SPK;
+    const g = this.g, [, , team, pc, f, num, face, anim, , sk, bd] = a, gr = num % 3, T = { c1: kitC1(snap.tm, team), c2: snap.tm[team].c2 }, K = SPK;
     if (f & 16384) return; // hurt, or helping him off: drawn by drawHelpers instead
     this.lastAnim = this.lastAnim || [];
     const moving = this.lastAnim[i] !== undefined && Math.abs(this.lastAnim[i] - anim) > 0.001; this.lastAnim[i] = anim;
@@ -2937,11 +2938,11 @@ Object.assign(Renderer.prototype, {
     if ((f & 32768) && this.kbT[i] < 0.42) { // a big hit: he's lifted off his feet and spun to the turf
       const k = this.kbT[i] / 0.42, e = 1 - Math.pow(1 - k, 2), lift = Math.sin(k * Math.PI) * 9 * FK;
       g.save(); g.translate(0, -lift - 10 * FK * (1 - e)); g.rotate((face > 0 ? -1 : 1) * (Math.PI / 2 * e + Math.sin(k * Math.PI) * 0.6));
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk, gr), dx, dy + 10 * FK, FW2, FH2); g.restore(); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk, gr, bd), dx, dy + 10 * FK, FW2, FH2); g.restore(); return;
     }
     if (f & 2) { // knocked down: lying on his back
       g.save(); g.translate(face > 0 ? -9 * FK : 9 * FK, -3 * FK); g.rotate(face > 0 ? -Math.PI / 2 : Math.PI / 2);
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk, gr), dx, dy, FW2, FH2); g.restore(); return; // a tackled runner keeps the ball in his arms
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 's', !!(f & 4096), face, sk, gr, bd), dx, dy, FW2, FH2); g.restore(); return; // a tackled runner keeps the ball in his arms
     }
     if (a[8]) { // fixed poses (kicking, holding). A kicker is lined up so his toe meets the ball at contact
       const pose = POSE_CODES[a[8]]; this.kshift = this.kshift || [];
@@ -2949,14 +2950,14 @@ Object.assign(Renderer.prototype, {
         const toe = figToe('k2'), [bx] = this.toScreen(snap.b[0], snap.b[1]), [px] = this.toScreen(a[0], a[1]);
         this.kshift[i] = clamp(bx - (px + face * toe[0] * FK), -16, 16);
       } else if (pose !== 'k3') this.kshift[i] = 0;
-      g.drawImage(figSprite(T.c1, T.c2, 'side', pose, false, face, sk, gr), Math.round(dx + (this.kshift[i] || 0)), Math.round(dy), FW2, FH2); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', pose, false, face, sk, gr, bd), Math.round(dx + (this.kshift[i] || 0)), Math.round(dy), FW2, FH2); return;
     }
     if (this.kshift) this.kshift[i] = 0;
     // leaping for a pass (B), or celebrating a touchdown: arms up, off the ground
     this.jt = this.jt || []; this.jt[i] = (f & 128) ? (this.jt[i] || 0) + 1 / 60 : 0;
     if (f & (128 | 256)) {
       const lift = (f & 128) ? Math.sin(Math.min(1, this.jt[i] / 0.55) * Math.PI) * 15 * FK : Math.abs(Math.sin(performance.now() / 1000 * 7)) * 9 * FK;
-      g.drawImage(figSprite(T.c1, T.c2, 'side', 'j', false, face, sk, gr), Math.round(dx), Math.round(dy - lift), FW2, FH2); return;
+      g.drawImage(figSprite(T.c1, T.c2, 'side', 'j', false, face, sk, gr, bd), Math.round(dx), Math.round(dy - lift), FW2, FH2); return;
     }
     // which way is he running? side view toward an end zone, front / back view toward a sideline
     this.vel = this.vel || []; this.view = this.view || [];
@@ -2968,8 +2969,8 @@ Object.assign(Renderer.prototype, {
     else if (sp < 0.4 && !((this.moveT[i] || 0) > 0)) view = 'side';
     this.view[i] = view;
     const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
-    const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk, gr);
-    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk, gr), dx, dy, FW2, FH2); g.restore(); }
+    const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk, gr, bd);
+    if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk, gr, bd), dx, dy, FW2, FH2); g.restore(); }
     else g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
     let top = -20 * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
@@ -3065,6 +3066,10 @@ Renderer.prototype.drawBreak = function (b, snap) {
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 // game pants: white, gray, team color or dark, with a stripe down the side and team socks
 let FIGX = { build: false, shade: false, swag: false }; // look add-ons: athletic build, cel shading, swagger gear
+// body types by position: 0 = standard (TE, LB), 1 = lean (RB, WR, CB, S, K), 2 = tall QB, 3 = big and tall (OL, DL)
+// h = height, w = width (front and back views), t = extra limb thickness, tw = torso width (side view)
+const FIG_BODIES = [{ h: 1, w: 1, t: 0, tw: 1 }, { h: 0.98, w: 0.9, t: -0.45, tw: 0.88 }, { h: 1.08, w: 0.95, t: -0.15, tw: 0.95 }, { h: 1.07, w: 1.17, t: 1.2, tw: 1.28 }];
+let FIG_BODY = FIG_BODIES[0], FIG_BODY_ON = true;
 let PANT_STYLE = 'kit'; // 'kit' = home and away uniforms; the other styles are only used for art previews
 function hexLum(h) { if (!h || h[0] !== '#') return 0.5; const n = parseInt(h.slice(1, 7), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; }
 // which jersey a team wears: the road team wears white, unless the home team's own jersey is already light
@@ -3077,14 +3082,15 @@ function pantsOf(c1, c2, style) {
   return { pant, pantD, stripe: PS === 'dark' ? c2 : c1, sock, sockD: PS === 'dark' ? mixHex(c2, 0.62) : mixHex(c1, 0.62) };
 }
 const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
-function figSprite(c1, c2, view, frame, carry, face, skin, gear) {
+function figSprite(c1, c2, view, frame, carry, face, skin, gear, body) {
   skin = skin == null ? 3 : skin; gear = gear || 0;
   const away = c1[0] === '~'; // '~' + color = the white road uniform
-  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear + (FIGX.build ? 'B' : '') + (FIGX.shade ? 'S' : '') + (FIGX.swag ? 'W' : ''); if (FIG[key]) return FIG[key];
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear + (FIGX.build ? 'B' : '') + (FIGX.shade ? 'S' : '') + (FIGX.swag ? 'W' : '') + 'b' + (FIG_BODY_ON ? body || 0 : 0); if (FIG[key]) return FIG[key];
   const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
-  g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
+  FIG_BODY = FIG_BODIES[FIG_BODY_ON ? body || 0 : 0] || FIG_BODIES[0];
+  g.translate(FIG_W / 2, FIG_FOOT); g.scale(view === 'side' ? 1 : FIG_BODY.w, FIG_BODY.h); if (face < 0 && view === 'side') g.scale(-1, 1);
   const pal = c1 === 'TRN' ? { jer: c2, jerD: mixHex(c2, 0.62), jerL: mixHex(c2, 0.3, 255), hel: '#2b1d14', helD: '#1c130d', helL: '#4a3426', pant: '#c9b68c', pantD: '#9c8a64', sock: '#eeeeee', sockD: '#bbbbbb', ol: '#121318', bare: true } // athletic trainer: team polo, khakis, no helmet
     : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : away ? (() => { const k = c1.slice(1), tr = hexLum(k) < 0.75 ? k : c2; // road: white jersey and pants, numbers and trim in the team color
@@ -3110,7 +3116,7 @@ const D2R = Math.PI / 180;
 // an arm: short tight sleeve with a stripe, a bare bicep, forearm (or a compression sleeve), wrist tape and a glove
 function figArm(g, C, sh, elb, hand, far) {
   const m = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], hem = m(sh, elb, 0.5), wr = m(elb, hand, 0.74);
-  const B = FIGX.build ? 1 : 0;
+  const B = (FIGX.build ? 1 : 0) + FIG_BODY.t * 0.8;
   figLine(g, sh, elb, 3.9 + B * 0.5, C.ol); figLine(g, elb, hand, 3.3 + B * 0.45, C.ol); figDot(g, hand, 1.75 + B * 0.15, C.ol); figDot(g, m(sh, elb, 0.72), 2.05 + B * 0.45, C.ol);
   figLine(g, sh, hem, 3.0, far ? C.jerD : C.jer); // sleeve over the pads
   figLine(g, m(sh, elb, 0.38), m(sh, elb, 0.46), 3.0, far ? C.gloveD : (C.num || C.hel || C.jerL)); // sleeve stripe
@@ -3178,9 +3184,9 @@ function figSide(g, C, frame, carry) {
   const leg = (a, far) => {
     const knee = figAt(hip, a[0], TH), ankle = figAt(knee, a[1], SH), o = far ? 0.75 : 1;
     const pant = far ? C.pantD : C.pant, sock = far ? C.sockD : C.sock;
-    const B = FIGX.build ? 1 : 0, calf = figAt(figAt(knee, a[1], SH * 0.32), a[1] - 90, 0.55);
-    figLine(g, hip, knee, 4.6 + B * 0.8, C.ol); figLine(g, knee, ankle, 3.7 + B * 0.3, C.ol); if (B) figDot(g, calf, 1.95, C.ol);
-    figLine(g, hip, knee, 3.4 + B * 0.8, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6 + B * 0.3, pant); if (B) figDot(g, calf, 1.35, pant);
+    const B = (FIGX.build ? 1 : 0) + FIG_BODY.t, calf = figAt(figAt(knee, a[1], SH * 0.32), a[1] - 90, 0.55);
+    figLine(g, hip, knee, 4.6 + B * 0.8, C.ol); figLine(g, knee, ankle, 3.7 + B * 0.3, C.ol); if (B > 0) figDot(g, calf, 1.8 + B * 0.15, C.ol);
+    figLine(g, hip, knee, 3.4 + B * 0.8, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6 + B * 0.3, pant); if (B > 0) figDot(g, calf, 1.2 + B * 0.15, pant);
     if (FIGX.shade && !far) figLine(g, figAt(figAt(hip, a[0], 0.6), a[0] - 90, 1.2 + B * 0.4), figAt(figAt(hip, a[0], TH * 0.9), a[0] - 90, 1.0 + B * 0.4), 0.9, C.pantD); // shadow on the back of the thigh if (!far && C.stripe) figLine(g, figAt(hip, a[0], 0.6), figAt(hip, a[0], TH * 0.95), 0.6, C.stripe);
     figLine(g, figAt(knee, a[1], SH * 0.42), ankle, 2.4, sock);
     figLine(g, figAt(knee, a[1], SH * 0.62), figAt(knee, a[1], SH * 0.76), 2.4, far ? '#c8c8c8' : '#f4f4f4');
@@ -3189,8 +3195,9 @@ function figSide(g, C, frame, carry) {
   };
   const arm = (up, fore, far, ball) => {
     const elb = figAt(sh, up, 2.8), hand = figAt(elb, fore, 2.6);
+    if (ball) { // the ball is tucked high and tight against his ribs, under the forearm: draw it first so the arm wraps over it
+      const b = figAt(figAt(elb, fore, 1.3), fore - 90, 1.15); g.save(); g.translate(b[0], b[1]); g.rotate(-0.55); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.0, 2.0, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.35, 1.35, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(1.0, -0.3, 0.9, 0.5); g.restore(); }
     figArm(g, C, sh, elb, hand, far);
-    if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.1, 2.05, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.4, 1.4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.7, -0.35, 1.4, 0.55); g.restore(); }
   };
   // arms swing opposite the legs; the ball carrier tucks it in the near arm
   const swing = run ? 50 * Math.sin(ph) : 0;
@@ -3201,7 +3208,7 @@ function figSide(g, C, frame, carry) {
   const up = 180 - lean, fw = 90 - lean, L = (u, v) => figAt(figAt(hip, up, u), fw, v);
   const seat = figAt(hip, up, -0.3), belt = figAt(hip, up, 1.3); // a slim seat of the pants under the jersey
   figLine(g, seat, belt, 4.3, C.ol); figLine(g, seat, belt, 3.1, C.pant);
-  const BW = FIGX.build ? 1.16 : 1, body = [[0.9, -2.3], [3.0, -2.7], [4.7, -3.2], [5.8, -2.6], [6.2, -0.6], [6.1, 1.2], [5.5, 2.8], [3.8, 3.0], [1.8, 2.4], [0.9, 2.3]].map(([u, v]) => L(u, u > 2.5 ? v * BW : v * (FIGX.build ? 0.92 : 1)));
+  const BW = (FIGX.build ? 1.16 : 1) * FIG_BODY.tw, body = [[0.9, -2.3], [3.0, -2.7], [4.7, -3.2], [5.8, -2.6], [6.2, -0.6], [6.1, 1.2], [5.5, 2.8], [3.8, 3.0], [1.8, 2.4], [0.9, 2.3]].map(([u, v]) => L(u, u > 2.5 ? v * BW : v * (FIGX.build ? 0.92 : 1)));
   const poly = pts => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]); g.closePath(); };
   g.lineJoin = 'round'; poly(body); g.strokeStyle = C.ol; g.lineWidth = 1.3; g.stroke(); g.fillStyle = C.jer; g.fill();
   if (FIGX.shade) { g.save(); poly(body); g.clip(); figLine(g, L(0.6, -2.6 * BW), L(5.4, -3.4 * BW), 2.0, C.jerD); figLine(g, L(5.9, -2.2), L(6.3, 1.0), 1.0, C.jerL); g.restore(); } // shadow down the back, light on the pads
@@ -3263,7 +3270,7 @@ function figFront(g, C, frame, carry, back) {
       return;
     }
     const kY = hipY + (footY - hipY) * 0.48;
-    const B = FIGX.build ? 1 : 0;
+    const B = (FIGX.build ? 1 : 0) + FIG_BODY.t * 0.4;
     figLine(g, [x, hipY], [x, kY], 4.4 + B * 0.8, C.ol); figLine(g, [x, kY], [x, footY], 3.6 + B * 0.3, C.ol);
     figLine(g, [x, hipY], [x, kY], 3.3 + B * 0.8, C.pant); if (FIGX.shade) figLine(g, [x + 1.0 + B * 0.3, hipY + 0.3], [x + 0.9 + B * 0.3, kY - 0.2], 0.8, C.pantD); if (C.stripe) figLine(g, [x + Math.sign(x) * 1.1, hipY + 0.3], [x + Math.sign(x) * 1.1, kY], 0.55, C.stripe); figLine(g, [x, kY], [x, kY + (footY - kY) * 0.4], 2.6, C.pant);
     figLine(g, [x, kY + (footY - kY) * 0.4], [x, footY], 2.4, C.sock);
@@ -3304,12 +3311,12 @@ function figFront(g, C, frame, carry, back) {
   g.fillStyle = C.jer; g.beginPath(); g.ellipse(0, shY + 0.4, 5.3 + PW, 2, 0, 0, 7); g.fill();
   if (FIGX.shade) { g.fillStyle = C.jerD; g.beginPath(); g.ellipse(2.6 + PW, shY + 0.7, 2.6, 1.5, 0, 0, 7); g.fill(); }
   g.fillStyle = C.jerL; g.beginPath(); g.ellipse(-2, shY - 0.2, 2.2, 0.7, 0, 0, 7); g.fill();
+  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.8, shY + 4.3, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.8, shY + 4.3, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(2.2, shY + 4.8, 0.9, 0.4); } // the ball first, so the arm wraps over it
   arm(-4.7 - PW, ph, false); arm(4.7 + PW, ph + Math.PI, carry && !back);
   if (carry && back) { // from behind you see the ball tucked at his side
     g.fillStyle = C.ol; g.beginPath(); g.ellipse(5.6, shY + 3.6, 2.0, 1.5, 0.5, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(5.6, shY + 3.6, 1.4, 0.9, 0.5, 0, 7); g.fill();
     arm(4.7, ph + Math.PI, false);
   }
-  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
   if (C.bare) { // no helmet: face (or the back of his head) and short hair
     figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : C.sk);
@@ -4782,7 +4789,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.
 fitStage();
 show(titleScreen);
 Cloud.init();
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup, figSprite, setPants: s => { PANT_STYLE = s; }, setFigX: o => { FIGX = Object.assign({ build: false, shade: false, swag: false }, o); } }; // handy for testing in the console
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup, figSprite, setPants: s => { PANT_STYLE = s; }, setBodies: on => { FIG_BODY_ON = on; }, setFigX: o => { FIGX = Object.assign({ build: false, shade: false, swag: false }, o); } }; // handy for testing in the console
 
 })();
 </script>

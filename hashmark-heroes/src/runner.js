@@ -4,6 +4,10 @@
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 // game pants: white, gray, team color or dark, with a stripe down the side and team socks
 let FIGX = { build: false, shade: false, swag: false }; // look add-ons: athletic build, cel shading, swagger gear
+// body types by position: 0 = standard (TE, LB), 1 = lean (RB, WR, CB, S, K), 2 = tall QB, 3 = big and tall (OL, DL)
+// h = height, w = width (front and back views), t = extra limb thickness, tw = torso width (side view)
+const FIG_BODIES = [{ h: 1, w: 1, t: 0, tw: 1 }, { h: 0.98, w: 0.9, t: -0.45, tw: 0.88 }, { h: 1.08, w: 0.95, t: -0.15, tw: 0.95 }, { h: 1.07, w: 1.17, t: 1.2, tw: 1.28 }];
+let FIG_BODY = FIG_BODIES[0], FIG_BODY_ON = true;
 let PANT_STYLE = 'kit'; // 'kit' = home and away uniforms; the other styles are only used for art previews
 function hexLum(h) { if (!h || h[0] !== '#') return 0.5; const n = parseInt(h.slice(1, 7), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; }
 // which jersey a team wears: the road team wears white, unless the home team's own jersey is already light
@@ -16,14 +20,15 @@ function pantsOf(c1, c2, style) {
   return { pant, pantD, stripe: PS === 'dark' ? c2 : c1, sock, sockD: PS === 'dark' ? mixHex(c2, 0.62) : mixHex(c1, 0.62) };
 }
 const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES = 8;
-function figSprite(c1, c2, view, frame, carry, face, skin, gear) {
+function figSprite(c1, c2, view, frame, carry, face, skin, gear, body) {
   skin = skin == null ? 3 : skin; gear = gear || 0;
   const away = c1[0] === '~'; // '~' + color = the white road uniform
-  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear + (FIGX.build ? 'B' : '') + (FIGX.shade ? 'S' : '') + (FIGX.swag ? 'W' : ''); if (FIG[key]) return FIG[key];
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear + (FIGX.build ? 'B' : '') + (FIGX.shade ? 'S' : '') + (FIGX.swag ? 'W' : '') + 'b' + (FIG_BODY_ON ? body || 0 : 0); if (FIG[key]) return FIG[key];
   const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
-  g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
+  FIG_BODY = FIG_BODIES[FIG_BODY_ON ? body || 0 : 0] || FIG_BODIES[0];
+  g.translate(FIG_W / 2, FIG_FOOT); g.scale(view === 'side' ? 1 : FIG_BODY.w, FIG_BODY.h); if (face < 0 && view === 'side') g.scale(-1, 1);
   const pal = c1 === 'TRN' ? { jer: c2, jerD: mixHex(c2, 0.62), jerL: mixHex(c2, 0.3, 255), hel: '#2b1d14', helD: '#1c130d', helL: '#4a3426', pant: '#c9b68c', pantD: '#9c8a64', sock: '#eeeeee', sockD: '#bbbbbb', ol: '#121318', bare: true } // athletic trainer: team polo, khakis, no helmet
     : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : away ? (() => { const k = c1.slice(1), tr = hexLum(k) < 0.75 ? k : c2; // road: white jersey and pants, numbers and trim in the team color
@@ -49,7 +54,7 @@ const D2R = Math.PI / 180;
 // an arm: short tight sleeve with a stripe, a bare bicep, forearm (or a compression sleeve), wrist tape and a glove
 function figArm(g, C, sh, elb, hand, far) {
   const m = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], hem = m(sh, elb, 0.5), wr = m(elb, hand, 0.74);
-  const B = FIGX.build ? 1 : 0;
+  const B = (FIGX.build ? 1 : 0) + FIG_BODY.t * 0.8;
   figLine(g, sh, elb, 3.9 + B * 0.5, C.ol); figLine(g, elb, hand, 3.3 + B * 0.45, C.ol); figDot(g, hand, 1.75 + B * 0.15, C.ol); figDot(g, m(sh, elb, 0.72), 2.05 + B * 0.45, C.ol);
   figLine(g, sh, hem, 3.0, far ? C.jerD : C.jer); // sleeve over the pads
   figLine(g, m(sh, elb, 0.38), m(sh, elb, 0.46), 3.0, far ? C.gloveD : (C.num || C.hel || C.jerL)); // sleeve stripe
@@ -117,9 +122,9 @@ function figSide(g, C, frame, carry) {
   const leg = (a, far) => {
     const knee = figAt(hip, a[0], TH), ankle = figAt(knee, a[1], SH), o = far ? 0.75 : 1;
     const pant = far ? C.pantD : C.pant, sock = far ? C.sockD : C.sock;
-    const B = FIGX.build ? 1 : 0, calf = figAt(figAt(knee, a[1], SH * 0.32), a[1] - 90, 0.55);
-    figLine(g, hip, knee, 4.6 + B * 0.8, C.ol); figLine(g, knee, ankle, 3.7 + B * 0.3, C.ol); if (B) figDot(g, calf, 1.95, C.ol);
-    figLine(g, hip, knee, 3.4 + B * 0.8, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6 + B * 0.3, pant); if (B) figDot(g, calf, 1.35, pant);
+    const B = (FIGX.build ? 1 : 0) + FIG_BODY.t, calf = figAt(figAt(knee, a[1], SH * 0.32), a[1] - 90, 0.55);
+    figLine(g, hip, knee, 4.6 + B * 0.8, C.ol); figLine(g, knee, ankle, 3.7 + B * 0.3, C.ol); if (B > 0) figDot(g, calf, 1.8 + B * 0.15, C.ol);
+    figLine(g, hip, knee, 3.4 + B * 0.8, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6 + B * 0.3, pant); if (B > 0) figDot(g, calf, 1.2 + B * 0.15, pant);
     if (FIGX.shade && !far) figLine(g, figAt(figAt(hip, a[0], 0.6), a[0] - 90, 1.2 + B * 0.4), figAt(figAt(hip, a[0], TH * 0.9), a[0] - 90, 1.0 + B * 0.4), 0.9, C.pantD); // shadow on the back of the thigh if (!far && C.stripe) figLine(g, figAt(hip, a[0], 0.6), figAt(hip, a[0], TH * 0.95), 0.6, C.stripe);
     figLine(g, figAt(knee, a[1], SH * 0.42), ankle, 2.4, sock);
     figLine(g, figAt(knee, a[1], SH * 0.62), figAt(knee, a[1], SH * 0.76), 2.4, far ? '#c8c8c8' : '#f4f4f4');
@@ -128,8 +133,9 @@ function figSide(g, C, frame, carry) {
   };
   const arm = (up, fore, far, ball) => {
     const elb = figAt(sh, up, 2.8), hand = figAt(elb, fore, 2.6);
+    if (ball) { // the ball is tucked high and tight against his ribs, under the forearm: draw it first so the arm wraps over it
+      const b = figAt(figAt(elb, fore, 1.3), fore - 90, 1.15); g.save(); g.translate(b[0], b[1]); g.rotate(-0.55); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.0, 2.0, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.35, 1.35, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(1.0, -0.3, 0.9, 0.5); g.restore(); }
     figArm(g, C, sh, elb, hand, far);
-    if (ball) { const b = figAt(elb, fore, 1.4); g.save(); g.translate(b[0] + 0.6, b[1] - 0.2); g.rotate(-0.5); g.fillStyle = C.ol; g.beginPath(); g.ellipse(0, 0, 3.1, 2.05, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 2.4, 1.4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-0.7, -0.35, 1.4, 0.55); g.restore(); }
   };
   // arms swing opposite the legs; the ball carrier tucks it in the near arm
   const swing = run ? 50 * Math.sin(ph) : 0;
@@ -140,7 +146,7 @@ function figSide(g, C, frame, carry) {
   const up = 180 - lean, fw = 90 - lean, L = (u, v) => figAt(figAt(hip, up, u), fw, v);
   const seat = figAt(hip, up, -0.3), belt = figAt(hip, up, 1.3); // a slim seat of the pants under the jersey
   figLine(g, seat, belt, 4.3, C.ol); figLine(g, seat, belt, 3.1, C.pant);
-  const BW = FIGX.build ? 1.16 : 1, body = [[0.9, -2.3], [3.0, -2.7], [4.7, -3.2], [5.8, -2.6], [6.2, -0.6], [6.1, 1.2], [5.5, 2.8], [3.8, 3.0], [1.8, 2.4], [0.9, 2.3]].map(([u, v]) => L(u, u > 2.5 ? v * BW : v * (FIGX.build ? 0.92 : 1)));
+  const BW = (FIGX.build ? 1.16 : 1) * FIG_BODY.tw, body = [[0.9, -2.3], [3.0, -2.7], [4.7, -3.2], [5.8, -2.6], [6.2, -0.6], [6.1, 1.2], [5.5, 2.8], [3.8, 3.0], [1.8, 2.4], [0.9, 2.3]].map(([u, v]) => L(u, u > 2.5 ? v * BW : v * (FIGX.build ? 0.92 : 1)));
   const poly = pts => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]); g.closePath(); };
   g.lineJoin = 'round'; poly(body); g.strokeStyle = C.ol; g.lineWidth = 1.3; g.stroke(); g.fillStyle = C.jer; g.fill();
   if (FIGX.shade) { g.save(); poly(body); g.clip(); figLine(g, L(0.6, -2.6 * BW), L(5.4, -3.4 * BW), 2.0, C.jerD); figLine(g, L(5.9, -2.2), L(6.3, 1.0), 1.0, C.jerL); g.restore(); } // shadow down the back, light on the pads
@@ -202,7 +208,7 @@ function figFront(g, C, frame, carry, back) {
       return;
     }
     const kY = hipY + (footY - hipY) * 0.48;
-    const B = FIGX.build ? 1 : 0;
+    const B = (FIGX.build ? 1 : 0) + FIG_BODY.t * 0.4;
     figLine(g, [x, hipY], [x, kY], 4.4 + B * 0.8, C.ol); figLine(g, [x, kY], [x, footY], 3.6 + B * 0.3, C.ol);
     figLine(g, [x, hipY], [x, kY], 3.3 + B * 0.8, C.pant); if (FIGX.shade) figLine(g, [x + 1.0 + B * 0.3, hipY + 0.3], [x + 0.9 + B * 0.3, kY - 0.2], 0.8, C.pantD); if (C.stripe) figLine(g, [x + Math.sign(x) * 1.1, hipY + 0.3], [x + Math.sign(x) * 1.1, kY], 0.55, C.stripe); figLine(g, [x, kY], [x, kY + (footY - kY) * 0.4], 2.6, C.pant);
     figLine(g, [x, kY + (footY - kY) * 0.4], [x, footY], 2.4, C.sock);
@@ -243,12 +249,12 @@ function figFront(g, C, frame, carry, back) {
   g.fillStyle = C.jer; g.beginPath(); g.ellipse(0, shY + 0.4, 5.3 + PW, 2, 0, 0, 7); g.fill();
   if (FIGX.shade) { g.fillStyle = C.jerD; g.beginPath(); g.ellipse(2.6 + PW, shY + 0.7, 2.6, 1.5, 0, 0, 7); g.fill(); }
   g.fillStyle = C.jerL; g.beginPath(); g.ellipse(-2, shY - 0.2, 2.2, 0.7, 0, 0, 7); g.fill();
+  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.8, shY + 4.3, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.8, shY + 4.3, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(2.2, shY + 4.8, 0.9, 0.4); } // the ball first, so the arm wraps over it
   arm(-4.7 - PW, ph, false); arm(4.7 + PW, ph + Math.PI, carry && !back);
   if (carry && back) { // from behind you see the ball tucked at his side
     g.fillStyle = C.ol; g.beginPath(); g.ellipse(5.6, shY + 3.6, 2.0, 1.5, 0.5, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(5.6, shY + 3.6, 1.4, 0.9, 0.5, 0, 7); g.fill();
     arm(4.7, ph + Math.PI, false);
   }
-  if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
   if (C.bare) { // no helmet: face (or the back of his head) and short hair
     figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : C.sk);
