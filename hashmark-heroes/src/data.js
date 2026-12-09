@@ -53,7 +53,7 @@ const TEAM_DEFS = [
 const POS_LIST = ['QB','RB','WR','TE','OL','DL','LB','CB','S','K'];
 const ROSTER_TEMPLATE = { QB: 2, RB: 3, WR: 5, TE: 2, OL: 7, DL: 6, LB: 5, CB: 4, S: 3, K: 1 };
 const ROSTER_MAX = 46;
-const SALARY_CAP = 260;
+const SALARY_CAP = 200;
 // 11 on the field: QB, RB, 3 WR, TE, 5 OL  vs  4 DL, 3 LB, 2 CB, 2 S
 const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, K: 1 };
 // each position has its own attributes (in display order) and their weight in the overall rating.
@@ -80,6 +80,10 @@ const posAttrs = pos => Object.keys(POS_ATTR[pos] || {});
 const breakRating = p => p.pow * 0.6 + p.elu * 0.4; // how hard a ball carrier is to bring down
 function ovr(p) { const w = POS_ATTR[p.pos]; let s = 0; for (const k in w) s += p[k] * w[k]; return Math.round(s); }
 function salaryFor(p) { const o = ovr(p); return Math.max(1, Math.round((o * o) / 650 - 2 + (p.age < 25 ? -1 : 0))); }
+// contracts: a salary fixed for 1-5 seasons. Young players sign long deals, veterans short ones
+function contractYrs(p) { return p.age <= 25 ? rng.int(3, 5) : p.age <= 29 ? rng.int(2, 4) : p.age <= 32 ? rng.int(1, 2) : 1; }
+function maxYrs(p) { return p.age >= 33 ? 1 : p.age >= 31 ? 2 : p.age >= 29 ? 3 : 5; }
+function askingSalary(p) { return Math.max(1, Math.round(salaryFor(p) * (ovr(p) >= 75 ? 1.15 : 1.05))); }
 
 let PID = 1;
 // speed by position, relative to a player's overall quality: backs and receivers are the burners,
@@ -92,7 +96,7 @@ function makePlayer(pos, q, age) {
   if (pos === 'K') { for (const a of ATTRS) if (!w[a]) p[a] = clamp(Math.round(rng.norm(40, 8)), 20, 60); }
   else p.spd = clamp(Math.round(rng.norm(q + SPD_OFS[pos], pos === 'QB' ? 10 : 7)), 25, 99);
   p.pot = clamp(Math.round(q + rng.norm(6, 6) - (p.age - 22) * 1.5), 40, 99);
-  p.sal = salaryFor(p);
+  p.sal = salaryFor(p); p.yrs = contractYrs(p);
   p.car = {}; // career stats
   return p;
 }

@@ -224,6 +224,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <p><b>Rookie</b>, <b>Pro</b> and <b>Legend</b> change how often the CPU guesses your play, its player ratings, how quickly and tightly its defenders cover, how hard it is to break tackles, and how smart its quarterback and runners are.</p>
   <h3>Single season</h3>
   <p>One season and the playoffs with the team of your choice, with no off-season. It saves separately from your franchise.</p>
+  <h3>Contracts and the cap</h3>
+  <p>In franchise mode every player is signed for 1 to 5 seasons at a fixed salary, and your payroll must stay under the <b>$${SALARY_CAP}M</b> cap. Each off-season, players whose deals run out ask for a new one on the <b>Re-sign</b> screen: pay his asking price for as many years as he'll accept (veterans take shorter deals), or let him go to free agency. Other teams re-sign most of their starters and bid on the best free agents. Draft picks get cheap rookie deals. Cutting a player frees his salary. You can't start a new season over the cap.</p>
   <h3>Skipping games</h3>
   <p>In both modes, <b>Sim game</b> skips your next game. <b>Sim to this week</b> and <b>Sim to playoffs</b> skip several weeks at once, and <b>Sim rest of the playoffs</b> plays it out to a champion. Simulated games count for standings and stats.</p>
   <h3>Wi-Fi</h3>
@@ -270,10 +272,12 @@ function cardPlayer(id) {
 ACT.pCard = a => {
   const f = cardPlayer(+a); if (!f) return; const [p, t] = f, S = (L.phase === 'offseason' ? L.lastStats : L.stats) || {};
   const head = t ? `style="--c1:${t.c1};--c2:${t.c2}"` : 'style="--c1:#2a2f3d;--c2:#fff"';
-  openModal(`<div class="card narrow"><div class="cardhead" ${head}>${t ? `<img src="${helmetURL(t)}" alt="">` : ''}<div><b>#${p.num || '–'} ${fullName(p)}</b><span>${p.pos} · ${p.age} years old · ${t ? esc(t.ab) : 'unsigned'} · $${p.sal}M · potential ${potGrade(p)}</span></div><span class="tovr">${ovr(p)}</span></div>
+  openModal(`<div class="card narrow"><div class="cardhead" ${head}>${t ? `<img src="${helmetURL(t)}" alt="">` : ''}<div><b>#${p.num || '–'} ${fullName(p)}</b><span>${p.pos} · ${p.age} years old · ${t ? esc(t.ab) : 'unsigned'} · $${p.sal}M a year, ${yrsText(p)} · potential ${potGrade(p)}</span></div><span class="tovr">${ovr(p)}</span></div>
   <div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
   <div class="row">${btn('closeModal', 'Close', undefined, 'ghost')}</div></div>`);
 };
+const yrsText = p => p.yrs > 0 ? p.yrs + (p.yrs === 1 ? ' yr' : ' yrs') : 'expiring';
+const payCell = p => `$${p.sal}M · ${p.yrs > 0 ? p.yrs + 'y' : 'exp'}`;
 const nameBtn = p => `<button class="linkbtn" data-act="pCard" data-arg="${p.id}">${fullName(p)}</button>`;
 function seg(act, opts, sel) { return `<div class="seg">${opts.map(([v, l]) => `<button class="${v == sel ? 'on' : ''}" data-act="${act}" data-arg="${v}">${l}</button>`).join('')}</div>`; }
 ACT.exhSetup = () => show(() => {
@@ -452,10 +456,10 @@ HUB.roster = () => {
   fixDepth(t);
   const S = L.phase === 'offseason' ? (L.lastStats || {}) : L.stats;
   return `<div class="row between"><div class="chips">${L.teams.map(x => `<button class="${x.id === tid ? 'on' : ''}" data-act="rosterTeam" data-arg="${x.id}">${esc(x.ab)}</button>`).join('')}</div>
-  <span class="muted small">${t.players.length}/${ROSTER_MAX} players · payroll $${payroll(t)}M of $${SALARY_CAP}M</span></div>
+  <span class="muted small">${t.players.length}/${ROSTER_MAX} players · payroll $${payroll(t)}M of $${SALARY_CAP}M cap${payroll(t) > SALARY_CAP ? ' <b class="warn">· over the cap</b>' : ''}</span></div>
   ${mine ? '<p class="muted small">Order inside each position is your depth chart. Starters are highlighted. Use ▲ to move a player up.</p>' : ''}
   <p class="muted small">Tap a name for the player card. Each position shows its own ratings.</p>
-  ${POS_LIST.map(pos => `<h3>${pos}</h3><div class="scroll"><table class="roster"><thead><tr><th></th><th class="l">Name</th><th>Age</th><th>OVR</th>${posAttrs(pos).map(k => `<th title="${ATTR_NAME[k][1]}">${ATTR_NAME[k][0]}</th>`).join('')}<th>Pot</th><th>Pay</th><th class="l">Stats</th><th></th></tr></thead><tbody>${t.depth[pos].map((id, i) => { const p = pById(t, id); return `<tr class="${i < STARTERS[pos] ? 'starter' : ''}"><td>#${p.num}</td><td class="l">${nameBtn(p)}</td><td>${p.age}y</td><td><b>${ovr(p)}</b></td>${posAttrs(pos).map(k => `<td class="attr" style="color:${attrCol(p[k])}">${p[k]}</td>`).join('')}<td>${potGrade(p)}</td><td>$${p.sal}M</td><td class="l small">${statLine(p, S[p.id])}</td><td class="act">${mine ? (i > 0 ? btn('promote', '▲', id, 'small') : '') + btn('release', 'Cut', id, 'small ghost') : ''}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}`;
+  ${POS_LIST.map(pos => `<h3>${pos}</h3><div class="scroll"><table class="roster"><thead><tr><th></th><th class="l">Name</th><th>Age</th><th>OVR</th>${posAttrs(pos).map(k => `<th title="${ATTR_NAME[k][1]}">${ATTR_NAME[k][0]}</th>`).join('')}<th>Pot</th><th>Pay</th><th class="l">Stats</th><th></th></tr></thead><tbody>${t.depth[pos].map((id, i) => { const p = pById(t, id); return `<tr class="${i < STARTERS[pos] ? 'starter' : ''}"><td>#${p.num}</td><td class="l">${nameBtn(p)}</td><td>${p.age}y</td><td><b>${ovr(p)}</b></td>${posAttrs(pos).map(k => `<td class="attr" style="color:${attrCol(p[k])}">${p[k]}</td>`).join('')}<td>${potGrade(p)}</td><td class="nowrap">${payCell(p)}</td><td class="l small">${statLine(p, S[p.id])}</td><td class="act">${mine ? (i > 0 ? btn('promote', '▲', id, 'small') : '') + btn('release', 'Cut', id, 'small ghost') : ''}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}`;
 };
 ACT.rosterTeam = a => { ui.rosterTeam = +a; rerender(); };
 ACT.promote = a => { const t = userTeam(L), id = +a, p = pById(t, id), d = t.depth[p.pos], i = d.indexOf(id); if (i > 0) { d[i] = d[i - 1]; d[i - 1] = id; } saveLeague(L); rerender(); };
@@ -520,7 +524,16 @@ function offseasonHtml() {
     <h4>Retired from your team</h4><p>${mine.length ? mine.map(r => `${fullName(r.p)} (${r.p.pos}, ${r.p.age})`).join(', ') : 'Nobody.'}</p>
     <h4>Notable retirements</h4><p>${others.length ? others.map(r => `${fullName(r.p)} (${esc(r.t)} ${r.p.pos})`).join(', ') : 'None.'}</p>
     <p>Your team is now <b>${teamOvr(t)} OVR</b> with ${t.players.length} players.</p>
-    <div class="row">${btn('toDraft', 'Go to the draft', undefined, 'go')}</div>`;
+    <div class="row">${(O.expiring || []).length ? btn('toResign', 'Re-sign your players', undefined, 'go') : btn('toDraft', 'Go to the draft', undefined, 'go')}</div>`;
+  }
+  if (O.step === 'resign') {
+    const exp = (O.expiring || []).map(id => pById(t, id)).filter(Boolean), room = SALARY_CAP - payroll(t);
+    const starter = p => (t.depth[p.pos] || []).indexOf(p.id) < (STARTERS[p.pos] || 1);
+    return `<h3>Re-sign your players</h3>
+    <p>These contracts are up. Re-sign a player at his asking price for as many years as he'll accept, or let him go to free agency, where any team can sign him.</p>
+    <p>Cap room <b>$${room}M</b> of $${SALARY_CAP}M (expiring deals aren't counted). Roster ${t.players.length}/${ROSTER_MAX}.</p>
+    ${exp.length ? `<div class="scroll"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th>Was</th><th>Asks</th><th>Years</th><th></th></tr></thead><tbody>${exp.map(p => `<tr><td class="l">${nameBtn(p)}${starter(p) ? ' <span class="muted small">starter</span>' : ''}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td>$${p.sal}M</td><td><b>$${p.ask}M</b></td><td><select id="yrs_${p.id}">${Array.from({ length: maxYrs(p) }, (_, i) => `<option${i + 1 === Math.min(3, maxYrs(p)) ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></td><td class="act">${btn('resign', 'Re-sign', p.id, 'small', p.ask > room)}${btn('letGo', 'Let go', p.id, 'small ghost')}</td></tr>`).join('')}</tbody></table></div>` : '<p>All done.</p>'}
+    <div class="row">${btn('toDraft', exp.length ? 'Let the rest go · go to the draft' : 'Go to the draft', undefined, 'go')}</div>`;
   }
   if (O.step === 'draft') {
     const onClock = draftOnTheClock(L);
@@ -534,18 +547,28 @@ function offseasonHtml() {
   }
   if (O.step === 'fa') {
     const room = SALARY_CAP - payroll(t);
-    return `<h3>Free agency</h3><p>${O.fa.length} free agents available. Roster ${t.players.length}/${ROSTER_MAX} · cap room <b>$${room}M</b>. Cut players from the Rosters tab to make room.</p>
-    <div class="row">${btn('finishOff', 'Start season ' + (L.season + 1), undefined, 'go')}</div>
-    <div class="scroll"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th>Salary</th><th></th></tr></thead><tbody>${O.fa.slice().sort((a, b) => ovr(b) - ovr(a)).map(p => `<tr><td class="l">${nameBtn(p)}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td>$${p.sal}M</td><td>${btn('sign', 'Sign', p.id, 'small', t.players.length >= ROSTER_MAX || p.sal > room)}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<h3>Free agency</h3><p>${O.fa.length} free agents available, including players other teams let go. Roster ${t.players.length}/${ROSTER_MAX} · cap room <b>$${room}M</b>. Cut players from the Rosters tab to free up a roster spot and his salary.</p>
+    ${room < 0 ? `<p class="warn"><b>You're $${-room}M over the $${SALARY_CAP}M cap.</b> Cut players from the Rosters tab to get under it before the season starts.</p>` : ''}
+    <div class="row">${btn('finishOff', 'Start season ' + (L.season + 1), undefined, 'go', room < 0)}</div>
+    <div class="scroll"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th>Contract</th><th></th></tr></thead><tbody>${O.fa.slice().sort((a, b) => ovr(b) - ovr(a)).map(p => `<tr><td class="l">${nameBtn(p)}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td class="nowrap">$${p.sal}M · ${yrsText(p)}</td><td>${btn('sign', 'Sign', p.id, 'small', t.players.length >= ROSTER_MAX || p.sal > room)}</td></tr>`).join('')}</tbody></table></div>`;
   }
   return '';
 }
-ACT.toDraft = () => { L.offseason.step = 'draft'; runCpuDraftUntilUser(L); saveLeague(L); rerender(); };
+ACT.toResign = () => { L.offseason.step = 'resign'; saveLeague(L); rerender(); };
+ACT.resign = a => { const O = L.offseason, t = userTeam(L), p = pById(t, +a); if (!p) return; const sel = $('#yrs_' + p.id), y = clamp(+(sel ? sel.value : 1) || 1, 1, maxYrs(p));
+  if (p.ask > SALARY_CAP - payroll(t)) { toast('Not enough cap room'); return; }
+  p.sal = p.ask; p.yrs = y; delete p.ask; O.expiring = O.expiring.filter(id => id !== p.id); saveLeague(L); toast(p.first + ' ' + p.last + ' re-signed: $' + p.sal + 'M for ' + yrsText(p)); rerender(); };
+function letGoPlayer(t, p) { const O = L.offseason; t.players = t.players.filter(x => x.id !== p.id); fixDepth(t); faContract(p); O.fa.push(p); O.expiring = (O.expiring || []).filter(id => id !== p.id); }
+ACT.letGo = a => { const t = userTeam(L), p = pById(t, +a); if (!p) return; letGoPlayer(t, p); saveLeague(L); rerender(); };
+ACT.toDraft = () => { const O = L.offseason, t = userTeam(L), left = (O.expiring || []).map(id => pById(t, id)).filter(Boolean);
+  if (O.step === 'resign' && left.length && !ui.confirmLetGo) { ui.confirmLetGo = true; toast('Tap again to let ' + left.length + ' unsigned player' + (left.length > 1 ? 's' : '') + ' go'); return; }
+  ui.confirmLetGo = false; for (const p of left) letGoPlayer(t, p);
+  L.offseason.step = 'draft'; runCpuDraftUntilUser(L); saveLeague(L); rerender(); };
 ACT.draftPick = a => { const t = userTeam(L); draftPlayer(L, t, +a); runCpuDraftUntilUser(L); saveLeague(L); rerender(); };
 ACT.autoDraft = () => { let t; while ((t = draftOnTheClock(L))) draftPlayer(L, t, cpuDraftPick(L, t)); saveLeague(L); rerender(); };
 ACT.toFA = () => { L.offseason.step = 'fa'; saveLeague(L); rerender(); };
-ACT.sign = a => { const O = L.offseason, t = userTeam(L), i = O.fa.findIndex(p => p.id === +a); if (i < 0) return; const p = O.fa.splice(i, 1)[0]; assignNumber(t, p); t.players.push(p); fixDepth(t); saveLeague(L); rerender(); };
-ACT.finishOff = () => { finishOffseason(L); saveLeague(L); toast('Season ' + L.season + ' begins'); rerender(); };
+ACT.sign = a => { const O = L.offseason, t = userTeam(L), i = O.fa.findIndex(p => p.id === +a); if (i < 0) return; if (O.fa[i].sal > SALARY_CAP - payroll(t)) { toast('Not enough cap room'); return; } const p = O.fa.splice(i, 1)[0]; assignNumber(t, p); t.players.push(p); fixDepth(t); saveLeague(L); rerender(); };
+ACT.finishOff = () => { if (payroll(userTeam(L)) > SALARY_CAP) { toast('Get under the cap first'); return; } finishOffseason(L); saveLeague(L); toast('Season ' + L.season + ' begins'); rerender(); };
 function doneHtml() {
   const c = L.career, t = userTeam(L), pct = (c.w + c.l) ? Math.round(c.w / (c.w + c.l) * 1000) / 10 : 0;
   return `<h3>Career complete</h3><p>${MAX_SEASONS} seasons with the ${esc(t.city + ' ' + t.name)} are in the books.</p>

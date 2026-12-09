@@ -7,9 +7,10 @@ const saveKey = single => single ? SEASON_KEY : SAVE_KEY;
 function newLeague(userTeam, opts) {
   rng = RNG((opts.seed || Date.now()) & 0xffffffff); PID = 1;
   const teams = TEAM_DEFS.map((d, i) => makeTeam(d, i, 64 + rng.norm(0, 3)));
-  const L = { v: 4, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
+  const L = { v: 5, season: 1, year: 2027, user: userTeam, teams, qlen: opts.qlen || 150, diff: opts.diff || 'pro',
     history: [], career: { w: 0, l: 0, t: 0, titles: 0, playoffs: 0 }, nextPid: PID };
   startSeason(L);
+  for (const t of L.teams) enforceCap(t);
   return L;
 }
 function startSeason(L) {
@@ -25,7 +26,7 @@ function startSeason(L) {
   L.week = 0; L.phase = 'season'; L.stats = {}; L.standings = {};
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
   L.playoffs = null; L.offseason = null;
-  for (const t of L.teams) { fixDepth(t); for (const p of t.players) p.sal = salaryFor(p); }
+  for (const t of L.teams) { fixDepth(t); for (const p of t.players) if (!(p.yrs > 0)) { p.sal = salaryFor(p); p.yrs = contractYrs(p); } }
 }
 function teamById(L, id) { return L.teams.find(t => t.id === id); }
 function userTeam(L) { return teamById(L, L.user); }
@@ -198,7 +199,7 @@ function beginOffseason(L) {
       const dev = p.age <= 24 ? rng.int(1, 6) + (p.pot > ovr(p) ? 2 : 0) : p.age <= 28 ? rng.int(-1, 3) : p.age <= 31 ? rng.int(-3, 1) : rng.int(-6, -1);
       for (const k of Object.keys(POS_ATTR[p.pos])) p[k] = clamp(p[k] + dev + rng.int(-1, 1), 25, 99);
       if (p.pos !== 'K') p.spd = clamp(p.spd - (p.age > 29 ? rng.int(0, 2) : 0), 25, 99);
-      p.sal = salaryFor(p);
+      p.yrs = (p.yrs || 1) - 1; // a season of the contract is used up
       const retire = (p.age >= 35 && rng() < 0.6) || (p.age >= 33 && rng() < 0.25) || (ovr(p) < 45 && p.age > 27 && rng() < 0.5);
       if (retire) retired.push({ p, t: t.ab }); return !retire;
     });
@@ -208,11 +209,24 @@ function beginOffseason(L) {
   const posW = { QB: 3, RB: 4, WR: 6, TE: 3, OL: 4, DL: 5, LB: 5, CB: 5, S: 3, K: 1 };
   const posPick = () => { let s = 0; for (const k in posW) s += posW[k]; let r = rng() * s; for (const k in posW) { r -= posW[k]; if (r <= 0) return k; } return 'WR'; };
   for (let i = 0, nd = L.teams.length * 3 + 16; i < nd; i++) { const p = makePlayer(posPick(), rng.norm(58, 8), rng.int(21, 22)); p.pot = clamp(p.pot + rng.int(0, 10), 50, 99); draft.push(p); }
-  for (let i = 0; i < 48; i++) fa.push(makePlayer(posPick(), rng.norm(57, 9), rng.int(23, 32)));
+  for (let i = 0; i < 48; i++) { const p = makePlayer(posPick(), rng.norm(57, 9), rng.int(23, 32)); faContract(p); fa.push(p); }
+  // expiring contracts: CPU teams decide now (who they let go hits free agency); the user decides on the Re-sign screen
+  const expiring = [];
+  for (const t of L.teams) {
+    const exp = t.players.filter(p => p.yrs <= 0);
+    if (t.id === L.user) { for (const p of exp) { p.ask = askingSalary(p); expiring.push(p.id); } continue; }
+    for (const p of exp.sort((a, b) => ovr(b) - ovr(a))) {
+      const ask = askingSalary(p), starter = t.depth[p.pos] && t.depth[p.pos].indexOf(p.id) < (STARTERS[p.pos] || 1) + 1;
+      const keep = p.age < 33 && rng() < (ovr(p) >= 80 ? 0.95 : starter ? 0.85 : ovr(p) >= 60 ? 0.3 : 0.1) && payroll(t) + ask <= SALARY_CAP - 4;
+      if (keep) { p.sal = ask; p.yrs = rng.int(1, maxYrs(p)); }
+      else { t.players.splice(t.players.indexOf(p), 1); faContract(p); fa.push(p); }
+    }
+    fixDepth(t);
+  }
   draft.sort((a, b) => (ovr(b) + b.pot) - (ovr(a) + a.pot));
   const order = sortedStandings(L).map(x => x.t.id).reverse();
   if (L.playoffs && L.playoffs.champ != null) { order.splice(order.indexOf(L.playoffs.champ), 1); order.push(L.playoffs.champ); }
-  L.offseason = { step: 'recap', retired, draft, fa, order, pick: 0, rounds: 3, picks: [] };
+  L.offseason = { step: 'recap', retired, draft, fa, order, pick: 0, rounds: 3, picks: [], expiring };
   L.phase = 'offseason';
 }
 function needScore(t, pos) { const have = t.players.filter(p => p.pos === pos).length; return Math.max(0, ROSTER_TEMPLATE[pos] - have); }
@@ -222,7 +236,8 @@ function cpuDraftPick(L, t) {
   return best;
 }
 function draftPlayer(L, t, idx) {
-  const O = L.offseason, p = O.draft.splice(idx, 1)[0]; assignNumber(t, p); t.players.push(p); p.sal = salaryFor(p);
+  const O = L.offseason, p = O.draft.splice(idx, 1)[0]; assignNumber(t, p); t.players.push(p);
+  const rd = Math.floor(O.pick / O.order.length); p.sal = Math.max(1, Math.round(salaryFor(p) * 0.7)); p.yrs = rd === 0 ? 4 : 3; // rookie deal
   O.picks.push({ n: O.pick + 1, team: t.ab, name: p.first + ' ' + p.last, pos: p.pos, ovr: ovr(p) }); O.pick++;
 }
 function draftOnTheClock(L) { const O = L.offseason; if (O.pick >= O.order.length * O.rounds) return null; return teamById(L, O.order[O.pick % O.order.length]); }
@@ -230,18 +245,45 @@ function runCpuDraftUntilUser(L) {
   let t;
   while ((t = draftOnTheClock(L)) && t.id !== L.user) draftPlayer(L, t, cpuDraftPick(L, t));
 }
-function payroll(t) { return t.players.reduce((s, p) => s + p.sal, 0); }
+function payroll(t) { return t.players.reduce((s, p) => s + (p.yrs > 0 ? p.sal : 0), 0); } // expiring deals (0 years left) don't count
+function faContract(p) { p.sal = Math.max(1, Math.round(askingSalary(p) * (0.9 + rng() * 0.2))); p.yrs = Math.min(maxYrs(p), contractYrs(p)); delete p.ask; }
+// over the cap: release the worst-value backups, then fill holes with cheap depth
+function enforceCap(t) {
+  for (let guard = 0; payroll(t) > SALARY_CAP && guard < 40; guard++) {
+    const starters = new Set(); for (const pos of POS_LIST) (t.depth[pos] || []).slice(0, STARTERS[pos] || 1).forEach(id => starters.add(id));
+    const bench = t.players.filter(p => !starters.has(p.id) && p.yrs > 0).sort((a, b) => (b.sal - ovr(b) / 12) - (a.sal - ovr(a) / 12));
+    const p = bench[0] || t.players.filter(p => p.yrs > 0).sort((a, b) => b.sal - a.sal)[0]; if (!p) break;
+    t.players.splice(t.players.indexOf(p), 1);
+    for (const pos of POS_LIST) { let n = t.players.filter(x => x.pos === pos).length; while (n++ < ROSTER_TEMPLATE[pos]) { const q = makePlayer(pos, 52, rng.int(23, 30)); q.sal = 1; assignNumber(t, q); t.players.push(q); } }
+    fixDepth(t);
+  }
+}
 function cpuFreeAgency(L) {
   const O = L.offseason;
   for (const t of L.teams) {
     if (t.id === L.user) continue;
     for (const pos of POS_LIST) while (needScore(t, pos) > 0) {
-      const opts = O.fa.filter(p => p.pos === pos).sort((a, b) => ovr(b) - ovr(a));
-      const p = opts[0] || makePlayer(pos, 50, 28); if (opts[0]) O.fa.splice(O.fa.indexOf(p), 1);
+      const room = SALARY_CAP - payroll(t), opts = O.fa.filter(p => p.pos === pos && p.sal <= room - 2).sort((a, b) => ovr(b) - ovr(a));
+      let p = opts[0]; if (p) O.fa.splice(O.fa.indexOf(p), 1); else { p = makePlayer(pos, 50, 28); p.sal = 1; }
       assignNumber(t, p); t.players.push(p);
     }
-    while (t.players.length > ROSTER_MAX) { t.players.sort((a, b) => ovr(a) - ovr(b)); t.players.shift(); }
     autoDepth(t);
+  }
+  // then the market: the best free agents go to teams with the cap room and a starting spot he'd win
+  for (const p of O.fa.slice().sort((a, b) => ovr(b) - ovr(a))) {
+    if (ovr(p) < 62) break;
+    const bids = L.teams.filter(t => {
+      if (t.id === L.user || t.players.length >= ROSTER_MAX || SALARY_CAP - payroll(t) < p.sal + 3) return false;
+      const st = (t.depth[p.pos] || []).slice(0, STARTERS[p.pos] || 1).map(id => t.players.find(x => x.id === id)).filter(Boolean);
+      return st.length < (STARTERS[p.pos] || 1) || Math.min(...st.map(ovr)) < ovr(p) - 2;
+    });
+    if (!bids.length || rng() < 0.15) continue; // now and then a good player goes unsigned
+    const t = rng.pick(bids); O.fa.splice(O.fa.indexOf(p), 1); assignNumber(t, p); t.players.push(p); autoDepth(t);
+  }
+  for (const t of L.teams) {
+    if (t.id === L.user) continue;
+    while (t.players.length > ROSTER_MAX) { t.players.sort((a, b) => ovr(a) - ovr(b)); t.players.shift(); }
+    autoDepth(t); enforceCap(t);
   }
 }
 function finishOffseason(L) {
@@ -273,7 +315,8 @@ function migrateLeague(L) {
   if ((L.v || 1) < 2) all(p => { if (p && p.pos !== 'K' && p.pos !== 'OL' && SPD_OFS[p.pos] !== undefined) p.spd = clamp(p.spd + SPD_OFS[p.pos], 25, 99); });
   if ((L.v || 1) < 3) all(upgradePlayer);
   if ((L.v || 1) >= 2 && L.v < 4) all(p => { if (p && p.pos === 'LB') p.spd = clamp(p.spd + 2, 25, 99); }); // v4: linebackers got a little faster
-  L.v = 4;
+  if ((L.v || 1) < 5) all(p => { if (p && !(p.yrs >= 0)) p.yrs = 1 + (p.id % 4); }); // v5: contracts. Existing deals run 1-4 more seasons at today's salary
+  L.v = 5;
 }
 function loadLeague(single) { try { const s = localStorage.getItem(saveKey(single)); if (!s) return null; const L = JSON.parse(s); PID = L.nextPid || 99999; migrateLeague(L); for (const t of L.teams) fillRoster(t, 56); return L; } catch (e) { return null; } }
 function clearSave(single) { try { localStorage.removeItem(saveKey(single)); } catch (e) {} }
