@@ -351,7 +351,7 @@ ACT.pbReset = () => { pbCtx.team.pb = defaultPlaybook(pbCtx.team.id); pbCtx.save
 ACT.pbBack = () => pbCtx.back();
 
 // ---------------- box score ----------------
-function boxScoreHtml(g) {
+function boxScoreHtml(g, noFinal) {
   const T = g.teams, find = id => { for (const t of T) { const p = t.players.find(x => x.id === +id); if (p) return p; } return null; };
   const rows = { pass: [], rush: [], rec: [], def: [] };
   for (const id in g.box) {
@@ -362,7 +362,7 @@ function boxScoreHtml(g) {
     if (s.tk || s.sk || s.int) rows.def.push([ab, p, s.tk || 0, s.sk || 0, s.int || 0]);
   }
   const tbl = (title, head, r, sortI) => r.length ? `<h3>${title}</h3><div class="scroll"><table><thead><tr><th>Team</th><th class="l">Player</th>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${r.sort((a, b) => b[sortI] - a[sortI]).map(x => `<tr><td>${esc(x[0])}</td><td class="l">${fullName(x[1])} <small>${x[1].pos}</small></td>${x.slice(2).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
-  return `<div class="final">${T.map((t, i) => `<div style="--c1:${t.c1};--c2:${t.c2}"><b>${esc(t.ab)}</b><span>${g.score[i]}</span></div>`).join('')}</div>
+  return `${noFinal ? '' : `<div class="final">${T.map((t, i) => `<div style="--c1:${t.c1};--c2:${t.c2}"><b>${esc(t.ab)}</b><span>${g.score[i]}</span></div>`).join('')}</div>`}
   ${tbl('Passing', ['C/A', 'Yds', 'TD', 'INT'], rows.pass, 3)}${tbl('Rushing', ['Att', 'Yds', 'TD'], rows.rush, 3)}${tbl('Receiving', ['Rec', 'Yds', 'TD'], rows.rec, 3)}${tbl('Defense', ['Tkl', 'Sack', 'INT'], rows.def, 2)}`;
 }
 
@@ -933,6 +933,7 @@ ACT.pause = () => {
   const p = $('#pause'); p.hidden = false;
   p.innerHTML = `<div class="pausebox"><h2>${mp ? 'Menu' : 'Paused'}</h2>
     ${!mp ? btn('resume', 'Resume', undefined, 'go') : btn('resume', 'Back to the game', undefined, 'go')}
+    ${game ? btn('pauseStats', 'Stats', 'game', 'ghost') : ''}
     ${btn('sound', 'Sound effects: ' + (Sound.on ? 'on' : 'off'), undefined, 'ghost')}
     ${btn('music', 'Music: ' + (Sound.musicOn ? 'on' : 'off'), undefined, 'ghost')}
     ${btn('openToggle', 'Open-receiver colors: ' + (R.showOpen === false ? 'off' : 'on'), undefined, 'ghost')}
@@ -943,6 +944,28 @@ ACT.pause = () => {
 $('#pauseBtn').addEventListener('click', e => { e.stopPropagation(); ACT.pause(); });
 $('#toBtn').addEventListener('click', e => { e.stopPropagation(); callTimeout(); });
 ACT.penToggle = () => { if (!game) return; game.pens = !game.pens; if (matchOpts && matchOpts.penalties !== undefined) matchOpts.penalties = game.pens; if (L && game.teams.includes(userTeam(L))) { L.pens = game.pens ? 1 : 0; saveLeague(L); } else { exh.pens = game.pens ? 1 : 0; saveExh(); } ACT.pause(); };
+// stats from the pause menu: this game's line score, team totals and box score; in a league, your season so far
+ACT.pauseStats = tab => {
+  if (!game) return;
+  const g = game, T = g.teams, inLeague = L && T.includes(userTeam(L)), qs = (g.qsc || []).map((sc, i, a) => i ? [sc[0] - a[i - 1][0], sc[1] - a[i - 1][1]] : sc.slice());
+  const last = (g.qsc || []).length ? g.qsc[g.qsc.length - 1] : [0, 0];
+  if (qs.length < g.quarter && g.phase !== 'over') qs.push([g.score[0] - last[0], g.score[1] - last[1]]);
+  const tot = [0, 1].map(() => ({ py: 0, ry: 0, pc: 0, pa: 0, ra: 0, sk: 0, to: 0 }));
+  for (const id in g.box) { const b = g.box[id], t = tot[b.team]; if (!t) continue; t.py += b.py || 0; t.ry += b.ry || 0; t.pc += b.pc || 0; t.pa += b.pa || 0; t.ra += b.ra || 0; t.sk += b.sk || 0; t.to += b.pint || 0; }
+  const ql = q => q > 4 ? 'OT' : 'Q' + q;
+  const line = `<div class="scroll"><table><thead><tr><th class="l">Team</th>${qs.map((x, i) => `<th>${ql(i + 1)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${T.map((t, k) => `<tr><td class="l">${esc(t.ab)}</td>${qs.map(x => `<td>${x[k]}</td>`).join('')}<td><b>${g.score[k]}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const totals = `<h3>Team totals</h3><div class="scroll"><table><thead><tr><th class="l"></th>${T.map(t => `<th>${esc(t.ab)}</th>`).join('')}</tr></thead><tbody>
+    ${[['Total yards', t => t.py + t.ry], ['Passing', t => `${t.py} (${t.pc}/${t.pa})`], ['Rushing', t => `${t.ry} (${t.ra} car)`], ['Sacks made', t => t.sk], ['Interceptions thrown', t => t.to]].map(([n, f]) => `<tr><td class="l">${n}</td>${tot.map(t => `<td>${f(t)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  let body;
+  if (tab === 'season' && inLeague) {
+    const t = userTeam(L), S = L.stats || {};
+    const ps = t.players.filter(p => S[p.id] && (S[p.id].pa || S[p.id].ra || S[p.id].rec || S[p.id].tk || S[p.id].fga)).sort((a, b) => POS_LIST.indexOf(a.pos) - POS_LIST.indexOf(b.pos) || ovr(b) - ovr(a));
+    body = `<p class="muted small">${esc(t.city)} through week ${L.phase === 'playoffs' ? L.schedule.length : L.week} (this game isn't counted until it ends).</p><div class="scroll"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>GP</th><th class="l">Season</th></tr></thead><tbody>${ps.map(p => `<tr><td class="l">${esc(fullName(p))}${injTag(p)}</td><td>${p.pos}</td><td>${S[p.id].gp || 0}</td><td class="l">${statLine(p, S[p.id])}</td></tr>`).join('') || '<tr><td colspan="4">No stats yet.</td></tr>'}</tbody></table></div>`;
+  } else body = line + totals + boxScoreHtml(g, true);
+  const tabs = inLeague ? `<div class="chips">${[['game', 'This game'], ['season', 'Season']].map(([k, n]) => `<button class="${(tab || 'game') === k ? 'on' : ''}" data-act="pauseStats" data-arg="${k}">${n}</button>`).join('')}</div>` : '';
+  const p = $('#pause'); p.hidden = false;
+  p.innerHTML = `<div class="pausebox wide"><div class="row between"><h2>Stats</h2>${btn('pause', '← Back', undefined, 'ghost small')}</div>${tabs}${body}</div>`;
+};
 ACT.injToggle = () => { if (!game) return; game.injOn = !game.injOn; if (matchOpts) matchOpts.injuries = game.injOn; if (L && game.teams.includes(userTeam(L))) { L.injOff = game.injOn ? 0 : 1; saveLeague(L); } else { exh.injOff = game.injOn ? 0 : 1; saveExh(); } ACT.pause(); };
 ACT.openToggle = () => { R.showOpen = R.showOpen === false; try { localStorage.setItem('hh_open', R.showOpen ? '1' : '0'); } catch (e) {} ACT.pause(); };
 try { if (localStorage.getItem('hh_open') === '0') R.showOpen = false; } catch (e) {}
