@@ -1015,4 +1015,4 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.
 fitStage();
 show(titleScreen);
 Cloud.init();
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup, figSprite, setPants: s => { PANT_STYLE = s; } }; // handy for testing in the console
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup, figSprite, setPants: s => { PANT_STYLE = s; }, setFigX: o => { FIGX = Object.assign({ build: false, shade: false, swag: false }, o); } }; // handy for testing in the console
