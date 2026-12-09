@@ -226,6 +226,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <p>One season and the playoffs with the team of your choice, with no off-season. It saves separately from your franchise.</p>
   <h3>Contracts and the cap</h3>
   <p>In franchise mode every player is signed for 1 to 5 seasons at a fixed salary, and your payroll must stay under the <b>$${SALARY_CAP}M</b> cap. Each off-season, players whose deals run out ask for a new one on the <b>Re-sign</b> screen: pay his asking price for as many years as he'll accept (veterans take shorter deals), or let him go to free agency. Other teams re-sign most of their starters and bid on the best free agents. Draft picks get cheap rookie deals. Cutting a player frees his salary. You can't start a new season over the cap.</p>
+  <h3>Trades</h3>
+  <p>The <b>Trades</b> tab lets you swap players, and in franchise mode next draft's picks in rounds 1 to 3, with any team. Pick a team, tap + next to what you'd send and what you want, then <b>Propose trade</b>. They answer <b>Deal</b>, <b>Close</b> (add a little more) or <b>Not interested</b>. Teams want a bit more value back than they give: they value high ratings, youth and potential, fair contracts and early picks, and one star is worth more to them than a handful of backups. Both teams must stay under the cap and you can't go over ${ROSTER_MAX} players. Trading is open through week ${TRADE_DEADLINE} and again in the off-season after the draft. Computer teams don't trade with each other.</p>
   <h3>Saving</h3>
   <p>Your franchise and single season save after every game and every off-season step. When you play inside Claude while signed in, the save is kept in your Claude account, so you can pick it up in the Claude app, in a browser, or from an iPhone home-screen tile. Each person who opens the game gets their own private saves. A copy also stays on the device in case your account can't be reached.</p>
   <h3>Skipping games</h3>
@@ -387,7 +389,7 @@ function showHub() { show(hubScreen); }
 ACT.tab = a => { ui.hubTab = a; rerender(); };
 function hubScreen() {
   const t = userTeam(L), s = L.standings[t.id];
-  const tabs = [['home', 'Home'], ['standings', 'Standings'], ['leaders', 'League leaders'], ['roster', 'Rosters'], ['playbook', 'Playbook'], ['history', 'History'], ['save', 'Save']];
+  const tabs = [['home', 'Home'], ['standings', 'Standings'], ['leaders', 'League leaders'], ['roster', 'Rosters'], ['trade', 'Trades'], ['playbook', 'Playbook'], ['history', 'History'], ['save', 'Save']];
   return `<div class="page wide"><div class="hubhead" style="--c1:${t.c1};--c2:${t.c2}">
     <div><b>${esc(t.city + ' ' + t.name)}</b><span>${L.year} · ${L.single ? 'Single season' : 'Season ' + L.season + ' of ' + MAX_SEASONS} · ${s.w}-${s.l}${s.t ? '-' + s.t : ''} · OVR ${teamOvr(t)}</span></div>
     ${btn('home', 'Menu', undefined, 'ghost small')}</div>
@@ -468,6 +470,63 @@ HUB.roster = () => {
   ${POS_LIST.map(pos => `<h3>${pos}</h3><div class="scroll"><table class="roster"><thead><tr><th></th><th class="l">Name</th><th>Age</th><th>OVR</th>${posAttrs(pos).map(k => `<th title="${ATTR_NAME[k][1]}">${ATTR_NAME[k][0]}</th>`).join('')}<th>Pot</th><th>Pay</th><th class="l">Stats</th><th></th></tr></thead><tbody>${t.depth[pos].map((id, i) => { const p = pById(t, id); return `<tr class="${i < STARTERS[pos] ? 'starter' : ''}"><td>#${p.num}</td><td class="l">${nameBtn(p)}</td><td>${p.age}y</td><td><b>${ovr(p)}</b></td>${posAttrs(pos).map(k => `<td class="attr" style="color:${attrCol(p[k])}">${p[k]}</td>`).join('')}<td>${potGrade(p)}</td><td class="nowrap">${payCell(p)}</td><td class="l small">${statLine(p, S[p.id])}</td><td class="act">${mine ? (i > 0 ? btn('promote', '▲', id, 'small') : '') + btn('release', 'Cut', id, 'small ghost') : ''}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}`;
 };
 ACT.rosterTeam = a => { ui.rosterTeam = +a; rerender(); };
+// ---------------- trades ----------------
+function trState() {
+  const T = ui.tr || (ui.tr = { team: null, give: [], get: [], giveP: [], getP: [], pos: 'all', msg: '', ans: '' });
+  if (T.team == null || T.team === L.user || !teamById(L, T.team)) T.team = L.teams.find(t => t.id !== L.user).id;
+  return T;
+}
+const trClear = T => { T.give = []; T.get = []; T.giveP = []; T.getP = []; };
+function tradeLog() {
+  const tr = (L.trades || []).slice(-8).reverse();
+  return tr.length ? `<h4>Your trades</h4><div class="scroll"><table><tbody>${tr.map(x => `<tr><td class="l nowrap">${x.year}${x.week ? ' wk ' + x.week : ' off-season'}</td><td>${esc(x.team)}</td><td class="l small">Sent ${esc(x.gave)}<br>Got ${esc(x.got)}</td></tr>`).join('')}</tbody></table></div>` : '';
+}
+HUB.trade = () => {
+  const w = tradeWindow(L);
+  if (!w) {
+    const why = L.phase === 'season' ? `The trade deadline (week ${TRADE_DEADLINE}) has passed.` : L.phase === 'offseason' ? 'Trading opens once the draft is done.' : 'Trades are closed for the rest of the season.';
+    return `<p>${why} ${L.single ? '' : 'You can trade again in the off-season, after the draft.'}</p>${tradeLog()}`;
+  }
+  const T = trState(), me = userTeam(L), them = teamById(L, T.team), offer = { team: T.team, give: T.give, get: T.get, giveP: T.giveP, getP: T.getP };
+  const sides = tradeSides(L, offer), prob = tradeProblem(L, offer), any = T.give.length + T.get.length + T.giveP.length + T.getP.length;
+  const pay = (t, out, inn) => payroll(t) - out.reduce((x, p) => x + p.sal, 0) + inn.reduce((x, p) => x + p.sal, 0);
+  const posOrd = p => POS_LIST.indexOf(p.pos) * 1000 - ovr(p);
+  const rows = (t, sel, side) => t.players.filter(tradable).filter(p => T.pos === 'all' || p.pos === T.pos).sort((a, b) => posOrd(a) - posOrd(b)).map(p => {
+    const on = sel.includes(p.id), st = (t.depth[p.pos] || []).indexOf(p.id) < (STARTERS[p.pos] || 1);
+    return `<tr class="${on ? 'me' : ''} ${st ? 'starter' : ''}"><td>${btn('trTog', on ? '✓' : '+', side + '|' + p.id, 'small' + (on ? '' : ' ghost'))}</td><td class="l">${nameBtn(p)}</td><td>${p.pos}</td><td>${p.age}</td><td><b>${ovr(p)}</b></td><td>${potGrade(p)}</td><td class="nowrap">${payCell(p)}</td></tr>`;
+  }).join('');
+  const picks = (tid, sel, side) => { const ps = teamPicks(L, tid); return ps.length ? `<div class="chips">${ps.map(pk => `<button class="${sel.includes(pk.key) ? 'on' : ''}" data-act="trTog" data-arg="${side}|${pk.key}">${esc(pickLabel(L, pk))} <small>· proj. #${pk.n}</small></button>`).join('')}</div>` : ''; };
+  const list = (ps, pks) => ps.map(p => `${p.pos} ${fullName(p)} (${ovr(p)})`).concat(pks.map(pk => pickLabel(L, pk) + ' pick')).join(', ') || '—';
+  const head = `<tr><th></th><th class="l">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Pot</th><th>Pay</th></tr>`;
+  return `<p class="muted small">Trade players${L.single ? '' : ` and ${L.year + (pickSeason(L) - L.season)} draft picks (rounds 1–3)`} with any team. Teams want a little more value back than they give, and they like young, highly rated players on fair contracts${L.single ? '' : ' and early picks'}. ${w === 'season' ? `Deadline: week ${TRADE_DEADLINE}.` : 'Off-season trading is open until the season starts.'}</p>
+  <div class="chips">${L.teams.filter(t => t.id !== L.user).map(t => `<button class="${t.id === T.team ? 'on' : ''}" data-act="trTeam" data-arg="${t.id}">${esc(t.ab)}</button>`).join('')}</div>
+  <div class="trbox"><div><b>You send:</b> ${list(sides.give, sides.giveP)}</div><div><b>You get:</b> ${list(sides.get, sides.getP)}</div>
+    <div class="muted small">After the trade: your payroll $${pay(me, sides.give, sides.get)}M of $${SALARY_CAP}M · roster ${me.players.length - sides.give.length + sides.get.length}/${ROSTER_MAX} · ${esc(them.ab)} payroll $${pay(them, sides.get, sides.give)}M</div>
+    ${any && prob ? `<p class="warn">${esc(prob)}</p>` : ''}${T.msg ? `<p class="trans ${T.ans}">${esc(T.msg)}</p>` : ''}
+    <div class="row">${btn('trPropose', 'Propose trade', undefined, 'go', !!prob)}${any ? btn('trClear', 'Clear', undefined, 'ghost') : ''}</div></div>
+  <div class="chips">${[['all', 'All']].concat(POS_LIST.map(x => [x, x])).map(([k, n]) => `<button class="${T.pos === k ? 'on' : ''}" data-act="trPos" data-arg="${k}">${n}</button>`).join('')}</div>
+  <div class="cols2"><div><h4>${teamChip(me)} You send</h4>${picks(me.id, T.giveP, 'gp')}<div class="scroll"><table>${head}<tbody>${rows(me, T.give, 'g')}</tbody></table></div></div>
+  <div><h4>${teamChip(them)} ${esc(them.city)} sends</h4>${picks(them.id, T.getP, 'rp')}<div class="scroll"><table>${head}<tbody>${rows(them, T.get, 'r')}</tbody></table></div></div></div>
+  <p class="muted small">If a trade leaves you without a starter at a position, a minimum-salary backup is signed to fill it.</p>${tradeLog()}`;
+};
+ACT.trTeam = a => { const T = trState(); T.team = +a; trClear(T); T.msg = ''; rerender(); };
+ACT.trPos = a => { trState().pos = a; rerender(); };
+ACT.trClear = () => { const T = trState(); trClear(T); T.msg = ''; rerender(); };
+ACT.trTog = a => {
+  const T = trState(), i = a.indexOf('|'), side = a.slice(0, i), v = a.slice(i + 1), key = { g: 'give', r: 'get', gp: 'giveP', rp: 'getP' }[side], val = side.length === 1 ? +v : v;
+  const arr = T[key], j = arr.indexOf(val); if (j >= 0) arr.splice(j, 1); else arr.push(val);
+  T.msg = ''; rerender();
+};
+ACT.trPropose = () => {
+  const T = trState(), offer = { team: T.team, give: T.give, get: T.get, giveP: T.giveP, getP: T.getP }, prob = tradeProblem(L, offer);
+  if (prob) { toast(prob); return; }
+  const them = teamById(L, T.team), r = evaluateTrade(L, offer);
+  if (r.answer === 'deal') { executeTrade(L, offer); trClear(T); saveLeague(L); T.ans = 'deal'; T.msg = 'Deal! ' + them.city + ' accepted. The players have joined their new teams.'; toast('Trade done with ' + them.city); }
+  else if (r.answer === 'close') { T.ans = 'close'; T.msg = 'Close. ' + them.city + ' wants a little more before they say yes.'; }
+  else { T.ans = 'no'; T.msg = 'Not interested. ' + them.city + ' thinks they would be giving up too much.'; }
+  rerender();
+};
+
 ACT.promote = a => { const t = userTeam(L), id = +a, p = pById(t, id), d = t.depth[p.pos], i = d.indexOf(id); if (i > 0) { d[i] = d[i - 1]; d[i - 1] = id; } saveLeague(L); rerender(); };
 ACT.release = a => { const t = userTeam(L), id = +a, p = pById(t, id); if (!p) return; if (ui.confirmCut !== id) { ui.confirmCut = id; toast('Tap Cut again to release ' + p.first + ' ' + p.last); return; } ui.confirmCut = null; t.players = t.players.filter(x => x.id !== id); fixDepth(t); if (L.offseason) L.offseason.fa.push(p); saveLeague(L); rerender(); };
 HUB.playbook = () => { const t = userTeam(L); return `<p class="muted">The defense guesses from these 8 plays. Swap in any of the 60 plays in the library.</p><div class="grid8">${t.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'pbEdit', 'fr')).join('')}</div><div class="row">${btn('pbEdit', 'Edit playbook', 'fr', 'go')}</div>`; };

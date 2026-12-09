@@ -26,6 +26,7 @@ function startSeason(L) {
   L.week = 0; L.phase = 'season'; L.stats = {}; L.standings = {};
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
   L.playoffs = null; L.offseason = null;
+  if (L.pickOwn) for (const k in L.pickOwn) if (+k.split(':')[0] < L.season) delete L.pickOwn[k]; // used picks
   for (const t of L.teams) { fixDepth(t); for (const p of t.players) if (!(p.yrs > 0)) { p.sal = salaryFor(p); p.yrs = contractYrs(p); } }
 }
 function teamById(L, id) { return L.teams.find(t => t.id === id); }
@@ -238,9 +239,13 @@ function cpuDraftPick(L, t) {
 function draftPlayer(L, t, idx) {
   const O = L.offseason, p = O.draft.splice(idx, 1)[0]; assignNumber(t, p); t.players.push(p);
   const rd = Math.floor(O.pick / O.order.length); p.sal = Math.max(1, Math.round(salaryFor(p) * 0.7)); p.yrs = rd === 0 ? 4 : 3; // rookie deal
-  O.picks.push({ n: O.pick + 1, team: t.ab, name: p.first + ' ' + p.last, pos: p.pos, ovr: ovr(p) }); O.pick++;
+  const orig = O.order[O.pick % O.order.length]; O.picks.push({ n: O.pick + 1, team: t.ab + (orig !== t.id ? ' (via ' + teamById(L, orig).ab + ')' : ''), name: p.first + ' ' + p.last, pos: p.pos, ovr: ovr(p) }); O.pick++;
 }
-function draftOnTheClock(L) { const O = L.offseason; if (O.pick >= O.order.length * O.rounds) return null; return teamById(L, O.order[O.pick % O.order.length]); }
+function draftOnTheClock(L) { // the team holding the pick: traded picks go to their new owner
+  const O = L.offseason; if (O.pick >= O.order.length * O.rounds) return null;
+  const orig = O.order[O.pick % O.order.length], rd = Math.floor(O.pick / O.order.length) + 1, own = L.pickOwn && L.pickOwn[L.season + ':' + rd + ':' + orig];
+  return teamById(L, own != null ? own : orig);
+}
 function runCpuDraftUntilUser(L) {
   let t;
   while ((t = draftOnTheClock(L)) && t.id !== L.user) draftPlayer(L, t, cpuDraftPick(L, t));
