@@ -229,6 +229,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <p>In franchise mode every player is signed for 1 to 5 seasons at a fixed salary, and your payroll must stay under the <b>$${SALARY_CAP}M</b> cap. Each off-season, players whose deals run out ask for a new one on the <b>Re-sign</b> screen: pay his asking price for as many years as he'll accept (veterans take shorter deals), or let him go to free agency. Other teams re-sign most of their starters and bid on the best free agents. Draft picks get cheap rookie deals. Cutting a player frees his salary. You can't start a new season over the cap.</p>
   <h3>Trades</h3>
   <p>The <b>Trades</b> tab lets you swap players, and in franchise mode next draft's picks in rounds 1 to 3, with any team. Pick a team, tap + next to what you'd send and what you want, then <b>Propose trade</b>. They answer <b>Deal</b>, <b>Close</b> (add a little more) or <b>Not interested</b>. Teams want a bit more value back than they give: they value high ratings, youth and potential, fair contracts and early picks, and one star is worth more to them than a handful of backups. Both teams must stay under the cap and you can't go over ${ROSTER_MAX} players. Trading is open through week ${TRADE_DEADLINE} and again in the off-season after the draft. Computer teams don't trade with each other.</p>
+  <h3>Awards and the Hall of Fame</h3>
+  <p>When the season ends the league names its MVP, Offensive and Defensive Player of the Year, Offensive and Defensive Rookie of the Year and an All-Pro team, and each player's card lists his honors. In franchise mode, a player who retires after a great career (stats in your league, awards and titles) goes into the <b>Hall of Fame</b>, which has its own tab.</p>
   <h3>Injuries</h3>
   <p>Hard hits and sacks can hurt a player. A minor injury and he's helped to the sideline and sits out the rest of the game, sometimes a week or two more. A serious one (3 to 6 weeks) and he's helped off between two teammates; a season-ending one and he's carted off. His backup starts until he's healthy, and the roster shows an <b>INJ</b> tag with the weeks left. Simulated games have injuries too, and everyone heals over the off-season. Turn injuries off in the pause menu.</p>
   <h3>Saving</h3>
@@ -280,11 +282,18 @@ ACT.pCard = a => {
   const f = cardPlayer(+a); if (!f) return; const [p, t] = f, S = (L.phase === 'offseason' ? L.lastStats : L.stats) || {};
   const head = t ? `style="--c1:${t.c1};--c2:${t.c2}"` : 'style="--c1:#2a2f3d;--c2:#fff"';
   openModal(`<div class="card narrow"><div class="cardhead" ${head}>${t ? `<img src="${helmetURL(t)}" alt="">` : ''}<div><b>#${p.num || '–'} ${fullName(p)}</b><span>${p.pos} · ${p.age} years old · ${t ? esc(t.ab) : 'unsigned'} · $${p.sal}M a year, ${yrsText(p)} · potential ${potGrade(p)}</span></div><span class="tovr">${ovr(p)}</span></div>
-  ${p.inj > 0 ? `<p class="warn small">Injured · ${injText(p.inj)}</p>` : ''}<div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
+  ${p.inj > 0 ? `<p class="warn small">Injured · ${injText(p.inj)}</p>` : ''}${honorsHtml(p)}<div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
   <div class="row">${btn('closeModal', 'Close', undefined, 'ghost')}</div></div>`);
 };
 const yrsText = p => p.yrs > 0 ? p.yrs + (p.yrs === 1 ? ' yr' : ' yrs') : 'expiring';
 const payCell = p => `$${p.sal}M · ${p.yrs > 0 ? p.yrs + 'y' : 'exp'}`;
+function honorsHtml(p) {
+  const A = p.aw || []; if (!A.length && !p.rings) return '';
+  const g = {}; for (const a of A) (g[a.k] || (g[a.k] = [])).push(a.y);
+  const parts = ['MVP', 'OPOY', 'DPOY', 'OROY', 'DROY', 'AP'].filter(k => g[k]).map(k => `${g[k].length > 1 ? g[k].length + '× ' : ''}${k === 'AP' ? 'All-Pro' : AWARD_NAMES[k]} (${g[k].join(', ')})`);
+  if (p.rings) parts.push(p.rings + (p.rings > 1 ? ' championships' : ' championship'));
+  return `<p class="honors small">🏆 ${parts.join(' · ')}</p>`;
+}
 const injTag = p => p.inj > 0 ? ` <span class="inj" title="Injured: ${injText(p.inj)}">INJ ${p.inj >= INJ_SEASON ? 'season' : p.inj + ' wk'}</span>` : '';
 const nameBtn = p => `<button class="linkbtn" data-act="pCard" data-arg="${p.id}">${fullName(p)}</button>${injTag(p)}`;
 function injuredHtml(t) {
@@ -397,7 +406,7 @@ function showHub() { show(hubScreen); }
 ACT.tab = a => { ui.hubTab = a; rerender(); };
 function hubScreen() {
   const t = userTeam(L), s = L.standings[t.id];
-  const tabs = [['home', 'Home'], ['standings', 'Standings'], ['leaders', 'League leaders'], ['roster', 'Rosters'], ['trade', 'Trades'], ['playbook', 'Playbook'], ['history', 'History'], ['save', 'Save']];
+  const tabs = [['home', 'Home'], ['standings', 'Standings'], ['leaders', 'League leaders'], ['roster', 'Rosters'], ['trade', 'Trades'], ['playbook', 'Playbook'], ['history', 'History'], ...(L.single ? [] : [['hof', 'Hall of Fame']]), ['save', 'Save']];
   return `<div class="page wide"><div class="hubhead" style="--c1:${t.c1};--c2:${t.c2}">
     <div><b>${esc(t.city + ' ' + t.name)}</b><span>${L.year} · ${L.single ? 'Single season' : 'Season ' + L.season + ' of ' + MAX_SEASONS} · ${s.w}-${s.l}${s.t ? '-' + s.t : ''} · OVR ${teamOvr(t)}</span></div>
     ${btn('home', 'Menu', undefined, 'ghost small')}</div>
@@ -424,7 +433,7 @@ HUB.home = () => {
   if (L.phase === 'awards') {
     const h = L.history[L.history.length - 1];
     return `<div class="next"><h3>${L.year} season complete</h3>
-      <div class="champ">Champions: <b>${esc(h.champName)}</b></div><p>MVP: <b>${esc(h.mvp)}</b></p>${bracketHtml()}
+      <div class="champ">Champions: <b>${esc(h.champName)}</b></div>${awardsHtml(h)}${bracketHtml()}
       <h3>Season leaders</h3><table><tbody>${LEADER_CATS.map(c => h.lead[c.k] ? `<tr><td class="l">${c.n}</td><td class="l">${esc(h.lead[c.k].name)} <small>${esc(h.lead[c.k].team)}</small></td><td>${h.lead[c.k].v}</td></tr>` : '').join('')}</tbody></table>
       <div class="row">${L.single ? btn('newSeason', 'Start a new season', undefined, 'go') + btn('home', 'Main menu', undefined, 'ghost') : L.season >= MAX_SEASONS ? btn('toDone', 'Finish career', undefined, 'go') : btn('startOff', 'Start the off-season', undefined, 'go')}</div></div>`;
   }
@@ -538,6 +547,23 @@ ACT.trPropose = () => {
 ACT.promote = a => { const t = userTeam(L), id = +a, p = pById(t, id), d = t.depth[p.pos], i = d.indexOf(id); if (i > 0) { d[i] = d[i - 1]; d[i - 1] = id; } saveLeague(L); rerender(); };
 ACT.release = a => { const t = userTeam(L), id = +a, p = pById(t, id); if (!p) return; if (ui.confirmCut !== id) { ui.confirmCut = id; toast('Tap Cut again to release ' + p.first + ' ' + p.last); return; } ui.confirmCut = null; t.players = t.players.filter(x => x.id !== id); fixDepth(t); if (L.offseason) L.offseason.fa.push(p); saveLeague(L); rerender(); };
 HUB.playbook = () => { const t = userTeam(L); return `<p class="muted">The defense guesses from these 8 plays. Swap in any of the 60 plays in the library.</p><div class="grid8">${t.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'pbEdit', 'fr')).join('')}</div><div class="row">${btn('pbEdit', 'Edit playbook', 'fr', 'go')}</div>`; };
+function awardsHtml(h) {
+  const A = h.awards; if (!A) return `<p>MVP: <b>${esc(h.mvp)}</b></p>`;
+  const who = x => `${x.pid != null ? `<button class="linkbtn" data-act="pCard" data-arg="${x.pid}">${esc(x.name)}</button>` : esc(x.name)} <small>${esc(x.team)} ${x.pos}</small>`;
+  const rows = ['MVP', 'OPOY', 'DPOY', 'OROY', 'DROY'].filter(k => A[k]).map(k => `<tr${A[k].team === userTeam(L).ab ? ' class="me"' : ''}><td class="l">${AWARD_NAMES[k]}</td><td class="l">${who(A[k])}</td></tr>`).join('');
+  const ap = (A.AP || []).map(x => `<span class="apc${x.team === userTeam(L).ab ? ' me' : ''}"><b>${x.pos}</b> ${who(x)}</span>`).join('');
+  return `<h3>Awards</h3><div class="scroll"><table><tbody>${rows}</tbody></table></div>${ap ? `<h3>All-Pro team</h3><div class="aplist">${ap}</div>` : ''}`;
+}
+HUB.hof = () => {
+  const H = (L.hof || []).slice().reverse();
+  const line = h => { const c = h.car || {}, bits = [];
+    if (c.py) bits.push(c.py.toLocaleString() + ' pass yds, ' + (c.ptd || 0) + ' TD'); if (c.ry) bits.push(c.ry.toLocaleString() + ' rush yds'); if (c.rcy) bits.push(c.rcy.toLocaleString() + ' rec yds');
+    if ((c.rtd || 0) + (c.rctd || 0) && !c.py) bits.push(((c.rtd || 0) + (c.rctd || 0)) + ' TD'); if (c.sk) bits.push(c.sk + ' sacks'); if (c.int) bits.push(c.int + ' INT'); if (c.tk && !c.sk && !c.int) bits.push(c.tk + ' tackles'); if (c.fgm) bits.push(c.fgm + ' FG');
+    return bits.slice(0, 3).join(' · '); };
+  const aw = h => { const n = {}; for (const a of h.aw || []) n[a.k] = (n[a.k] || 0) + 1; return ['MVP', 'OPOY', 'DPOY', 'OROY', 'DROY', 'AP'].filter(k => n[k]).map(k => (n[k] > 1 ? n[k] + '× ' : '') + (k === 'AP' ? 'All-Pro' : k)).concat(h.rings ? [h.rings + (h.rings > 1 ? ' titles' : ' title')] : []).join(', '); };
+  return `<p class="muted">Great careers end up here. When a player retires, his stats in this league, his awards and his titles are weighed, and the best go in. Season awards: MVP, Offensive and Defensive Player of the Year, the two Rookie of the Year awards and the All-Pro team.</p>
+  ${H.length ? `<div class="scroll"><table><thead><tr><th>Class</th><th class="l">Player</th><th>Pos</th><th>Seasons</th><th class="l">Career</th><th class="l">Honors</th></tr></thead><tbody>${H.map(h => `<tr${h.team === userTeam(L).ab ? ' class="me"' : ''}><td>${h.year}</td><td class="l"><b>${esc(h.name)}</b> <small>${esc(h.team)}</small></td><td>${h.pos}</td><td>${h.seasons}</td><td class="l small">${line(h)}</td><td class="l small">${aw(h)}</td></tr>`).join('')}</tbody></table></div>` : '<p>Nobody yet. The first players to retire after strong careers in your league will be the first class.</p>'}`;
+};
 HUB.history = () => {
   const c = L.career;
   return `<p>Career: <b>${c.w}-${c.l}${c.t ? '-' + c.t : ''}</b> · ${c.titles} championship${c.titles === 1 ? '' : 's'} · ${c.playoffs} playoff trip${c.playoffs === 1 ? '' : 's'}</p>
@@ -596,8 +622,9 @@ function offseasonHtml() {
   if (O.step === 'recap') {
     const mine = O.retired.filter(r => r.t === t.ab), others = O.retired.filter(r => r.t !== t.ab).sort((a, b) => ovr(b.p) - ovr(a.p)).slice(0, 8);
     return `<h3>Off-season · ${L.year + 1}</h3><p>Players got a year older. Young players developed and veterans slowed down.</p>
-    <h4>Retired from your team</h4><p>${mine.length ? mine.map(r => `${fullName(r.p)} (${r.p.pos}, ${r.p.age})`).join(', ') : 'Nobody.'}</p>
-    <h4>Notable retirements</h4><p>${others.length ? others.map(r => `${fullName(r.p)} (${esc(r.t)} ${r.p.pos})`).join(', ') : 'None.'}</p>
+    ${O.retired.some(r => r.hof) ? `<h4>Hall of Fame class of ${L.year + 1}</h4><p>${O.retired.filter(r => r.hof).map(r => `<b>${fullName(r.p)}</b> (${esc(r.t)} ${r.p.pos})`).join(', ')}</p>` : ''}
+    <h4>Retired from your team</h4><p>${mine.length ? mine.map(r => `${fullName(r.p)} (${r.p.pos}, ${r.p.age})${r.hof ? ' · Hall of Fame' : ''}`).join(', ') : 'Nobody.'}</p>
+    <h4>Notable retirements</h4><p>${others.length ? others.map(r => `${fullName(r.p)} (${esc(r.t)} ${r.p.pos})${r.hof ? ' · Hall of Fame' : ''}`).join(', ') : 'None.'}</p>
     <p>Your team is now <b>${teamOvr(t)} OVR</b> with ${t.players.length} players.</p>
     <div class="row">${(O.expiring || []).length ? btn('toResign', 'Re-sign your players', undefined, 'go') : btn('toDraft', 'Go to the draft', undefined, 'go')}</div>`;
   }

@@ -186,15 +186,55 @@ function leaders(L, key, n, statsObj) {
   return rows.slice(0, n || 10).map(r => { const [p, t] = findPlayer(L, r.pid); return { ...r, p, t }; }).filter(r => r.p);
 }
 function mvpScore(s) { return (s.py || 0) * 0.04 + (s.ptd || 0) * 4 - (s.pint || 0) * 3 + (s.ry || 0) * 0.1 + (s.rtd || 0) * 6 + (s.rcy || 0) * 0.1 + (s.rctd || 0) * 6 + (s.sk || 0) * 4 + (s.int || 0) * 5 + (s.tk || 0) * 0.4; }
+// ---- season awards and the Hall of Fame ----
+const AWARD_NAMES = { MVP: 'Most Valuable Player', OPOY: 'Offensive Player of the Year', DPOY: 'Defensive Player of the Year', OROY: 'Offensive Rookie of the Year', DROY: 'Defensive Rookie of the Year', AP: 'All-Pro' };
+const offScore = s => (s.py || 0) * 0.04 + (s.ptd || 0) * 4 - (s.pint || 0) * 3 + (s.ry || 0) * 0.1 + (s.rtd || 0) * 6 + (s.rcy || 0) * 0.1 + (s.rctd || 0) * 6;
+const defScore = s => (s.sk || 0) * 4 + (s.int || 0) * 5 + (s.tk || 0) * 0.5 + (s.dtd || 0) * 6;
+const OFF_POS = ['QB', 'RB', 'WR', 'TE', 'OL', 'K'];
+// All-Pro team: the best season at each spot (linemen, who have no stats, by rating among starters)
+const ALL_PRO = [['QB', 1], ['RB', 1], ['WR', 2], ['TE', 1], ['OL', 2], ['DL', 2], ['LB', 2], ['CB', 2], ['S', 2], ['K', 1]];
+function apScore(p, s) {
+  s = s || {}; const o = ovr(p) * 0.15;
+  switch (p.pos) {
+    case 'QB': return offScore(s) + o; case 'RB': return (s.ry || 0) * 0.1 + (s.rcy || 0) * 0.08 + ((s.rtd || 0) + (s.rctd || 0)) * 6 + o;
+    case 'WR': case 'TE': return (s.rcy || 0) * 0.1 + (s.rctd || 0) * 6 + (s.rec || 0) * 0.3 + o;
+    case 'OL': return (s.gp || 0) >= 10 ? ovr(p) : 0; case 'K': return (s.fgm || 0) * 3 - ((s.fga || 0) - (s.fgm || 0)) * 2 + o;
+    default: return defScore(s) + o;
+  }
+}
+const isRookie = (L, p) => p.rook === L.season || (L.season === 1 && p.age <= 22);
+function seasonAwards(L) {
+  const all = []; for (const t of L.teams) for (const p of t.players) { const s = L.stats[p.id]; if (s && (s.gp || 0) >= 6) all.push({ p, t, s }); }
+  const best = (list, f) => { let b = null, bv = -1e9; for (const x of list) { const v = f(x); if (v > bv) { bv = v; b = x; } } return bv > 0 ? b : null; };
+  const off = all.filter(x => OFF_POS.includes(x.p.pos) && x.p.pos !== 'K'), def = all.filter(x => !OFF_POS.includes(x.p.pos)), rook = x => isRookie(L, x.p);
+  const A = { MVP: best(all, x => mvpScore(x.s) + ovr(x.p) * 0.05), OPOY: best(off, x => offScore(x.s)), DPOY: best(def, x => defScore(x.s)),
+    OROY: best(off.filter(rook), x => offScore(x.s) + ovr(x.p) * 0.1), DROY: best(def.filter(rook), x => defScore(x.s) + ovr(x.p) * 0.1) };
+  const out = {}, tag = (x, k) => { (x.p.aw || (x.p.aw = [])).push({ s: L.season, y: L.year, k }); return { pid: x.p.id, name: x.p.first + ' ' + x.p.last, pos: x.p.pos, team: x.t.ab }; };
+  for (const k in A) if (A[k]) out[k] = tag(A[k], k);
+  out.AP = [];
+  for (const [pos, n] of ALL_PRO) all.filter(x => x.p.pos === pos).sort((a, b) => apScore(b.p, b.s) - apScore(a.p, a.s)).slice(0, n).forEach(x => { if (apScore(x.p, x.s) > 0) out.AP.push(tag(x, 'AP')); });
+  return out;
+}
+// a retiring player goes in if his career (in this league) adds up: stats by position plus awards and titles
+function hofScore(p) {
+  const c = p.car || {}, aw = k => (p.aw || []).filter(a => a.k === k).length;
+  let v = { QB: (c.py || 0) / 1000 * 1.1 + (c.ptd || 0) * 0.25, RB: (c.ry || 0) / 1000 * 3 + ((c.rtd || 0) + (c.rctd || 0)) * 0.35, WR: (c.rcy || 0) / 1000 * 2.6 + (c.rctd || 0) * 0.4, TE: (c.rcy || 0) / 1000 * 3.2 + (c.rctd || 0) * 0.5,
+    OL: (c.seasons || 0) * 0.6, DL: (c.sk || 0) * 0.35 + (c.tk || 0) * 0.02, LB: (c.sk || 0) * 0.3 + (c.tk || 0) * 0.03 + (c.int || 0) * 0.5, CB: (c.int || 0) * 0.8 + (c.tk || 0) * 0.02, S: (c.int || 0) * 0.7 + (c.tk || 0) * 0.025, K: (c.fgm || 0) * 0.12 }[p.pos] || 0;
+  v /= HOF_DIV[p.pos] || 1; // put every position on the same scale
+  return v + aw('MVP') * 6 + (aw('OPOY') + aw('DPOY')) * 4 + aw('AP') * 2.5 + (aw('OROY') + aw('DROY')) * 1 + (p.rings || 0) * 1;
+}
+const HOF_BAR = 23, HOF_DIV = { QB: 7.5, RB: 5.5, WR: 4.8, TE: 4.2, OL: 1, DL: 1.7, LB: 1.4, CB: 1.2, S: 1.25, K: 0.5 };
 function closeSeason(L) {
+  const awards = seasonAwards(L);
+  const champ = teamById(L, L.playoffs.champ); for (const p of champ.players) p.rings = (p.rings || 0) + 1;
   // awards
-  let mvp = null, best = -1; for (const pid in L.stats) { const v = mvpScore(L.stats[pid]); if (v > best) { best = v; mvp = +pid; } }
+  const mvp = awards.MVP ? awards.MVP.pid : null;
   const lead = {}; for (const c of LEADER_CATS) { const top = leaders(L, c.k, 1)[0]; if (top) lead[c.k] = { name: top.p.first + ' ' + top.p.last, team: top.t.ab, v: top.v }; }
   const [mp, mt] = findPlayer(L, mvp);
   const us = L.standings[L.user];
   L.history.push({ season: L.season, year: L.year, champ: teamById(L, L.playoffs.champ).ab, champName: teamById(L, L.playoffs.champ).city + ' ' + teamById(L, L.playoffs.champ).name,
     mvp: mp ? mp.first + ' ' + mp.last + ' (' + mt.ab + ' ' + mp.pos + ')' : '-', rec: us.w + '-' + us.l + (us.t ? '-' + us.t : ''), lead,
-    madePlayoffs: L.playoffs.seeds.includes(L.user) });
+    madePlayoffs: L.playoffs.seeds.includes(L.user), awards });
   // fold season stats into careers
   for (const pid in L.stats) { const [p] = findPlayer(L, +pid); if (!p) continue; for (const k of STAT_KEYS) if (L.stats[pid][k]) p.car[k] = (p.car[k] || 0) + L.stats[pid][k]; p.car.seasons = (p.car.seasons || 0) + 1; }
   L.lastStats = L.stats;
@@ -212,7 +252,8 @@ function beginOffseason(L) {
       if (p.pos !== 'K') p.spd = clamp(p.spd - (p.age > 29 ? rng.int(0, 2) : 0), 25, 99);
       p.yrs = (p.yrs || 1) - 1; // a season of the contract is used up
       const retire = (p.age >= 35 && rng() < 0.6) || (p.age >= 33 && rng() < 0.25) || (ovr(p) < 45 && p.age > 27 && rng() < 0.5);
-      if (retire) retired.push({ p, t: t.ab }); return !retire;
+      if (retire) { const r = { p, t: t.ab }; if (!L.single && hofScore(p) >= HOF_BAR) { r.hof = true; (L.hof || (L.hof = [])).push({ id: p.id, name: p.first + ' ' + p.last, pos: p.pos, team: t.ab, year: L.year + 1, seasons: (p.car && p.car.seasons) || 0, car: { ...p.car }, aw: (p.aw || []).slice(), rings: p.rings || 0, score: Math.round(hofScore(p)) }); } retired.push(r); }
+      return !retire;
     });
   }
   // draft class + free agent pool of 48
@@ -249,6 +290,7 @@ function cpuDraftPick(L, t) {
 function draftPlayer(L, t, idx) {
   const O = L.offseason, p = O.draft.splice(idx, 1)[0]; assignNumber(t, p); t.players.push(p);
   const rd = Math.floor(O.pick / O.order.length); p.sal = Math.max(1, Math.round(salaryFor(p) * 0.7)); p.yrs = rd === 0 ? 4 : 3; // rookie deal
+  p.rook = L.season + 1; // a rookie next season
   const orig = O.order[O.pick % O.order.length]; O.picks.push({ n: O.pick + 1, team: t.ab + (orig !== t.id ? ' (via ' + teamById(L, orig).ab + ')' : ''), name: p.first + ' ' + p.last, pos: p.pos, ovr: ovr(p) }); O.pick++;
 }
 function draftOnTheClock(L) { // the team holding the pick: traded picks go to their new owner
