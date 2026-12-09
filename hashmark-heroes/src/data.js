@@ -180,7 +180,7 @@ const ROUTES = {
   // four levels: screens (at or behind the line), short (4-8 yards), intermediate (15-20) and deep (25+).
   // waypoints are [downfield, toward-sideline] from where the receiver lines up; "cont" = keep running after the last point
   screen: { w: [[2.5, 4], [3, 6.5]], cont: 0 }, bubble: { w: [[-1.5, 2.5], [-1.5, 4.5]], cont: 0 },
-  hitch: { w: [[6, 0], [5, 0]], cont: 0 }, qout: { w: [[6, 0], [6, 9]], cont: 0 }, slant: { w: [[2, 0], [7, -5]], cont: 1 },
+  hitch: { w: [[6, 0], [5, 0]], cont: 0 }, qout: { w: [[6, 0], [6, 9]], cont: 0 }, slant: { w: [[2, 0], [7, -6]], cont: 0 },
   drag: { w: [[5, 0], [5.5, -18]], cont: 1 }, flat: { w: [[3, 4], [5, 13]], cont: 0 },
   in: { w: [[16, 0], [16, -11]], cont: 1 }, out: { w: [[17, 0], [17, 9]], cont: 0 }, curl: { w: [[18, 0], [16, -1]], cont: 0 },
   comeback: { w: [[19, 0], [17, 4]], cont: 0 }, corner: { w: [[14, 0], [21, 11]], cont: 0 },

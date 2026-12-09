@@ -820,7 +820,7 @@ class Game {
     for (const r of this.eligibles()) {
       if (r.route === ROUTES.block) continue;
       let open = 99; for (const d of this.actors) if (!d.off && d.down <= 0) open = Math.min(open, dist(d, r));
-      let s = Math.min(open, 6) + (r.x - P.los) * 0.05 + (P.play.primary === r.k ? 0.6 : 0) - (r.x < P.los && this.togo > 5 ? 1 : 0);
+      let s = Math.min(open, 6) + (r.x - P.los) * 0.025 + (P.play.primary === r.k ? 0.6 : 0) - (r.x < P.los && this.togo > 5 ? 1 : 0);
       if (r.rname === 'screen' || r.rname === 'bubble') s -= pressure < 3 || P.play.primary === r.k ? 0.3 : 2.4; // a screen is the outlet, or the called play
       if (!this.isHuman(qb.team) && this.vsHuman && this.D.read === 0) s += rng() * 3; // rookie: the CPU QB doesn't always find the open man
       r._open = open; if (s > bs) { bs = s; best = r; }
