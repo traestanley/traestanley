@@ -288,6 +288,9 @@ function cpuFreeAgency(L) {
 }
 function finishOffseason(L) {
   cpuFreeAgency(L);
+  { const t = teamById(L, L.user); // holes you left get filled with minimum-salary backups
+    for (const pos of POS_LIST) { let n = t.players.filter(p => p.pos === pos).length; while (n++ < ROSTER_TEMPLATE[pos]) { const q = makePlayer(pos, 50, rng.int(23, 30)); q.sal = 1; assignNumber(t, q); t.players.push(q); } }
+    fixDepth(t); }
   L.season++; L.year++;
   startSeason(L);
 }
