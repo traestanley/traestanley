@@ -3,7 +3,7 @@
 // view: 'side' (running toward an end zone), 'front' (running down the screen), 'back' (running up the screen)
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 // game pants: white, gray, team color or dark, with a stripe down the side and team socks
-let FIGX = { build: true, shade: true, swag: true }; // look add-ons: athletic build, cel shading, swagger gear
+let FIGX = { build: true, shade: true, swag: true, real: true }; // real = smooth, realistic players (figreal.js) // look add-ons: athletic build, cel shading, swagger gear
 // body types by position: 0 = standard (TE, LB), 1 = lean (RB, S, K), 2 = tall and skinny QB, 3 = big and tall (OL, DL), 4 = skinny (WR, CB)
 // h = height, w = width (front and back views), t = extra limb thickness, tw = torso width (side view)
 const FIG_BODIES = [{ h: 1, w: 1, t: 0, tw: 1 }, { h: 0.98, w: 0.9, t: -0.45, tw: 0.88 }, { h: 1.08, w: 0.88, t: -0.95, tw: 0.84 }, { h: 1.07, w: 1.17, t: 1.2, tw: 1.28 }, { h: 1.0, w: 0.86, t: -1.05, tw: 0.82 }];
@@ -23,12 +23,24 @@ const FIG = {}, FIG_RES = 3, FIG_W = 30, FIG_H = 31, FIG_FOOT = 29.5, RUN_FRAMES
 function figSprite(c1, c2, view, frame, carry, face, skin, gear, body) {
   skin = skin == null ? 3 : skin; gear = gear || 0;
   const away = c1[0] === '~'; // '~' + color = the white road uniform
-  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear + (FIGX.build ? 'B' : '') + (FIGX.shade ? 'S' : '') + (FIGX.swag ? 'W' : '') + 'b' + (FIG_BODY_ON ? body || 0 : 0); if (FIG[key]) return FIG[key];
+  const key = c1 + c2 + view + frame + (carry ? 'c' : '') + (face < 0 ? 'l' : 'r') + skin + PANT_STYLE + 'g' + gear + (FIGX.build ? 'B' : '') + (FIGX.shade ? 'S' : '') + (FIGX.swag ? 'W' : '') + (FIGX.real ? 'R' : '') + 'b' + (FIG_BODY_ON ? body || 0 : 0); if (FIG[key]) return FIG[key];
   const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3];
-  const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
-  const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
+  const real = FIGX.real, RES = real ? 5 : FIG_RES;
+  const cv = document.createElement('canvas'); cv.width = FIG_W * RES; cv.height = FIG_H * RES;
+  const g = cv.getContext('2d'); g.scale(RES, RES); g.lineCap = 'round'; g.lineJoin = 'round';
   FIG_BODY = FIG_BODIES[FIG_BODY_ON ? body || 0 : 0] || FIG_BODIES[0];
   g.translate(FIG_W / 2, FIG_FOOT); g.scale(view === 'side' ? 1 : FIG_BODY.w, FIG_BODY.h); if (face < 0 && view === 'side') g.scale(-1, 1);
+  const pal = figPal(c1, c2, skin, gear);
+  (real ? (view === 'side' ? figSideR : figFrontR) : view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
+  if (real) return (FIG[key] = cv); // realistic figures keep their smooth edges
+  // crisp edges: snap the alpha so the figure reads as clean 16-bit art
+  const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 100 ? 0 : 255;
+  g.putImageData(im, 0, 0);
+  return (FIG[key] = cv);
+}
+function figPal(c1, c2, skin, gear) {
+  skin = skin == null ? 3 : skin; gear = gear || 0; const away = c1[0] === '~';
   const pal = c1 === 'TRN' ? { jer: c2, jerD: mixHex(c2, 0.62), jerL: mixHex(c2, 0.3, 255), hel: '#2b1d14', helD: '#1c130d', helL: '#4a3426', pant: '#c9b68c', pantD: '#9c8a64', sock: '#eeeeee', sockD: '#bbbbbb', ol: '#121318', bare: true } // athletic trainer: team polo, khakis, no helmet
     : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : away ? (() => { const k = c1.slice(1), tr = hexLum(k) < 0.75 ? k : c2; // road: white jersey and pants, numbers and trim in the team color
@@ -36,19 +48,14 @@ function figSprite(c1, c2, view, frame, carry, face, skin, gear, body) {
         pant: '#f1f2f4', pantD: '#bfc3cb', stripe: tr, sock: tr, sockD: mixHex(tr, 0.62), ol: '#121318' }; })()
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
     ...pantsOf(c1, c2), ol: '#121318' };
-  pal.sk = FIG_SKIN; pal.skD = FIG_SKIN_D; pal.gear = gear;
+  const [FIG_SKIN, FIG_SKIN_D] = SKIN_TONES[skin] || SKIN_TONES[3]; pal.sk = FIG_SKIN; pal.skD = FIG_SKIN_D; pal.gear = gear;
   // gear: 0 = black gloves and cleats, 1 = white gloves and cleats, 2 = black arm sleeves and team gloves
   const acc = pal.hel || c2;
   pal.glove = gear === 1 ? '#f2f3f5' : gear === 2 ? acc : '#1b1c22'; pal.gloveD = gear === 1 ? '#c4c7cd' : gear === 2 ? mixHex(acc[0] === '#' ? acc : '#888888', 0.65) : '#101015';
   pal.fore = gear === 2 ? '#17181d' : null; pal.cleat = gear === 1 ? '#f2f3f5' : '#1b1c22'; pal.cleatD = gear === 1 ? '#c4c7cd' : '#121317';
   pal.cleatA = gear === 1 ? (c1 === 'TRN' || c1 === 'REF' ? '#555' : c1) : '#f2f3f5'; pal.sole = gear === 1 ? '#1b1c22' : '#e9eaee';
   if (pal.bare || pal.ref) { pal.glove = pal.sk; pal.gloveD = pal.skD; pal.fore = null; }
-  (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
-  // crisp edges: snap the alpha so the figure reads as clean 16-bit art
-  const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
-  for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 100 ? 0 : 255;
-  g.putImageData(im, 0, 0);
-  return (FIG[key] = cv);
+  return pal;
 }
 const D2R = Math.PI / 180;
 // an arm: short tight sleeve with a stripe, a bare bicep, forearm (or a compression sleeve), wrist tape and a glove
@@ -99,9 +106,9 @@ const FIG_POSES = {
 };
 // where the toe of the kicking (near) foot is in a fixed pose, in figure units from the feet (x forward, y down)
 function figToe(frame) {
-  const P = FIG_POSES[frame], TH = 3.4, SH = 3.5, fy = a => Math.cos(a[0] * D2R) * TH + Math.cos(a[1] * D2R) * SH;
-  const hip = P.hip ? [0, P.hip] : [0, -Math.max(fy(P.near), fy(P.far)) - 1.1];
-  const knee = figAt(hip, P.near[0], TH), ank = figAt(knee, P.near[1], SH), toe = figAt(ank, P.near[1] + 90, 2.4);
+  const P = FIG_POSES[frame], R = FIGX.real, TH = R ? FR.TH : 3.4, SH = R ? FR.SH : 3.5, fy = a => Math.cos(a[0] * D2R) * TH + Math.cos(a[1] * D2R) * SH;
+  const hip = P.hip ? [0, P.hip * (R ? 1.39 : 1)] : [0, -Math.max(fy(P.near), fy(P.far)) - (R ? FR.FOOT : 1.1)];
+  const knee = figAt(hip, P.near[0], TH), ank = figAt(knee, P.near[1], SH), toe = figAt(ank, P.near[1] + 90, R ? 2.8 : 2.4);
   return toe;
 }
 // side view, facing right. Angles in degrees: 0 = down, positive = toward the front.

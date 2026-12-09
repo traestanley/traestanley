@@ -67,6 +67,7 @@ function pupCanvas(pose, c1, c2, res, smooth) {
 // origin is the hip; angles follow POSES (0 = down, 90 = the way he faces). num = jersey number to print
 function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
   opt = opt || {};
+  if (FIGX.real) return drawPupR(g, pose, c1, c2, x, y, sc, rot, flip, num, opt);
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.translate(0, -1.9); g.lineCap = 'round'; g.lineJoin = 'round';
   const OL = '#0c0d12', ow = 1.0, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 7.6), neck = at(hip, ta, 8.7), hd = at(hip, ta, 11.1), low = at(hip, ta, 1.4);
