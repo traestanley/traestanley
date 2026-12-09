@@ -13,6 +13,16 @@ const POSES = {
   dive:      { lean: 0,   fa: [176, 182], ba: [168, 176],  fl: [-12, -25], bl: [12, -8] },
   fall:      { lean: 0,   fa: [140, 100], ba: [205, 232],  fl: [42, 28],   bl: [12, 0] },
   kick:      { lean: -16, fa: [-70, -58], ba: [80, 98],    fl: [112, 128], bl: [-6, -6] },
+  walk1:     { lean: 4,   fa: [-18, 8],   ba: [22, 38],    fl: [20, 8],    bl: [-16, -30] },
+  walk2:     { lean: 4,   fa: [22, 38],   ba: [-18, 8],    fl: [-16, -30], bl: [20, 8] },
+  // helping a hurt teammate off: one arm around his back, the other holding his wrist on the shoulder
+  helpN:     { lean: 6,   fa: [40, 120],  ba: [-118, -100], fl: [18, 6],   bl: [-14, -28] },
+  helpF:     { lean: 6,   fa: [118, 100], ba: [-40, -120], fl: [-14, -28], bl: [18, 6] },
+  // the hurt player: head down, an arm over each shoulder, the bad leg held off the ground
+  limp1:     { lean: 14,  fa: [94, 84],   ba: [-94, -84],  fl: [14, 4],    bl: [-20, -70] },
+  limp2:     { lean: 10,  fa: [90, 82],   ba: [-90, -82],  fl: [-4, -6],   bl: [6, -62] },
+  kneel:     { lean: 8,   fa: [40, 4],    ba: [12, 30],    fl: [92, 2],    bl: [-4, -92] },
+  sit:       { lean: -4,  fa: [62, 88],   ba: [56, 82],    fl: [92, 4],    bl: [88, 2] },
 };
 const SKIN = '#b07a4f', PANTS = '#ececec';
 const PUP = {};
@@ -55,7 +65,8 @@ function pupCanvas(pose, c1, c2, res, smooth) {
 }
 // big, crisp player for cut scenes and menus: drawn as vector shapes straight onto the screen (no upscaled bitmap)
 // origin is the hip; angles follow POSES (0 = down, 90 = the way he faces). num = jersey number to print
-function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
+function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
+  opt = opt || {};
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.lineCap = 'round'; g.lineJoin = 'round';
   const OL = '#111218', ow = 1.15, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 6.2), neck = at(hip, ta, 7.3), hd = at(hip, ta, 10.0), low = at(hip, ta, 1.4);
@@ -90,6 +101,13 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
   leg(P.fl, false);
   // helmet: shell, stripe, ear hole, facemask, and the face behind it
   line(sh, neck, 2.8, skinD);
+  if (opt.bare) { // helmet off: face, ear and short hair
+    g.save(); g.translate(hd[0], hd[1]); g.rotate(-P.lean * R);
+    dot([0.4, 0.3], 3.3 + ow / 2, OL); dot([0.4, 0.3], 3.3, skin);
+    g.fillStyle = '#1d1510'; g.beginPath(); g.arc(0.2, 0.1, 3.35, Math.PI * 0.82, Math.PI * 1.9); g.fill();
+    dot([-0.4, 0.9], 0.9, skinD); g.fillStyle = OL; g.fillRect(2.4, -0.1, 0.8, 0.7); g.fillRect(2.0, 2.0, 1.4, 0.45);
+    g.restore();
+  } else {
   dot(hd, 3.95 + ow / 2, OL); dot(hd, 3.95, c2);
   g.save(); g.translate(hd[0], hd[1]); g.rotate(-P.lean * R);
   g.fillStyle = skin; g.beginPath(); g.ellipse(2.6, 0.9, 1.5, 1.9, 0, 0, 7); g.fill(); // face
@@ -100,6 +118,7 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
   g.strokeStyle = OL; g.lineWidth = 1.5; g.beginPath(); g.moveTo(2.2, -0.9); g.lineTo(4.9, -0.9); g.moveTo(2.4, 1.0); g.lineTo(4.8, 1.2); g.moveTo(4.6, -1.4); g.lineTo(4.4, 2.6); g.stroke();
   g.strokeStyle = '#d2d6de'; g.lineWidth = 0.6; g.stroke();
   g.restore();
+  }
   const hand = arm(P.fa, false);
   if (P.ball) { // the football: tucked against the chest or held in the hand
     const b = P.ball === 'tuck' ? at(at(sh, P.fa[0], 4.6), P.fa[1], 1.2) : hand;
@@ -114,19 +133,20 @@ function shade(hex, k) {
   return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
 }
 const CUT_TEXT = { td: 'TOUCHDOWN!', pick: 'PICKED OFF!', pick6: 'PICK SIX!', sack: 'SACK!', safety: 'SAFETY!', fg: "IT'S GOOD!", block: 'BLOCKED!', big: 'BIG PLAY!' };
-const CUT_LEN = 2.3, CH = 270; let CW = 480; // the cut-scene box widens to fill wide phone screens
+const CUT_LEN = 2.3, CH = 270; let CW = 480;
+const cutLen = k => k === 'inj3' ? 3.9 : k === 'inj2' ? 3.4 : CUT_LEN; // the cut-scene box widens to fill wide phone screens
 // returns true while the scene is still playing
 Renderer.prototype.drawCut = function (cut, snap, t) {
-  if (t > CUT_LEN) return false;
+  if (t > cutLen(cut.k)) return false;
   this.g.fillStyle = '#000'; this.g.fillRect(0, HUD, VW, VH - HUD);
   const ck = (VH - HUD) / (CH - HUD); CW = Math.max(400, Math.round(VW / ck));
   this.g.save(); this.g.translate((VW - CW * ck) / 2, HUD + (VH - HUD - (CH - HUD) * ck) / 2 - HUD * ck); this.g.scale(ck, ck);
   try { return this.drawCutBox(cut, snap, t); } finally { this.g.restore(); }
 };
 Renderer.prototype.drawCutBox = function (cut, snap, t) {
-  const g = this.g, T = snap.tm[cut.tm], V = snap.tm[cut.vt], k = cut.k;
+  const g = this.g, T = snap.tm[cut.tm], V = snap.tm[cut.vt], k = cut.k, LEN = cutLen(k), hurt = k === 'inj2' || k === 'inj3';
   const ease = v => 1 - Math.pow(1 - clamp(v, 0, 1), 3);
-  const off = t < 0.18 ? (1 - ease(t / 0.18)) * CW : t > CUT_LEN - 0.16 ? -ease((t - (CUT_LEN - 0.16)) / 0.16) * CW : 0;
+  const off = t < 0.18 ? (1 - ease(t / 0.18)) * CW : t > LEN - 0.16 ? -ease((t - (LEN - 0.16)) / 0.16) * CW : 0;
   const y0 = 30, y1 = CH - 6, h = y1 - y0;
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, HUD, CW, CH - HUD);
   const impact = k === 'sack' || k === 'safety' || k === 'block' || k === 'pick';
@@ -134,13 +154,17 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
   g.save(); g.translate(Math.round(off + shake[0]), Math.round(shake[1]));
   g.beginPath(); g.rect(6, y0, CW - 12, h); g.clip();
   // slow push-in toward the action
-  const zoom = 1 + 0.07 * ease(t / CUT_LEN), cx = CW * 0.6, cy = y0 + h * 0.55;
+  const zoom = 1 + (hurt ? 0.03 : 0.07) * ease(t / LEN), cx = CW * 0.6, cy = y0 + h * 0.55;
   g.translate(cx, cy); g.scale(zoom, zoom); g.translate(-cx, -cy);
   // background: a bold burst in team colours (speed lines for a big run), kept simple so the players stand out
   const base = T.c1, dark = shade(T.c1, 0.42), fx = CW * 0.62, fy = y0 + h * 0.42;
   const bg = g.createRadialGradient(fx, fy, 10, fx, fy, CW * 0.7); bg.addColorStop(0, shade(T.c1, 0.8)); bg.addColorStop(1, dark);
   g.fillStyle = bg; g.fillRect(-40, y0 - 40, CW + 80, h + 80);
-  if (k === 'big') {
+  if (hurt) { // a quiet moment: dark stands, stadium lights, no burst
+    const sky = g.createLinearGradient(0, y0, 0, y1); sky.addColorStop(0, '#0b0f18'); sky.addColorStop(1, '#1c2433');
+    g.fillStyle = sky; g.fillRect(-40, y0 - 40, CW + 80, h + 80);
+    for (let i = 0; i < 4; i++) { const lx = 40 + i * (CW - 80) / 3; g.fillStyle = 'rgba(255,248,220,.9)'; g.fillRect(lx - 14, y0 + 10, 28, 6); g.fillStyle = 'rgba(255,248,220,.08)'; g.beginPath(); g.moveTo(lx - 14, y0 + 16); g.lineTo(lx - 70, y1); g.lineTo(lx + 70, y1); g.lineTo(lx + 14, y0 + 16); g.fill(); }
+  } else if (k === 'big') {
     g.fillStyle = 'rgba(255,255,255,.18)';
     for (let i = 0; i < 22; i++) { const yy = y0 + ((i * 37) % h), len = 60 + (i * 53) % 110, xx = CW - ((t * 1100 + i * 131) % (CW + len)); g.fillRect(Math.round(xx), yy, len, 3); }
   } else {
@@ -154,9 +178,9 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
   g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(-40, ground + 8, CW + 80, 3);
   if (k === 'td' || k === 'pick6') { g.fillStyle = shade(T.c1, 0.7); g.fillRect(-40, ground + 11, CW + 80, y1 - ground + 30); }
   // crowd and camera flashes for scores
-  if (k === 'td' || k === 'pick6' || k === 'fg') {
+  if (k === 'td' || k === 'pick6' || k === 'fg' || hurt) {
     for (let i = 0; i < 46; i++) { const xx = -10 + i * 12, bob = Math.sin(t * 9 + i) > 0.6 ? 3 : 0; g.fillStyle = 'rgba(10,12,18,.55)'; g.fillRect(xx, ground - 30 - bob, 9, 26); g.beginPath(); g.arc(xx + 4.5, ground - 33 - bob, 4.5, 0, 7); g.fill(); }
-    for (let i = 0; i < 6; i++) { const s = Math.floor(t * 14 + i * 7) % 40; if ((s * 7 + i) % 3 === 0) { g.fillStyle = '#fff'; const xx = 12 + s * 12, yy = ground - 44; g.fillRect(xx - 4, yy, 9, 1.5); g.fillRect(xx, yy - 4, 1.5, 9); } }
+    if (!hurt) for (let i = 0; i < 6; i++) { const s = Math.floor(t * 14 + i * 7) % 40; if ((s * 7 + i) % 3 === 0) { g.fillStyle = '#fff'; const xx = 12 + s * 12, yy = ground - 44; g.fillRect(xx - 4, yy, 9, 1.5); g.fillRect(xx, yy - 4, 1.5, 9); } }
   }
   const ball = (bx, by, s, ang) => { g.save(); g.translate(bx, by); g.rotate(ang || 0); g.scale(s, s); g.fillStyle = '#111'; g.beginPath(); g.ellipse(0, 0, 8, 5.2, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 6.6, 4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-2.5, -0.8, 5, 1.4); g.restore(); };
   const num = cut.num;
@@ -187,13 +211,32 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
   } else if (k === 'block') {
     drawPup(g, 'armsUp', T.c1, T.c2, CW * 0.55, hy, S4, 0, false, 0, true, num);
     if (t > 0.38) { const f = t - 0.38, bx = CW * 0.55 + 30 + f * 150, by = y0 + 60 - f * 40 + f * f * 130; this.starBurst(bx, by, 18, 10, '#fff', t); ball(bx, by, 1, f * 10); }
+  } else if (k === 'inj2') { // helped off: an arm over each teammate's shoulders, a slow walk toward the sideline
+    const step = Math.floor(t / 0.34) % 2, bx = CW * 0.3 + t * 34, bob = step ? 1.5 : 0;
+    drawPup(g, 'helpF', T.c1, T.c2, bx - 40, hy - 10, S4 * 0.94, 0, false, 0, true, null);
+    drawPup(g, step ? 'limp1' : 'limp2', T.c1, T.c2, bx, hy - 3 + bob, S4, 0, false, 0, true, num, { bare: true });
+    drawPup(g, 'helpN', T.c1, T.c2, bx + 40, hy + 6, S4 * 1.03, 0, false, 0, true, null);
+  } else if (k === 'inj3') { // carted off: both teams take a knee while the cart drives him away
+    const kn = [[0.12, V], [0.3, T], [0.7, V], [0.86, T]];
+    for (const [fx2, TT] of kn) drawPup(g, 'kneel', TT.c1, TT.c2, CW * fx2, ground - 12 - 4.7 * S4 * 0.72, S4 * 0.72, 0, fx2 > 0.5, 0, true, null);
+    const cx0 = -230 + (t / LEN) * (CW + 300), cy0 = ground - 14, spin = t * 8;
+    // flatbed with the player lying on it, cab up front
+    g.fillStyle = '#111'; g.fillRect(cx0 - 4, cy0 - 30, 200, 26);
+    g.fillStyle = '#f2f2f2'; g.fillRect(cx0, cy0 - 27, 192, 20); g.fillStyle = '#cfd3da'; g.fillRect(cx0, cy0 - 12, 192, 5);
+    g.fillStyle = '#d8232a'; g.fillRect(cx0 + 150, cy0 - 25, 6, 16); g.fillRect(cx0 + 145, cy0 - 20, 16, 6); // red cross on the side
+    drawPup(g, 'stand', T.c1, T.c2, cx0 + 70, cy0 - 36, S4 * 0.85, -Math.PI / 2, false, 0, true, num, { bare: true });
+    drawPup(g, 'sit', '#3a4150', '#dfe3ea', cx0 + 170, cy0 - 36, S4 * 0.85, 0, false, 0, true, null, { bare: true }); // the driver
+    g.fillStyle = '#111'; g.fillRect(cx0 + 140, cy0 - 92, 5, 66); g.fillRect(cx0 + 191, cy0 - 92, 5, 66); g.fillRect(cx0 + 132, cy0 - 98, 70, 9);
+    g.fillStyle = '#f2f2f2'; g.fillRect(cx0 + 134, cy0 - 96, 66, 5);
+    for (const wx of [cx0 + 30, cx0 + 165]) { g.fillStyle = '#111'; g.beginPath(); g.arc(wx, cy0, 14, 0, 7); g.fill(); g.fillStyle = '#555b66'; g.beginPath(); g.arc(wx, cy0, 7, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 3; i++) { const a = spin + i * 2.09; g.moveTo(wx, cy0); g.lineTo(wx + Math.cos(a) * 7, cy0 + Math.sin(a) * 7); } g.stroke(); }
   } else { // big play: breaking away, a defender diving and missing behind him
     const fr = Math.floor(t / 0.11) % 2;
     drawPup(g, 'dive', V.c1, V.c2, CW * 0.2 + ease(t / 0.8) * 40, hy + 30, S4 * 0.9, 1.35, false);
     drawPup(g, fr ? 'run1' : 'run2', T.c1, T.c2, CW * 0.55, hy + (fr ? 0 : -4), S4, 0, false, 0, true, num);
   }
   // comic burst with the call
-  const pop = t < 0.2 ? 0 : t < 0.38 ? 1.35 - 0.35 * ((t - 0.2) / 0.18) : 1;
+  const pop = hurt ? 0 : t < 0.2 ? 0 : t < 0.38 ? 1.35 - 0.35 * ((t - 0.2) / 0.18) : 1;
+  if (hurt && t > 0.3) { g.fillStyle = '#c62828'; g.fillRect(14, y0 + 12, 112, 18); g.font = '8px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('INJURY UPDATE', 22, y0 + 21.5); }
   if (pop > 0) {
     g.save(); g.translate(130, y0 + 58); g.rotate(-0.08); g.scale(pop, pop);
     this.starBurst(0, 0, 138, 60, '#ffe14d', t);

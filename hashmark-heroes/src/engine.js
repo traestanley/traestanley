@@ -27,6 +27,7 @@ class Game {
   constructor(o) {
     this.teams = o.teams; this.ctrl = o.ctrl; this.qlen = o.qlen || 150; this.diff = o.diff || 'pro';
     this.playoff = !!o.playoff; this.weather = o.weather || 'clear'; this.pens = !!o.penalties;
+    this.injOn = o.injuries !== false; this.league = !!o.league; this.out = new Set(); this.injList = []; this.helpOff = null;
     this.tos = [3, 3]; this.lastRunoff = 0; this.tmw = {}; this.flag = null; this.onEnd = o.onEnd || (() => {}); const play = o.sfx || (() => {});
     this.fx = []; this.fxId = 0;
     this.sfx = n => { this.fxId++; this.fx.push([this.fxId, n]); if (this.fx.length > 16) this.fx.shift(); play(n); };
@@ -95,6 +96,7 @@ class Game {
   update(dt) {
     if (this.phase === 'over') return;
     if (this.msg) { this.msg.time -= dt; if (this.msg.time <= 0 && this.phase !== 'dead') this.msg = null; }
+    if (this.helpOff) { if (this.phase === 'live' || this.phase === 'kick' || this.phase === 'over') this.helpOff = null; else this.stepHelpOff(dt); }
     if (this.phase === 'call') {
       this.callT += dt;
       const o = this.poss, d = 1 - o;
@@ -123,7 +125,7 @@ class Game {
     } else if (this.phase === 'dead') {
       this.deadT -= dt;
       if (this.cut && !this.cut.skip && this.cut.age > 1.3 && [0, 1].some(t => this.isHuman(t) && this.inputs[t].ap)) { this.cut.skip = true; this.deadT = Math.min(this.deadT, 0.9); }
-      if (this.cut) { const was = this.cut.age; this.cut.age += dt; if (was < 1 && this.cut.age >= 1 && !this.cut.skip) this.sfx('cut'); }
+      if (this.cut) { const was = this.cut.age; this.cut.age += dt; if (was < 1 && this.cut.age >= 1 && !this.cut.skip) this.sfx(this.cut.k === 'inj2' || this.cut.k === 'inj3' ? 'cheer' : 'cut'); }
       for (const a of this.actors) { a.vx *= 0.9; a.vy *= 0.9; a.x += a.vx * dt; a.y += a.vy * dt; }
       if (this.deadT <= 0) { this.msg = null; this.cut = null; this.afterDead(); }
     }
@@ -253,7 +255,7 @@ class Game {
     this.setupPlay(PLAYS[pb[0]], false, true);
   }
   setupPlay(play, match, preview) {
-    const o = this.poss, d = 1 - o, Lo = lineup(this.teams[o]), Ld = lineup(this.teams[d]);
+    const o = this.poss, d = 1 - o, Lo = lineup(this.teams[o], this.out), Ld = lineup(this.teams[d], this.out);
     const los = this.x, cy = clamp(this.ballY, CY - 7, CY + 7), F = FORMS[play.form];
     const A = [];
     const mk = (k, team, p, x, y) => {
@@ -600,6 +602,7 @@ class Game {
         // big hits (a diving tackle, a strip sack, a carrier fighting for yards) can knock the ball loose
         const pf = 0.011 + (a.dive > 0 ? 0.02 : 0) + Math.min(6, mashes) * 0.004 + (sackish ? 0.025 : 0) + Math.max(0, 75 - c.p.bsc) * 0.0005;
         if (offCar && !P.ret && !this.conv && rng() < pf) return this.fumble(c, a);
+        if (offCar && !P.ret) this.rollInjury(c, a, a.dive > 0 || sackish || mashes >= 3);
         c.down = 9; a.down = 9; a.dive = 0; c.cdive = false; // both end up on the turf
         if (sackish) { this.stat(a, 'sk', 1); return this.endPlay({ type: 'sack', spot: c.x, by: a }); }
         if (!offCar) return this.endPlay({ type: 'intend', spot: c.x });
@@ -992,6 +995,7 @@ class Game {
     this.sfx('whistle');
     if (r.type !== 'td' && r.type !== 'deftd' && (gain >= 15 || r.type === 'intend')) this.sfx('cheer');
     this.setMsg(text, sub, 1.7);
+    if (P.inj) this.applyInjury(P.inj);
     this.after = () => { const nn = next; this.applyRunoff(P); this.ballY = clamp(P.carrier.y, CY - 7, CY + 7); nn(); };
     this.cpuTimeout();
   }
@@ -1026,6 +1030,41 @@ class Game {
     if (r.type === 'td') { this.score[o] += 2; this.setMsg('Two-point try is GOOD!', '', 1.7); this.sfx('td'); }
     else { this.setMsg('Two-point try fails', '', 1.7); if (r.type === 'sack') this.sfx('sack'); }
     this.after = () => this.finishConv();
+  }
+  // ---------- injuries ----------
+  // a hard hit can hurt the ball carrier (or, less often, the tackler). Big hits and sacks are the riskiest
+  rollInjury(c, a, big) {
+    const P = this.play; if (!this.injOn || this.conv || P.preview || P.inj) return;
+    if (rng() >= (big ? 0.05 : 0.025)) return;
+    const v = rng() < 0.75 ? c : a; if (!v || !v.p || v.p.temp) return;
+    P.inj = { a: v, ...injuryRoll() };
+  }
+  applyInjury(I) {
+    const a = I.a, p = a.p; this.out.add(p.id);
+    this.stat(a, 'injS', I.sev); this.box[p.id].inj = I.weeks;
+    const who = (p.pos || a.k) + ' ' + p.last, how = this.league ? injText(I.weeks) : 'out for the game';
+    this.injList.push({ pid: p.id, team: a.team, name: (p.first ? p.first[0] + '. ' : '') + p.last, pos: p.pos || a.k, sev: I.sev, weeks: I.weeks });
+    if (this.msg) this.msg.s = who + ' is hurt · ' + how;
+    if (I.sev === 1) this.startHelpOff(a);
+    else { a.down = 99; this.cutScene(I.sev === 2 ? 'inj2' : 'inj3', a, (I.sev === 2 ? 'Helped off · ' : 'Carted off · ') + how); this.deadT = Math.max(this.deadT, I.sev === 3 ? 5.6 : 5.0); }
+  }
+  // minor injury: he stays down, a trainer and a teammate jog out and help him limp to the nearer sideline.
+  // They are drawn as extra figures, so the next play can be called while they walk off
+  startHelpOff(a) {
+    const side = a.y < CY ? -1 : 1, edge = side < 0 ? -2.5 : FW + 2.5, mate = this.actors.filter(x => x.team === a.team && x !== a).sort((u, v) => dist(u, a) - dist(v, a))[0];
+    a.hide = true; if (mate) mate.hide = true;
+    this.helpOff = { t: 0, team: a.team, side, x: a.x, y: a.y, num: a.p.num, face: a.face,
+      f: [{ x: a.x, y: a.y, kind: 0, anim: 0 }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0 }, { x: a.x + 2, y: edge, kind: 2, anim: 0 }] };
+    this.deadT = Math.max(this.deadT, 5.2);
+  }
+  stepHelpOff(dt) {
+    const H = this.helpOff; if (!H) return; H.t += dt;
+    const [inj, mate, tr] = H.f, walk = (f, tx, ty, sp) => { const dx = tx - f.x, dy = ty - f.y, m = Math.hypot(dx, dy); if (m < 0.05) return; const s = Math.min(m, sp * dt); f.x += dx / m * s; f.y += dy / m * s; f.anim += s * 0.9; };
+    if (H.t < 1.7) { walk(mate, inj.x - 0.9, inj.y - H.side * 0.2, 5); walk(tr, inj.x + 0.9, inj.y + H.side * 0.2, 6.5); inj.down = true; return; }
+    inj.down = false; // up on his feet, an arm over each of them, and a slow walk to the sideline
+    const sp = 3.2, ty = H.side < 0 ? -3.5 : FW + 3.5;
+    walk(inj, inj.x, ty, sp); mate.x = inj.x - 0.9; mate.y = inj.y - H.side * 0.15; tr.x = inj.x + 0.9; tr.y = inj.y + H.side * 0.15; mate.anim = tr.anim = inj.anim;
+    if (Math.abs(inj.y - ty) < 0.1 || H.t > 20) this.helpOff = null;
   }
   nearestTo(c, off) { let best = null, bd = 1e9; for (const a of this.actors) if (a.off === off) { const d = dist(a, c); if (d < bd) { bd = d; best = a; } } return best; }
   // big moments get a cut scene; it plays during the dead-ball time and can be skipped with A or a tap
@@ -1075,14 +1114,14 @@ class Game {
   // The kicking team is always `poss` while the ball is in the air and kicks toward x = 100.
   // When the return man gets the ball the field is mirrored and the return becomes a normal live play.
   stPlayers(t, n, score, used) {
-    const out = t.players.filter(p => p.pos !== 'QB' && p.pos !== 'K' && !used.has(p.id)).sort((a, b) => score(b) - score(a)).slice(0, n);
+    const out = t.players.filter(p => p.pos !== 'QB' && p.pos !== 'K' && !used.has(p.id) && !(p.inj > 0) && !this.out.has(p.id)).sort((a, b) => score(b) - score(a)).slice(0, n);
     for (const p of out) used.add(p.id);
     while (out.length < n) { const p = makePlayer('LB', 45, 30); p.first = 'Walk-on'; p.temp = true; p.num = 90 + out.length; out.push(p); }
     return out;
   }
   startKick(type, label) {
     this.lastRunoff = 0; this.flag = null;
-    const o = this.poss, d = 1 - o, To = this.teams[o], Td = this.teams[d], Lo = lineup(To), Ld = lineup(Td);
+    const o = this.poss, d = 1 - o, To = this.teams[o], Td = this.teams[d], Lo = lineup(To, this.out), Ld = lineup(Td, this.out);
     const uo = new Set([Lo.K[0].id, Lo.QB[0].id]), ud = new Set(), A = [];
     const mk = (k, team, p, x, y) => {
       const a = { k, team, off: team === o, p: this.adjP(p, team), x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [], tx: 0, ty: 0, mult: 1 };
@@ -1378,13 +1417,14 @@ class Game {
         let f = 0; if (P && P.carrier === a && this.ball.s === 0) f |= 1; if (a.down > 0) f |= 2; if (ctl[0] === a) f |= 4; if (ctl[1] === a) f |= 8;
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
           if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
-        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
+        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
         return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.pose ? POSE_CODES.indexOf(a.pose) : 0];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
       snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
       to: this.tos, toOK: [this.canTimeout(0), this.canTimeout(1)], flag: this.flag ? { x: r2(X(this.flag.x)), y: r2(Y(this.flag.y)) } : null,
+      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0]) } : null,
       conv: !!this.conv, brk: this.brk ? { q: this.brk.q, qs: this.brk.qs, stars: this.brk.stars, t: Math.round(this.brk.t * 10) / 10 } : null,
       km: this.phase === 'kick' && this.kick ? { ty: this.kick.type, st: this.kick.stage, pw: r2(this.kick.pwSet != null ? this.kick.pwSet : this.kick.pw), aim: r2(this.kick.aimSet != null ? this.kick.aimSet : this.kick.aim), set: this.kick.pwSet != null, aset: this.kick.aimSet != null, k: o, d: Math.round(117 - this.x), ons: this.kick.onside, fc: this.kick.fc, side: this.flipped() ? -this.kick.side : this.kick.side } : null,
       cut: this.phase === 'dead' && this.cut && !this.cut.skip && this.cut.age >= 1.0 ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub } : null,

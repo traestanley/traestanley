@@ -110,6 +110,26 @@ Object.assign(Renderer.prototype, {
     });
     this.field = this.fields[0];
   },
+  // a minor injury: the hurt player, a teammate and the trainer walk off together
+  drawHelpers(snap) {
+    const g = this.g, H = snap.hx, T = snap.tm[H.tm], K = SPK, FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
+    this.hxLast = this.hxLast || [];
+    const order = H.f.map((h, i) => i).sort((i, j) => H.f[i][1] - H.f[j][1]);
+    for (const i of order) {
+      const [x, y, kind, down, anim] = H.f[i], [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
+      const vx = x - lp[0], vy = y - lp[1], moving = Math.hypot(vx, vy) > 0.001;
+      const c1 = kind === 2 ? 'TRN' : T.c1, c2 = kind === 2 ? T.c1 : T.c2, face = vx < -0.001 ? -1 : 1;
+      g.save(); g.translate(px, py);
+      g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
+      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1), dx, dy, FW2, FH2); }
+      else {
+        const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
+        const limp = kind === 0 && moving ? Math.abs(Math.sin(anim * 1.4)) * 1.5 : 0; // he favours one leg
+        g.drawImage(figSprite(c1, c2, view, frame, false, face), Math.round(dx), Math.round(dy + limp), FW2, FH2);
+      }
+      g.restore();
+    }
+  },
   drawPlayer(a, snap, me, i) {
     const [px, py] = this.toScreen(a[0], a[1]);
     this.g.save(); this.g.translate(px, py);
@@ -117,6 +137,7 @@ Object.assign(Renderer.prototype, {
   },
   drawSprite(a, snap, me, i) {
     const g = this.g, [, , team, pc, f, num, face, anim] = a, T = snap.tm[team], K = SPK;
+    if (f & 16384) return; // hurt, or helping him off: drawn by drawHelpers instead
     this.lastAnim = this.lastAnim || [];
     const moving = this.lastAnim[i] !== undefined && Math.abs(this.lastAnim[i] - anim) > 0.001; this.lastAnim[i] = anim;
     this.moveT = this.moveT || []; if (moving) this.moveT[i] = 0.12; else this.moveT[i] = Math.max(0, (this.moveT[i] || 0) - 1 / 60);

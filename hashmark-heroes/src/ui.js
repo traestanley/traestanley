@@ -228,6 +228,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <p>In franchise mode every player is signed for 1 to 5 seasons at a fixed salary, and your payroll must stay under the <b>$${SALARY_CAP}M</b> cap. Each off-season, players whose deals run out ask for a new one on the <b>Re-sign</b> screen: pay his asking price for as many years as he'll accept (veterans take shorter deals), or let him go to free agency. Other teams re-sign most of their starters and bid on the best free agents. Draft picks get cheap rookie deals. Cutting a player frees his salary. You can't start a new season over the cap.</p>
   <h3>Trades</h3>
   <p>The <b>Trades</b> tab lets you swap players, and in franchise mode next draft's picks in rounds 1 to 3, with any team. Pick a team, tap + next to what you'd send and what you want, then <b>Propose trade</b>. They answer <b>Deal</b>, <b>Close</b> (add a little more) or <b>Not interested</b>. Teams want a bit more value back than they give: they value high ratings, youth and potential, fair contracts and early picks, and one star is worth more to them than a handful of backups. Both teams must stay under the cap and you can't go over ${ROSTER_MAX} players. Trading is open through week ${TRADE_DEADLINE} and again in the off-season after the draft. Computer teams don't trade with each other.</p>
+  <h3>Injuries</h3>
+  <p>Hard hits and sacks can hurt a player. A minor injury and he's helped to the sideline and sits out the rest of the game, sometimes a week or two more. A serious one (3 to 6 weeks) and he's helped off between two teammates; a season-ending one and he's carted off. His backup starts until he's healthy, and the roster shows an <b>INJ</b> tag with the weeks left. Simulated games have injuries too, and everyone heals over the off-season. Turn injuries off in the pause menu.</p>
   <h3>Saving</h3>
   <p>Your franchise and single season save after every game and every off-season step. When you play inside Claude while signed in, the save is kept in your Claude account, so you can pick it up in the Claude app, in a browser, or from an iPhone home-screen tile. Each person who opens the game gets their own private saves. A copy also stays on the device in case your account can't be reached.</p>
   <h3>Skipping games</h3>
@@ -277,12 +279,17 @@ ACT.pCard = a => {
   const f = cardPlayer(+a); if (!f) return; const [p, t] = f, S = (L.phase === 'offseason' ? L.lastStats : L.stats) || {};
   const head = t ? `style="--c1:${t.c1};--c2:${t.c2}"` : 'style="--c1:#2a2f3d;--c2:#fff"';
   openModal(`<div class="card narrow"><div class="cardhead" ${head}>${t ? `<img src="${helmetURL(t)}" alt="">` : ''}<div><b>#${p.num || '–'} ${fullName(p)}</b><span>${p.pos} · ${p.age} years old · ${t ? esc(t.ab) : 'unsigned'} · $${p.sal}M a year, ${yrsText(p)} · potential ${potGrade(p)}</span></div><span class="tovr">${ovr(p)}</span></div>
-  <div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
+  ${p.inj > 0 ? `<p class="warn small">Injured · ${injText(p.inj)}</p>` : ''}<div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
   <div class="row">${btn('closeModal', 'Close', undefined, 'ghost')}</div></div>`);
 };
 const yrsText = p => p.yrs > 0 ? p.yrs + (p.yrs === 1 ? ' yr' : ' yrs') : 'expiring';
 const payCell = p => `$${p.sal}M · ${p.yrs > 0 ? p.yrs + 'y' : 'exp'}`;
-const nameBtn = p => `<button class="linkbtn" data-act="pCard" data-arg="${p.id}">${fullName(p)}</button>`;
+const injTag = p => p.inj > 0 ? ` <span class="inj" title="Injured: ${injText(p.inj)}">INJ ${p.inj >= INJ_SEASON ? 'season' : p.inj + ' wk'}</span>` : '';
+const nameBtn = p => `<button class="linkbtn" data-act="pCard" data-arg="${p.id}">${fullName(p)}</button>${injTag(p)}`;
+function injuredHtml(t) {
+  const hurt = t.players.filter(p => p.inj > 0).sort((a, b) => b.inj - a.inj);
+  return hurt.length ? `<p class="small"><b>Injured:</b> ${hurt.map(p => `${p.pos} ${nameBtn(p).replace(injTag(p), '')} <span class="muted">(${injText(p.inj).replace('out ', '')})</span>`).join(', ')}. Backups start until they're healthy.</p>` : '';
+}
 function seg(act, opts, sel) { return `<div class="seg">${opts.map(([v, l]) => `<button class="${v == sel ? 'on' : ''}" data-act="${act}" data-arg="${v}">${l}</button>`).join('')}</div>`; }
 ACT.exhSetup = () => show(() => {
   const T = exhTeams();
@@ -305,7 +312,7 @@ ACT.exhPen = a => { exh.pens = +a; saveExh(); rerender(); };
 const rollWeather = w => w === 'random' ? (Math.random() < 0.6 ? 'clear' : Math.random() < 0.5 ? 'rain' : 'snow') : w;
 ACT.exhGo = () => {
   const T = exhTeams();
-  startMatch({ teams: [T[exh.me], T[exh.opp]], ctrl: ['human', 'cpu'], qlen: exh.qlen, diff: exh.diff, weather: rollWeather(exh.weather), penalties: !!exh.pens,
+  startMatch({ teams: [T[exh.me], T[exh.opp]], ctrl: ['human', 'cpu'], qlen: exh.qlen, diff: exh.diff, weather: rollWeather(exh.weather), penalties: !!exh.pens, injuries: !exh.injOff,
     onFinish: g => show(() => `<div class="page"><h2>Final</h2>${boxScoreHtml(g)}<div class="row">${btn('exhGo', 'Rematch', undefined, 'go')}${btn('exhSetup', 'Change teams', undefined, 'ghost')}${btn('home', 'Main menu', undefined, 'ghost')}</div></div>`) });
 };
 
@@ -404,13 +411,13 @@ HUB.home = () => {
     return `<div class="next"><h3>Week ${L.week + 1} of ${L.schedule.length}</h3>
       <div class="matchup">${teamChip(A)} <span>${esc(A.city)} (${L.standings[A.id].w}-${L.standings[A.id].l})</span> <i>at</i> ${teamChip(H)} <span>${esc(H.city)} (${L.standings[H.id].w}-${L.standings[H.id].l})</span></div>
       <div class="row">${btn('playWeek', 'Play game', undefined, 'go')}${btn('simWeek', 'Sim game', undefined, 'ghost')}</div>
-      ${simAheadHtml()}</div>
+      ${injuredHtml(userTeam(L))}${simAheadHtml()}</div>
       ${last ? `<h3>Last week</h3>${scoresHtml(last)}` : ''}${miniStandings()}`;
   }
   if (L.phase === 'playoffs') {
     const games = currentPlayoffGames(L), mine = games.find(g => (g.h === L.user || g.a === L.user) && g.hs === null);
     const rname = roundName(games.length);
-    return `<div class="next"><h3>Playoffs · ${rname}</h3>${bracketHtml()}
+    return `<div class="next"><h3>Playoffs · ${rname}</h3>${bracketHtml()}${mine ? injuredHtml(userTeam(L)) : ''}
       <div class="row">${mine ? btn('playWeek', 'Play ' + rname.toLowerCase().replace(/s$/, '') + ' game', undefined, 'go') + btn('simWeek', 'Sim game', undefined, 'ghost') : btn('simRound', 'Sim ' + rname.toLowerCase(), undefined, 'go')}${btn('simPO', 'Sim rest of the playoffs', undefined, 'ghost')}</div></div>`;
   }
   if (L.phase === 'awards') {
@@ -549,12 +556,13 @@ function userGameNow() { return L.phase === 'playoffs' ? currentPlayoffGames(L).
 ACT.playWeek = () => {
   const g = userGameNow(); if (!g) return; const playoff = L.phase === 'playoffs';
   const H = teamById(L, g.h), A = teamById(L, g.a);
-  startMatch({ teams: [H, A], ctrl: [g.h === L.user ? 'human' : 'cpu', g.a === L.user ? 'human' : 'cpu'], qlen: L.qlen, diff: L.diff, weather: franchiseWeather(), playoff, penalties: !!L.pens,
+  startMatch({ teams: [H, A], ctrl: [g.h === L.user ? 'human' : 'cpu', g.a === L.user ? 'human' : 'cpu'], qlen: L.qlen, diff: L.diff, weather: franchiseWeather(), playoff, penalties: !!L.pens, injuries: !L.injOff, league: true,
     onFinish: G => finishUserGame(g, G.score[0], G.score[1], G.box, playoff, G) });
 };
 ACT.simWeek = () => { const g = userGameNow(); if (!g) return; const playoff = L.phase === 'playoffs'; const r = simGame(L, teamById(L, g.h), teamById(L, g.a), playoff); finishUserGame(g, r.hs, r.as, r.box, playoff, null); };
 function finishUserGame(g, hs, as, box, playoff, G) {
   recordGame(L, g, hs, as, box, playoff);
+  const newInj = userTeam(L).players.filter(p => box[p.id] && box[p.id].inj > 0 && p.inj > 0);
   let wk;
   if (playoff) { wk = currentPlayoffGames(L); simOtherGames(L, wk, true); advancePlayoffs(L); }
   else { wk = L.schedule[L.week]; simOtherGames(L, wk, false); finishWeek(L); }
@@ -562,6 +570,7 @@ function finishUserGame(g, hs, as, box, playoff, G) {
   const won = (g.h === L.user ? hs > as : as > hs);
   show(() => `<div class="page"><h2>${won ? 'Victory' : hs === as ? 'Tie game' : 'Defeat'}</h2>
     ${G ? boxScoreHtml(G) : `<div class="final">${[teamById(L, g.h), teamById(L, g.a)].map((t, i) => `<div style="--c1:${t.c1};--c2:${t.c2}"><b>${esc(t.ab)}</b><span>${i ? as : hs}</span></div>`).join('')}</div><p class="muted">Simulated. Box score is in League leaders and Rosters.</p>`}
+    ${newInj.length ? `<p class="warn small">Injured in this game: ${newInj.map(p => `${p.pos} ${esc(fullName(p))} (${injText(p.inj)})`).join(', ')}</p>` : ''}
     <h3>Around the league</h3>${scoresHtml(wk)}
     <div class="row">${btn('contLeague', 'Continue', undefined, 'go')}</div></div>`);
 }
@@ -697,7 +706,7 @@ ACT.hostStart = () => {
   let fi = lb.friendTeam ?? (ui.wifiTeam + 1) % TEAM_DEFS.length; if (fi === ui.wifiTeam) fi = (fi + 1) % TEAM_DEFS.length;
   const friend = JSON.parse(JSON.stringify(T[fi])); if (Array.isArray(lb.pb) && lb.pb.length === 8 && lb.pb.every(x => PLAYS[x])) friend.pb = lb.pb;
   net.send({ t: 'start' });
-  startMatch({ teams: [me, friend], ctrl: ['human', 'remote'], qlen: exh.qlen, diff: 'pro', weather: 'clear', net: true, penalties: !!exh.pens,
+  startMatch({ teams: [me, friend], ctrl: ['human', 'remote'], qlen: exh.qlen, diff: 'pro', weather: 'clear', net: true, penalties: !!exh.pens, injuries: !exh.injOff,
     onFinish: g => { const html = boxScoreHtml(g); net && net.send({ t: 'end', html }); show(() => `<div class="page"><h2>Final</h2>${html}<div class="row">${btn('host', 'Host again', undefined, 'go')}${btn('home', 'Main menu', undefined, 'ghost')}</div></div>`); } });
 };
 ACT.join = () => {
@@ -730,7 +739,7 @@ function enterStage() {
 }
 function startMatch(o) {
   matchOpts = o; endHandled = false; endTimer = 0;
-  game = new Game({ teams: o.teams, ctrl: o.ctrl, qlen: o.qlen, diff: o.diff, playoff: o.playoff, sfx: n => Sound.play(n), weather: o.weather, penalties: o.penalties });
+  game = new Game({ teams: o.teams, ctrl: o.ctrl, qlen: o.qlen, diff: o.diff, playoff: o.playoff, sfx: n => Sound.play(n), weather: o.weather, penalties: o.penalties, injuries: o.injuries, league: o.league });
   myIdx = o.ctrl.indexOf('human'); R.weather = o.weather || 'clear'; R.fieldKey = null;
   enterStage(); startLoop();
 }
@@ -921,11 +930,13 @@ ACT.pause = () => {
     ${btn('music', 'Music: ' + (Sound.musicOn ? 'on' : 'off'), undefined, 'ghost')}
     ${btn('openToggle', 'Open-receiver colors: ' + (R.showOpen === false ? 'off' : 'on'), undefined, 'ghost')}
     ${!mp && game ? btn('penToggle', 'Penalties: ' + (game.pens ? 'on' : 'off'), undefined, 'ghost') : ''}
+    ${!mp && game ? btn('injToggle', 'Injuries: ' + (game.injOn ? 'on' : 'off'), undefined, 'ghost') : ''}
     ${btn('quitMatch', mp ? 'Leave game' : matchOpts && matchOpts.onFinish && L && game && game.teams.includes(userTeam(L)) ? 'Quit (game will not count)' : 'Quit to menu', undefined, 'danger')}</div>`;
 };
 $('#pauseBtn').addEventListener('click', e => { e.stopPropagation(); ACT.pause(); });
 $('#toBtn').addEventListener('click', e => { e.stopPropagation(); callTimeout(); });
 ACT.penToggle = () => { if (!game) return; game.pens = !game.pens; if (matchOpts && matchOpts.penalties !== undefined) matchOpts.penalties = game.pens; if (L && game.teams.includes(userTeam(L))) { L.pens = game.pens ? 1 : 0; saveLeague(L); } else { exh.pens = game.pens ? 1 : 0; saveExh(); } ACT.pause(); };
+ACT.injToggle = () => { if (!game) return; game.injOn = !game.injOn; if (matchOpts) matchOpts.injuries = game.injOn; if (L && game.teams.includes(userTeam(L))) { L.injOff = game.injOn ? 0 : 1; saveLeague(L); } else { exh.injOff = game.injOn ? 0 : 1; saveExh(); } ACT.pause(); };
 ACT.openToggle = () => { R.showOpen = R.showOpen === false; try { localStorage.setItem('hh_open', R.showOpen ? '1' : '0'); } catch (e) {} ACT.pause(); };
 try { if (localStorage.getItem('hh_open') === '0') R.showOpen = false; } catch (e) {}
 ACT.resume = () => { paused = false; $('#pause').hidden = true; };

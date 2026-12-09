@@ -46,7 +46,7 @@ ul,ol{padding-left:1.3em}li{margin:.3em 0}
 .row.sticky{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 10px;margin:0}
 .trbox{background:var(--bg2);border:2px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;display:grid;gap:6px}.trbox p{margin:0}.trans.deal{color:#8fe39a;font-weight:700}.trans.close{color:var(--y);font-weight:700}.trans.no{color:#ff9a7a;font-weight:700}
 .cloudnote{margin:14px auto 0;max-width:420px;text-align:center;font-size:13px;opacity:.85;min-height:1em}.cloudnote.on{color:#8fe39a}.cloudnote.error{color:#ffb35c;opacity:1}
-.warn{color:#ff8a7a}.nowrap{white-space:nowrap}td select{font:inherit;font-size:14px;padding:4px 6px;border-radius:8px;background:#1b2233;color:#fff;border:1px solid #3a4560}
+.warn{color:#ff8a7a}.inj{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#c62828;color:#fff;font-size:11px;font-weight:700;vertical-align:middle;white-space:nowrap}.nowrap{white-space:nowrap}td select{font:inherit;font-size:14px;padding:4px 6px;border-radius:8px;background:#1b2233;color:#fff;border:1px solid #3a4560}
 .row.simahead{margin-top:4px;gap:8px}.simahead select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;background:#1b2233;color:#fff;border:1px solid #3a4560}
 .teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
 .team{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;align-items:center;gap:8px;text-align:left;padding:8px 10px 8px 6px;border-radius:12px;border:2px solid #000;color:var(--c2);cursor:pointer;min-height:62px;box-shadow:inset 0 1px 0 #fff4,0 3px 0 #000,0 5px 10px #0005;overflow:hidden;
@@ -292,13 +292,15 @@ function fillRoster(t, q) {
 }
 function pById(t, id) { return t.players.find(p => p.id === id); }
 // Starting lineup with fallbacks so a thin roster can still take the field
-function lineup(t) {
+// `hurt`: players hurt earlier in this game. Injured players (p.inj weeks) are skipped too.
+function lineup(t, hurt) {
   fixDepth(t);
   const used = new Set(), L = {};
   const take = (pos, n, fallback) => {
     const out = [];
-    for (const id of t.depth[pos]) { if (out.length >= n) break; if (!used.has(id)) { out.push(pById(t, id)); used.add(id); } }
-    for (const fp of fallback) for (const id of (t.depth[fp] || [])) { if (out.length >= n) break; if (!used.has(id)) { out.push(pById(t, id)); used.add(id); } }
+    const ok = id => { if (used.has(id)) return false; const p = pById(t, id); return p && !(p.inj > 0) && !(hurt && hurt.has(id)); };
+    for (const id of t.depth[pos]) { if (out.length >= n) break; if (ok(id)) { out.push(pById(t, id)); used.add(id); } }
+    for (const fp of fallback) for (const id of (t.depth[fp] || [])) { if (out.length >= n) break; if (ok(id)) { out.push(pById(t, id)); used.add(id); } }
     while (out.length < n) { const p = makePlayer(pos, 45, 30); p.first = 'Walk-on'; p.temp = true; out.push(p); }
     return out;
   };
@@ -307,6 +309,15 @@ function lineup(t) {
   L.S = take('S', 2, ['CB', 'LB']); L.K = take('K', 1, ['QB', 'WR']);
   return L;
 }
+// injuries: 1 = minor (helped off, out the game or a week or two), 2 = serious (3-6 weeks), 3 = out for the season (99)
+const INJ_SEASON = 99;
+function injuryRoll() {
+  const x = rng();
+  if (x < 0.6) return { sev: 1, weeks: rng.pick([0, 0, 1, 1, 2]) };
+  if (x < 0.93) return { sev: 2, weeks: rng.int(3, 6) };
+  return { sev: 3, weeks: INJ_SEASON };
+}
+const injText = w => w >= INJ_SEASON ? 'out for the season' : w > 0 ? 'out ' + w + (w === 1 ? ' week' : ' weeks') : 'out for the game';
 function teamRatings(t) {
   const L = lineup(t);
   const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -407,6 +418,7 @@ class Game {
   constructor(o) {
     this.teams = o.teams; this.ctrl = o.ctrl; this.qlen = o.qlen || 150; this.diff = o.diff || 'pro';
     this.playoff = !!o.playoff; this.weather = o.weather || 'clear'; this.pens = !!o.penalties;
+    this.injOn = o.injuries !== false; this.league = !!o.league; this.out = new Set(); this.injList = []; this.helpOff = null;
     this.tos = [3, 3]; this.lastRunoff = 0; this.tmw = {}; this.flag = null; this.onEnd = o.onEnd || (() => {}); const play = o.sfx || (() => {});
     this.fx = []; this.fxId = 0;
     this.sfx = n => { this.fxId++; this.fx.push([this.fxId, n]); if (this.fx.length > 16) this.fx.shift(); play(n); };
@@ -475,6 +487,7 @@ class Game {
   update(dt) {
     if (this.phase === 'over') return;
     if (this.msg) { this.msg.time -= dt; if (this.msg.time <= 0 && this.phase !== 'dead') this.msg = null; }
+    if (this.helpOff) { if (this.phase === 'live' || this.phase === 'kick' || this.phase === 'over') this.helpOff = null; else this.stepHelpOff(dt); }
     if (this.phase === 'call') {
       this.callT += dt;
       const o = this.poss, d = 1 - o;
@@ -503,7 +516,7 @@ class Game {
     } else if (this.phase === 'dead') {
       this.deadT -= dt;
       if (this.cut && !this.cut.skip && this.cut.age > 1.3 && [0, 1].some(t => this.isHuman(t) && this.inputs[t].ap)) { this.cut.skip = true; this.deadT = Math.min(this.deadT, 0.9); }
-      if (this.cut) { const was = this.cut.age; this.cut.age += dt; if (was < 1 && this.cut.age >= 1 && !this.cut.skip) this.sfx('cut'); }
+      if (this.cut) { const was = this.cut.age; this.cut.age += dt; if (was < 1 && this.cut.age >= 1 && !this.cut.skip) this.sfx(this.cut.k === 'inj2' || this.cut.k === 'inj3' ? 'cheer' : 'cut'); }
       for (const a of this.actors) { a.vx *= 0.9; a.vy *= 0.9; a.x += a.vx * dt; a.y += a.vy * dt; }
       if (this.deadT <= 0) { this.msg = null; this.cut = null; this.afterDead(); }
     }
@@ -633,7 +646,7 @@ class Game {
     this.setupPlay(PLAYS[pb[0]], false, true);
   }
   setupPlay(play, match, preview) {
-    const o = this.poss, d = 1 - o, Lo = lineup(this.teams[o]), Ld = lineup(this.teams[d]);
+    const o = this.poss, d = 1 - o, Lo = lineup(this.teams[o], this.out), Ld = lineup(this.teams[d], this.out);
     const los = this.x, cy = clamp(this.ballY, CY - 7, CY + 7), F = FORMS[play.form];
     const A = [];
     const mk = (k, team, p, x, y) => {
@@ -980,6 +993,7 @@ class Game {
         // big hits (a diving tackle, a strip sack, a carrier fighting for yards) can knock the ball loose
         const pf = 0.011 + (a.dive > 0 ? 0.02 : 0) + Math.min(6, mashes) * 0.004 + (sackish ? 0.025 : 0) + Math.max(0, 75 - c.p.bsc) * 0.0005;
         if (offCar && !P.ret && !this.conv && rng() < pf) return this.fumble(c, a);
+        if (offCar && !P.ret) this.rollInjury(c, a, a.dive > 0 || sackish || mashes >= 3);
         c.down = 9; a.down = 9; a.dive = 0; c.cdive = false; // both end up on the turf
         if (sackish) { this.stat(a, 'sk', 1); return this.endPlay({ type: 'sack', spot: c.x, by: a }); }
         if (!offCar) return this.endPlay({ type: 'intend', spot: c.x });
@@ -1372,6 +1386,7 @@ class Game {
     this.sfx('whistle');
     if (r.type !== 'td' && r.type !== 'deftd' && (gain >= 15 || r.type === 'intend')) this.sfx('cheer');
     this.setMsg(text, sub, 1.7);
+    if (P.inj) this.applyInjury(P.inj);
     this.after = () => { const nn = next; this.applyRunoff(P); this.ballY = clamp(P.carrier.y, CY - 7, CY + 7); nn(); };
     this.cpuTimeout();
   }
@@ -1406,6 +1421,41 @@ class Game {
     if (r.type === 'td') { this.score[o] += 2; this.setMsg('Two-point try is GOOD!', '', 1.7); this.sfx('td'); }
     else { this.setMsg('Two-point try fails', '', 1.7); if (r.type === 'sack') this.sfx('sack'); }
     this.after = () => this.finishConv();
+  }
+  // ---------- injuries ----------
+  // a hard hit can hurt the ball carrier (or, less often, the tackler). Big hits and sacks are the riskiest
+  rollInjury(c, a, big) {
+    const P = this.play; if (!this.injOn || this.conv || P.preview || P.inj) return;
+    if (rng() >= (big ? 0.05 : 0.025)) return;
+    const v = rng() < 0.75 ? c : a; if (!v || !v.p || v.p.temp) return;
+    P.inj = { a: v, ...injuryRoll() };
+  }
+  applyInjury(I) {
+    const a = I.a, p = a.p; this.out.add(p.id);
+    this.stat(a, 'injS', I.sev); this.box[p.id].inj = I.weeks;
+    const who = (p.pos || a.k) + ' ' + p.last, how = this.league ? injText(I.weeks) : 'out for the game';
+    this.injList.push({ pid: p.id, team: a.team, name: (p.first ? p.first[0] + '. ' : '') + p.last, pos: p.pos || a.k, sev: I.sev, weeks: I.weeks });
+    if (this.msg) this.msg.s = who + ' is hurt · ' + how;
+    if (I.sev === 1) this.startHelpOff(a);
+    else { a.down = 99; this.cutScene(I.sev === 2 ? 'inj2' : 'inj3', a, (I.sev === 2 ? 'Helped off · ' : 'Carted off · ') + how); this.deadT = Math.max(this.deadT, I.sev === 3 ? 5.6 : 5.0); }
+  }
+  // minor injury: he stays down, a trainer and a teammate jog out and help him limp to the nearer sideline.
+  // They are drawn as extra figures, so the next play can be called while they walk off
+  startHelpOff(a) {
+    const side = a.y < CY ? -1 : 1, edge = side < 0 ? -2.5 : FW + 2.5, mate = this.actors.filter(x => x.team === a.team && x !== a).sort((u, v) => dist(u, a) - dist(v, a))[0];
+    a.hide = true; if (mate) mate.hide = true;
+    this.helpOff = { t: 0, team: a.team, side, x: a.x, y: a.y, num: a.p.num, face: a.face,
+      f: [{ x: a.x, y: a.y, kind: 0, anim: 0 }, { x: mate ? mate.x : a.x - 3, y: mate ? mate.y : a.y, kind: 1, anim: 0, num: mate ? mate.p.num : 0 }, { x: a.x + 2, y: edge, kind: 2, anim: 0 }] };
+    this.deadT = Math.max(this.deadT, 5.2);
+  }
+  stepHelpOff(dt) {
+    const H = this.helpOff; if (!H) return; H.t += dt;
+    const [inj, mate, tr] = H.f, walk = (f, tx, ty, sp) => { const dx = tx - f.x, dy = ty - f.y, m = Math.hypot(dx, dy); if (m < 0.05) return; const s = Math.min(m, sp * dt); f.x += dx / m * s; f.y += dy / m * s; f.anim += s * 0.9; };
+    if (H.t < 1.7) { walk(mate, inj.x - 0.9, inj.y - H.side * 0.2, 5); walk(tr, inj.x + 0.9, inj.y + H.side * 0.2, 6.5); inj.down = true; return; }
+    inj.down = false; // up on his feet, an arm over each of them, and a slow walk to the sideline
+    const sp = 3.2, ty = H.side < 0 ? -3.5 : FW + 3.5;
+    walk(inj, inj.x, ty, sp); mate.x = inj.x - 0.9; mate.y = inj.y - H.side * 0.15; tr.x = inj.x + 0.9; tr.y = inj.y + H.side * 0.15; mate.anim = tr.anim = inj.anim;
+    if (Math.abs(inj.y - ty) < 0.1 || H.t > 20) this.helpOff = null;
   }
   nearestTo(c, off) { let best = null, bd = 1e9; for (const a of this.actors) if (a.off === off) { const d = dist(a, c); if (d < bd) { bd = d; best = a; } } return best; }
   // big moments get a cut scene; it plays during the dead-ball time and can be skipped with A or a tap
@@ -1455,14 +1505,14 @@ class Game {
   // The kicking team is always `poss` while the ball is in the air and kicks toward x = 100.
   // When the return man gets the ball the field is mirrored and the return becomes a normal live play.
   stPlayers(t, n, score, used) {
-    const out = t.players.filter(p => p.pos !== 'QB' && p.pos !== 'K' && !used.has(p.id)).sort((a, b) => score(b) - score(a)).slice(0, n);
+    const out = t.players.filter(p => p.pos !== 'QB' && p.pos !== 'K' && !used.has(p.id) && !(p.inj > 0) && !this.out.has(p.id)).sort((a, b) => score(b) - score(a)).slice(0, n);
     for (const p of out) used.add(p.id);
     while (out.length < n) { const p = makePlayer('LB', 45, 30); p.first = 'Walk-on'; p.temp = true; p.num = 90 + out.length; out.push(p); }
     return out;
   }
   startKick(type, label) {
     this.lastRunoff = 0; this.flag = null;
-    const o = this.poss, d = 1 - o, To = this.teams[o], Td = this.teams[d], Lo = lineup(To), Ld = lineup(Td);
+    const o = this.poss, d = 1 - o, To = this.teams[o], Td = this.teams[d], Lo = lineup(To, this.out), Ld = lineup(Td, this.out);
     const uo = new Set([Lo.K[0].id, Lo.QB[0].id]), ud = new Set(), A = [];
     const mk = (k, team, p, x, y) => {
       const a = { k, team, off: team === o, p: this.adjP(p, team), x, y: clamp(y, 1, FW - 1), vx: 0, vy: 0, eng: null, shed: 0, shedCD: 0, down: 0, dive: 0, wi: 0, face: team === o ? 1 : -1, anim: 0, mash: [], tx: 0, ty: 0, mult: 1 };
@@ -1758,13 +1808,14 @@ class Game {
         let f = 0; if (P && P.carrier === a && this.ball.s === 0) f |= 1; if (a.down > 0) f |= 2; if (ctl[0] === a) f |= 4; if (ctl[1] === a) f |= 8;
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
           if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
-        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
+        if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
         return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.pose ? POSE_CODES.indexOf(a.pose) : 0];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),
       snapWait: this.phase === 'pre' && this.preT <= 0 && this.isHuman(o), pk: P ? P.play.kind : null,
       to: this.tos, toOK: [this.canTimeout(0), this.canTimeout(1)], flag: this.flag ? { x: r2(X(this.flag.x)), y: r2(Y(this.flag.y)) } : null,
+      hx: this.helpOff ? { tm: this.helpOff.team, f: this.helpOff.f.map(h => [r2(X(h.x)), r2(Y(h.y)), h.kind, h.down ? 1 : 0, Math.round(h.anim * 10) / 10, h.kind === 0 ? this.helpOff.num : h.num || 0]) } : null,
       conv: !!this.conv, brk: this.brk ? { q: this.brk.q, qs: this.brk.qs, stars: this.brk.stars, t: Math.round(this.brk.t * 10) / 10 } : null,
       km: this.phase === 'kick' && this.kick ? { ty: this.kick.type, st: this.kick.stage, pw: r2(this.kick.pwSet != null ? this.kick.pwSet : this.kick.pw), aim: r2(this.kick.aimSet != null ? this.kick.aimSet : this.kick.aim), set: this.kick.pwSet != null, aset: this.kick.aimSet != null, k: o, d: Math.round(117 - this.x), ons: this.kick.onside, fc: this.kick.fc, side: this.flipped() ? -this.kick.side : this.kick.side } : null,
       cut: this.phase === 'dead' && this.cut && !this.cut.skip && this.cut.age >= 1.0 ? { id: this.cut.id, k: this.cut.k, tm: this.cut.tm, vt: this.cut.vt, num: this.cut.num, name: this.cut.name, sub: this.cut.sub } : null,
@@ -1805,7 +1856,7 @@ function startSeason(L) {
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
   L.playoffs = null; L.offseason = null;
   if (L.pickOwn) for (const k in L.pickOwn) if (+k.split(':')[0] < L.season) delete L.pickOwn[k]; // used picks
-  for (const t of L.teams) { fixDepth(t); for (const p of t.players) if (!(p.yrs > 0)) { p.sal = salaryFor(p); p.yrs = contractYrs(p); } }
+  for (const t of L.teams) { fixDepth(t); for (const p of t.players) { delete p.inj; if (!(p.yrs > 0)) { p.sal = salaryFor(p); p.yrs = contractYrs(p); } } } // the off-season heals everyone
 }
 function teamById(L, id) { return L.teams.find(t => t.id === id); }
 function userTeam(L) { return teamById(L, L.user); }
@@ -1819,6 +1870,9 @@ function recordGame(L, g, hs, as, box, isPlayoff) {
     H.pf += hs; H.pa += as; A.pf += as; A.pa += hs;
     if (hs > as) { H.w++; A.l++; } else if (as > hs) { A.w++; H.l++; } else { H.t++; A.t++; }
   }
+  // injuries: anyone already hurt misses this game and is a week closer to returning; then this game's injuries
+  for (const tid of [g.h, g.a]) for (const p of teamById(L, tid).players) if (p.inj > 0 && p.inj < INJ_SEASON) { if (--p.inj <= 0) delete p.inj; }
+  if (!L.injOff) for (const pid in box) if (box[pid].inj > 0) { const [p] = findPlayer(L, +pid); if (p) p.inj = Math.max(p.inj || 0, box[pid].inj); }
   // everyone who dressed gets a game played
   for (const tid of [g.h, g.a]) for (const p of teamById(L, tid).players) { const s = L.stats[p.id] || (L.stats[p.id] = { team: tid }); s.gp = (s.gp || 0) + 1; s.team = tid; }
   for (const pid in box) {
@@ -1899,6 +1953,13 @@ function simGame(L, home, away, playoff) {
     if (x <= 0) { score[d] += 2; if (ot) break; turnover(35); continue; }
     if (gain >= togo) { down = 1; togo = Math.min(10, Math.ceil(100 - x)); }
     else { down++; togo -= gain; if (down > 4) turnover(100 - x); }
+  }
+  // injuries: about one every two games per team, mostly to the players who carry the ball or make the hits
+  if (!L.injOff) for (const i of [0, 1]) for (let n = (rng() < 0.45 ? 1 : 0) + (rng() < 0.06 ? 1 : 0); n > 0; n--) {
+    const Lx = R[i].L, pool = [], w = [];
+    for (const [pos, wt] of [['RB', 3], ['WR', 1.6], ['QB', 1.2], ['TE', 1.4], ['OL', 0.5], ['DL', 0.8], ['LB', 1.2], ['CB', 1], ['S', 1]]) for (const p of Lx[pos] || []) if (!p.temp) { pool.push(p); w.push(wt); }
+    if (!pool.length) continue;
+    const p = pickW(pool, w), r = injuryRoll(); if (r.weeks > 0) (box[p.id] || (box[p.id] = {})).inj = r.weeks;
   }
   return { hs: score[0], as: score[1], box };
 }
@@ -2297,6 +2358,7 @@ function tradeValue(L, p) {
   const o = ovr(p), grow = p.age <= 25 ? Math.max(0, (p.pot || o) - o) * (p.age <= 23 ? 0.45 : 0.25) : 0;
   let v = Math.pow(Math.max(0, o + grow - 45) / 10, 2.2);
   v *= (p.age <= 28 ? 1 : p.age <= 30 ? 0.85 : p.age <= 32 ? 0.65 : 0.4) * (POS_TRADE[p.pos] || 1);
+  if (p.inj > 0) v *= p.inj >= INJ_SEASON ? 0.6 : p.inj >= 3 ? 0.85 : 0.95; // a hurt player is worth less for now
   if (!L.single) v += (salaryFor(p) - p.sal) * 0.12 * clamp(p.yrs || 1, 1, 3); // a bargain contract adds value, an overpaid one costs
   return v;
 }
@@ -2394,7 +2456,7 @@ class Renderer {
     if (!snap) { g.fillStyle = '#10141c'; g.fillRect(0, 0, VW, VH); return; }
     this.buildField(snap);
     // camera follows the ball
-    const bx = snap.b[0], by = snap.b[1];
+    const bx = snap.hx ? snap.hx.f[0][0] : snap.b[0], by = snap.hx ? snap.hx.f[0][1] : snap.b[1]; // a hurt player being helped off gets the camera
     const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2;
     const hw = VW / 2 / SX, hh = (VH - HUD) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
     const tx = fit(bx + 7 * dir, -10 + hw - ex, 110 - hw + ex), ty = 2 * hh >= FW + 3 ? FW / 2 + 0.6 : fit(by, hh - 6, FW - hh + 6);
@@ -2412,6 +2474,7 @@ class Renderer {
     // players, back to front
     const order = snap.a.map((a, i) => i).sort((i, j) => snap.a[i][1] - snap.a[j][1]);
     for (const i of order) this.drawPlayer(snap.a[i], snap, me, i);
+    if (snap.hx) this.drawHelpers(snap);
     if (snap.flag) this.drawFlag(snap.flag);
     this.drawPosts();
     // ball
@@ -2677,6 +2740,26 @@ Object.assign(Renderer.prototype, {
     });
     this.field = this.fields[0];
   },
+  // a minor injury: the hurt player, a teammate and the trainer walk off together
+  drawHelpers(snap) {
+    const g = this.g, H = snap.hx, T = snap.tm[H.tm], K = SPK, FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
+    this.hxLast = this.hxLast || [];
+    const order = H.f.map((h, i) => i).sort((i, j) => H.f[i][1] - H.f[j][1]);
+    for (const i of order) {
+      const [x, y, kind, down, anim] = H.f[i], [px, py] = this.toScreen(x, y), lp = this.hxLast[i] || [x, y]; this.hxLast[i] = [x, y];
+      const vx = x - lp[0], vy = y - lp[1], moving = Math.hypot(vx, vy) > 0.001;
+      const c1 = kind === 2 ? 'TRN' : T.c1, c2 = kind === 2 ? T.c1 : T.c2, face = vx < -0.001 ? -1 : 1;
+      g.save(); g.translate(px, py);
+      g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
+      if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1), dx, dy, FW2, FH2); }
+      else {
+        const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
+        const limp = kind === 0 && moving ? Math.abs(Math.sin(anim * 1.4)) * 1.5 : 0; // he favours one leg
+        g.drawImage(figSprite(c1, c2, view, frame, false, face), Math.round(dx), Math.round(dy + limp), FW2, FH2);
+      }
+      g.restore();
+    }
+  },
   drawPlayer(a, snap, me, i) {
     const [px, py] = this.toScreen(a[0], a[1]);
     this.g.save(); this.g.translate(px, py);
@@ -2684,6 +2767,7 @@ Object.assign(Renderer.prototype, {
   },
   drawSprite(a, snap, me, i) {
     const g = this.g, [, , team, pc, f, num, face, anim] = a, T = snap.tm[team], K = SPK;
+    if (f & 16384) return; // hurt, or helping him off: drawn by drawHelpers instead
     this.lastAnim = this.lastAnim || [];
     const moving = this.lastAnim[i] !== undefined && Math.abs(this.lastAnim[i] - anim) > 0.001; this.lastAnim[i] = anim;
     this.moveT = this.moveT || []; if (moving) this.moveT[i] = 0.12; else this.moveT[i] = Math.max(0, (this.moveT[i] || 0) - 1 / 60);
@@ -2824,7 +2908,8 @@ function figSprite(c1, c2, view, frame, carry, face) {
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
   g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
-  const pal = c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
+  const pal = c1 === 'TRN' ? { jer: c2, jerD: mixHex(c2, 0.62), jerL: mixHex(c2, 0.3, 255), hel: '#2b1d14', helD: '#1c130d', helL: '#4a3426', pant: '#c9b68c', pantD: '#9c8a64', sock: '#eeeeee', sockD: '#bbbbbb', ol: '#121318', bare: true } // athletic trainer: team polo, khakis, no helmet
+    : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
     pant: mixHex(c2, 0.82, 255), pantD: mixHex(c2, 0.45, 255), sock: c1, sockD: mixHex(c1, 0.62), ol: '#121318' };
   (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
@@ -2907,6 +2992,12 @@ function figSide(g, C, frame, carry) {
   leg(legs[0], false);
   // helmet with stripe and facemask
   figLine(g, sh, neck, 2.4, FIG_SKIN_D);
+  if (C.bare) { // no helmet: face, short hair
+    figDot(g, head, 3.0, C.ol); figDot(g, head, 2.4, FIG_SKIN);
+    g.fillStyle = C.hel; g.beginPath(); g.arc(head[0] - 0.3, head[1] - 0.2, 2.45, Math.PI * 0.95, Math.PI * 1.85); g.fill();
+    const fc = figAt(head, 90 - lean, 1.4); g.fillStyle = C.ol; g.fillRect(fc[0] + 0.1, fc[1] - 0.5, 0.7, 0.6);
+    arm(nearArm[0], nearArm[1], false, carry); return;
+  }
   figDot(g, head, 3.35, C.ol); figDot(g, head, 2.75, C.hel);
   g.fillStyle = C.helL; g.beginPath(); g.ellipse(head[0] - 0.9, head[1] - 1.3, 1.3, 0.8, -0.5, 0, 7); g.fill();
   g.strokeStyle = C.jer; g.lineWidth = 0.9; g.beginPath(); g.arc(head[0], head[1], 2.4, Math.PI * 1.12, Math.PI * 1.62); g.stroke(); // stripe
@@ -2980,6 +3071,11 @@ function figFront(g, C, frame, carry, back) {
   }
   if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
+  if (C.bare) { // no helmet: face (or the back of his head) and short hair
+    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : FIG_SKIN);
+    if (!back) { g.fillStyle = C.hel; g.beginPath(); g.arc(0, headY + 0.2, 2.35, Math.PI, Math.PI * 2); g.fill(); g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.6, 0.7, 0.8); g.fillRect(0.4, headY + 0.6, 0.7, 0.8); }
+    return;
+  }
   if (C.ref) { // cap and face
     figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, FIG_SKIN);
     g.fillStyle = C.hel; g.fillRect(-2.6, headY - 2.4, 5.2, 2); g.fillRect(-1.6, headY - 0.6, 3.2, 0.7);
@@ -3015,6 +3111,16 @@ const POSES = {
   dive:      { lean: 0,   fa: [176, 182], ba: [168, 176],  fl: [-12, -25], bl: [12, -8] },
   fall:      { lean: 0,   fa: [140, 100], ba: [205, 232],  fl: [42, 28],   bl: [12, 0] },
   kick:      { lean: -16, fa: [-70, -58], ba: [80, 98],    fl: [112, 128], bl: [-6, -6] },
+  walk1:     { lean: 4,   fa: [-18, 8],   ba: [22, 38],    fl: [20, 8],    bl: [-16, -30] },
+  walk2:     { lean: 4,   fa: [22, 38],   ba: [-18, 8],    fl: [-16, -30], bl: [20, 8] },
+  // helping a hurt teammate off: one arm around his back, the other holding his wrist on the shoulder
+  helpN:     { lean: 6,   fa: [40, 120],  ba: [-118, -100], fl: [18, 6],   bl: [-14, -28] },
+  helpF:     { lean: 6,   fa: [118, 100], ba: [-40, -120], fl: [-14, -28], bl: [18, 6] },
+  // the hurt player: head down, an arm over each shoulder, the bad leg held off the ground
+  limp1:     { lean: 14,  fa: [94, 84],   ba: [-94, -84],  fl: [14, 4],    bl: [-20, -70] },
+  limp2:     { lean: 10,  fa: [90, 82],   ba: [-90, -82],  fl: [-4, -6],   bl: [6, -62] },
+  kneel:     { lean: 8,   fa: [40, 4],    ba: [12, 30],    fl: [92, 2],    bl: [-4, -92] },
+  sit:       { lean: -4,  fa: [62, 88],   ba: [56, 82],    fl: [92, 4],    bl: [88, 2] },
 };
 const SKIN = '#b07a4f', PANTS = '#ececec';
 const PUP = {};
@@ -3057,7 +3163,8 @@ function pupCanvas(pose, c1, c2, res, smooth) {
 }
 // big, crisp player for cut scenes and menus: drawn as vector shapes straight onto the screen (no upscaled bitmap)
 // origin is the hip; angles follow POSES (0 = down, 90 = the way he faces). num = jersey number to print
-function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
+function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num, opt) {
+  opt = opt || {};
   const P = POSES[pose] || POSES.stand, R = Math.PI / 180, at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l];
   g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(flip ? -sc : sc, sc); g.lineCap = 'round'; g.lineJoin = 'round';
   const OL = '#111218', ow = 1.15, hip = [0, 0], ta = 180 - P.lean, sh = at(hip, ta, 6.2), neck = at(hip, ta, 7.3), hd = at(hip, ta, 10.0), low = at(hip, ta, 1.4);
@@ -3092,6 +3199,13 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
   leg(P.fl, false);
   // helmet: shell, stripe, ear hole, facemask, and the face behind it
   line(sh, neck, 2.8, skinD);
+  if (opt.bare) { // helmet off: face, ear and short hair
+    g.save(); g.translate(hd[0], hd[1]); g.rotate(-P.lean * R);
+    dot([0.4, 0.3], 3.3 + ow / 2, OL); dot([0.4, 0.3], 3.3, skin);
+    g.fillStyle = '#1d1510'; g.beginPath(); g.arc(0.2, 0.1, 3.35, Math.PI * 0.82, Math.PI * 1.9); g.fill();
+    dot([-0.4, 0.9], 0.9, skinD); g.fillStyle = OL; g.fillRect(2.4, -0.1, 0.8, 0.7); g.fillRect(2.0, 2.0, 1.4, 0.45);
+    g.restore();
+  } else {
   dot(hd, 3.95 + ow / 2, OL); dot(hd, 3.95, c2);
   g.save(); g.translate(hd[0], hd[1]); g.rotate(-P.lean * R);
   g.fillStyle = skin; g.beginPath(); g.ellipse(2.6, 0.9, 1.5, 1.9, 0, 0, 7); g.fill(); // face
@@ -3102,6 +3216,7 @@ function drawPup(g, pose, c1, c2, x, y, sc, rot, flip, res, smooth, num) {
   g.strokeStyle = OL; g.lineWidth = 1.5; g.beginPath(); g.moveTo(2.2, -0.9); g.lineTo(4.9, -0.9); g.moveTo(2.4, 1.0); g.lineTo(4.8, 1.2); g.moveTo(4.6, -1.4); g.lineTo(4.4, 2.6); g.stroke();
   g.strokeStyle = '#d2d6de'; g.lineWidth = 0.6; g.stroke();
   g.restore();
+  }
   const hand = arm(P.fa, false);
   if (P.ball) { // the football: tucked against the chest or held in the hand
     const b = P.ball === 'tuck' ? at(at(sh, P.fa[0], 4.6), P.fa[1], 1.2) : hand;
@@ -3116,19 +3231,20 @@ function shade(hex, k) {
   return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
 }
 const CUT_TEXT = { td: 'TOUCHDOWN!', pick: 'PICKED OFF!', pick6: 'PICK SIX!', sack: 'SACK!', safety: 'SAFETY!', fg: "IT'S GOOD!", block: 'BLOCKED!', big: 'BIG PLAY!' };
-const CUT_LEN = 2.3, CH = 270; let CW = 480; // the cut-scene box widens to fill wide phone screens
+const CUT_LEN = 2.3, CH = 270; let CW = 480;
+const cutLen = k => k === 'inj3' ? 3.9 : k === 'inj2' ? 3.4 : CUT_LEN; // the cut-scene box widens to fill wide phone screens
 // returns true while the scene is still playing
 Renderer.prototype.drawCut = function (cut, snap, t) {
-  if (t > CUT_LEN) return false;
+  if (t > cutLen(cut.k)) return false;
   this.g.fillStyle = '#000'; this.g.fillRect(0, HUD, VW, VH - HUD);
   const ck = (VH - HUD) / (CH - HUD); CW = Math.max(400, Math.round(VW / ck));
   this.g.save(); this.g.translate((VW - CW * ck) / 2, HUD + (VH - HUD - (CH - HUD) * ck) / 2 - HUD * ck); this.g.scale(ck, ck);
   try { return this.drawCutBox(cut, snap, t); } finally { this.g.restore(); }
 };
 Renderer.prototype.drawCutBox = function (cut, snap, t) {
-  const g = this.g, T = snap.tm[cut.tm], V = snap.tm[cut.vt], k = cut.k;
+  const g = this.g, T = snap.tm[cut.tm], V = snap.tm[cut.vt], k = cut.k, LEN = cutLen(k), hurt = k === 'inj2' || k === 'inj3';
   const ease = v => 1 - Math.pow(1 - clamp(v, 0, 1), 3);
-  const off = t < 0.18 ? (1 - ease(t / 0.18)) * CW : t > CUT_LEN - 0.16 ? -ease((t - (CUT_LEN - 0.16)) / 0.16) * CW : 0;
+  const off = t < 0.18 ? (1 - ease(t / 0.18)) * CW : t > LEN - 0.16 ? -ease((t - (LEN - 0.16)) / 0.16) * CW : 0;
   const y0 = 30, y1 = CH - 6, h = y1 - y0;
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, HUD, CW, CH - HUD);
   const impact = k === 'sack' || k === 'safety' || k === 'block' || k === 'pick';
@@ -3136,13 +3252,17 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
   g.save(); g.translate(Math.round(off + shake[0]), Math.round(shake[1]));
   g.beginPath(); g.rect(6, y0, CW - 12, h); g.clip();
   // slow push-in toward the action
-  const zoom = 1 + 0.07 * ease(t / CUT_LEN), cx = CW * 0.6, cy = y0 + h * 0.55;
+  const zoom = 1 + (hurt ? 0.03 : 0.07) * ease(t / LEN), cx = CW * 0.6, cy = y0 + h * 0.55;
   g.translate(cx, cy); g.scale(zoom, zoom); g.translate(-cx, -cy);
   // background: a bold burst in team colours (speed lines for a big run), kept simple so the players stand out
   const base = T.c1, dark = shade(T.c1, 0.42), fx = CW * 0.62, fy = y0 + h * 0.42;
   const bg = g.createRadialGradient(fx, fy, 10, fx, fy, CW * 0.7); bg.addColorStop(0, shade(T.c1, 0.8)); bg.addColorStop(1, dark);
   g.fillStyle = bg; g.fillRect(-40, y0 - 40, CW + 80, h + 80);
-  if (k === 'big') {
+  if (hurt) { // a quiet moment: dark stands, stadium lights, no burst
+    const sky = g.createLinearGradient(0, y0, 0, y1); sky.addColorStop(0, '#0b0f18'); sky.addColorStop(1, '#1c2433');
+    g.fillStyle = sky; g.fillRect(-40, y0 - 40, CW + 80, h + 80);
+    for (let i = 0; i < 4; i++) { const lx = 40 + i * (CW - 80) / 3; g.fillStyle = 'rgba(255,248,220,.9)'; g.fillRect(lx - 14, y0 + 10, 28, 6); g.fillStyle = 'rgba(255,248,220,.08)'; g.beginPath(); g.moveTo(lx - 14, y0 + 16); g.lineTo(lx - 70, y1); g.lineTo(lx + 70, y1); g.lineTo(lx + 14, y0 + 16); g.fill(); }
+  } else if (k === 'big') {
     g.fillStyle = 'rgba(255,255,255,.18)';
     for (let i = 0; i < 22; i++) { const yy = y0 + ((i * 37) % h), len = 60 + (i * 53) % 110, xx = CW - ((t * 1100 + i * 131) % (CW + len)); g.fillRect(Math.round(xx), yy, len, 3); }
   } else {
@@ -3156,9 +3276,9 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
   g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(-40, ground + 8, CW + 80, 3);
   if (k === 'td' || k === 'pick6') { g.fillStyle = shade(T.c1, 0.7); g.fillRect(-40, ground + 11, CW + 80, y1 - ground + 30); }
   // crowd and camera flashes for scores
-  if (k === 'td' || k === 'pick6' || k === 'fg') {
+  if (k === 'td' || k === 'pick6' || k === 'fg' || hurt) {
     for (let i = 0; i < 46; i++) { const xx = -10 + i * 12, bob = Math.sin(t * 9 + i) > 0.6 ? 3 : 0; g.fillStyle = 'rgba(10,12,18,.55)'; g.fillRect(xx, ground - 30 - bob, 9, 26); g.beginPath(); g.arc(xx + 4.5, ground - 33 - bob, 4.5, 0, 7); g.fill(); }
-    for (let i = 0; i < 6; i++) { const s = Math.floor(t * 14 + i * 7) % 40; if ((s * 7 + i) % 3 === 0) { g.fillStyle = '#fff'; const xx = 12 + s * 12, yy = ground - 44; g.fillRect(xx - 4, yy, 9, 1.5); g.fillRect(xx, yy - 4, 1.5, 9); } }
+    if (!hurt) for (let i = 0; i < 6; i++) { const s = Math.floor(t * 14 + i * 7) % 40; if ((s * 7 + i) % 3 === 0) { g.fillStyle = '#fff'; const xx = 12 + s * 12, yy = ground - 44; g.fillRect(xx - 4, yy, 9, 1.5); g.fillRect(xx, yy - 4, 1.5, 9); } }
   }
   const ball = (bx, by, s, ang) => { g.save(); g.translate(bx, by); g.rotate(ang || 0); g.scale(s, s); g.fillStyle = '#111'; g.beginPath(); g.ellipse(0, 0, 8, 5.2, 0, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(0, 0, 6.6, 4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(-2.5, -0.8, 5, 1.4); g.restore(); };
   const num = cut.num;
@@ -3189,13 +3309,32 @@ Renderer.prototype.drawCutBox = function (cut, snap, t) {
   } else if (k === 'block') {
     drawPup(g, 'armsUp', T.c1, T.c2, CW * 0.55, hy, S4, 0, false, 0, true, num);
     if (t > 0.38) { const f = t - 0.38, bx = CW * 0.55 + 30 + f * 150, by = y0 + 60 - f * 40 + f * f * 130; this.starBurst(bx, by, 18, 10, '#fff', t); ball(bx, by, 1, f * 10); }
+  } else if (k === 'inj2') { // helped off: an arm over each teammate's shoulders, a slow walk toward the sideline
+    const step = Math.floor(t / 0.34) % 2, bx = CW * 0.3 + t * 34, bob = step ? 1.5 : 0;
+    drawPup(g, 'helpF', T.c1, T.c2, bx - 40, hy - 10, S4 * 0.94, 0, false, 0, true, null);
+    drawPup(g, step ? 'limp1' : 'limp2', T.c1, T.c2, bx, hy - 3 + bob, S4, 0, false, 0, true, num, { bare: true });
+    drawPup(g, 'helpN', T.c1, T.c2, bx + 40, hy + 6, S4 * 1.03, 0, false, 0, true, null);
+  } else if (k === 'inj3') { // carted off: both teams take a knee while the cart drives him away
+    const kn = [[0.12, V], [0.3, T], [0.7, V], [0.86, T]];
+    for (const [fx2, TT] of kn) drawPup(g, 'kneel', TT.c1, TT.c2, CW * fx2, ground - 12 - 4.7 * S4 * 0.72, S4 * 0.72, 0, fx2 > 0.5, 0, true, null);
+    const cx0 = -230 + (t / LEN) * (CW + 300), cy0 = ground - 14, spin = t * 8;
+    // flatbed with the player lying on it, cab up front
+    g.fillStyle = '#111'; g.fillRect(cx0 - 4, cy0 - 30, 200, 26);
+    g.fillStyle = '#f2f2f2'; g.fillRect(cx0, cy0 - 27, 192, 20); g.fillStyle = '#cfd3da'; g.fillRect(cx0, cy0 - 12, 192, 5);
+    g.fillStyle = '#d8232a'; g.fillRect(cx0 + 150, cy0 - 25, 6, 16); g.fillRect(cx0 + 145, cy0 - 20, 16, 6); // red cross on the side
+    drawPup(g, 'stand', T.c1, T.c2, cx0 + 70, cy0 - 36, S4 * 0.85, -Math.PI / 2, false, 0, true, num, { bare: true });
+    drawPup(g, 'sit', '#3a4150', '#dfe3ea', cx0 + 170, cy0 - 36, S4 * 0.85, 0, false, 0, true, null, { bare: true }); // the driver
+    g.fillStyle = '#111'; g.fillRect(cx0 + 140, cy0 - 92, 5, 66); g.fillRect(cx0 + 191, cy0 - 92, 5, 66); g.fillRect(cx0 + 132, cy0 - 98, 70, 9);
+    g.fillStyle = '#f2f2f2'; g.fillRect(cx0 + 134, cy0 - 96, 66, 5);
+    for (const wx of [cx0 + 30, cx0 + 165]) { g.fillStyle = '#111'; g.beginPath(); g.arc(wx, cy0, 14, 0, 7); g.fill(); g.fillStyle = '#555b66'; g.beginPath(); g.arc(wx, cy0, 7, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 3; i++) { const a = spin + i * 2.09; g.moveTo(wx, cy0); g.lineTo(wx + Math.cos(a) * 7, cy0 + Math.sin(a) * 7); } g.stroke(); }
   } else { // big play: breaking away, a defender diving and missing behind him
     const fr = Math.floor(t / 0.11) % 2;
     drawPup(g, 'dive', V.c1, V.c2, CW * 0.2 + ease(t / 0.8) * 40, hy + 30, S4 * 0.9, 1.35, false);
     drawPup(g, fr ? 'run1' : 'run2', T.c1, T.c2, CW * 0.55, hy + (fr ? 0 : -4), S4, 0, false, 0, true, num);
   }
   // comic burst with the call
-  const pop = t < 0.2 ? 0 : t < 0.38 ? 1.35 - 0.35 * ((t - 0.2) / 0.18) : 1;
+  const pop = hurt ? 0 : t < 0.2 ? 0 : t < 0.38 ? 1.35 - 0.35 * ((t - 0.2) / 0.18) : 1;
+  if (hurt && t > 0.3) { g.fillStyle = '#c62828'; g.fillRect(14, y0 + 12, 112, 18); g.font = '8px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('INJURY UPDATE', 22, y0 + 21.5); }
   if (pop > 0) {
     g.save(); g.translate(130, y0 + 58); g.rotate(-0.08); g.scale(pop, pop);
     this.starBurst(0, 0, 138, 60, '#ffe14d', t);
@@ -3583,6 +3722,8 @@ ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <p>In franchise mode every player is signed for 1 to 5 seasons at a fixed salary, and your payroll must stay under the <b>$${SALARY_CAP}M</b> cap. Each off-season, players whose deals run out ask for a new one on the <b>Re-sign</b> screen: pay his asking price for as many years as he'll accept (veterans take shorter deals), or let him go to free agency. Other teams re-sign most of their starters and bid on the best free agents. Draft picks get cheap rookie deals. Cutting a player frees his salary. You can't start a new season over the cap.</p>
   <h3>Trades</h3>
   <p>The <b>Trades</b> tab lets you swap players, and in franchise mode next draft's picks in rounds 1 to 3, with any team. Pick a team, tap + next to what you'd send and what you want, then <b>Propose trade</b>. They answer <b>Deal</b>, <b>Close</b> (add a little more) or <b>Not interested</b>. Teams want a bit more value back than they give: they value high ratings, youth and potential, fair contracts and early picks, and one star is worth more to them than a handful of backups. Both teams must stay under the cap and you can't go over ${ROSTER_MAX} players. Trading is open through week ${TRADE_DEADLINE} and again in the off-season after the draft. Computer teams don't trade with each other.</p>
+  <h3>Injuries</h3>
+  <p>Hard hits and sacks can hurt a player. A minor injury and he's helped to the sideline and sits out the rest of the game, sometimes a week or two more. A serious one (3 to 6 weeks) and he's helped off between two teammates; a season-ending one and he's carted off. His backup starts until he's healthy, and the roster shows an <b>INJ</b> tag with the weeks left. Simulated games have injuries too, and everyone heals over the off-season. Turn injuries off in the pause menu.</p>
   <h3>Saving</h3>
   <p>Your franchise and single season save after every game and every off-season step. When you play inside Claude while signed in, the save is kept in your Claude account, so you can pick it up in the Claude app, in a browser, or from an iPhone home-screen tile. Each person who opens the game gets their own private saves. A copy also stays on the device in case your account can't be reached.</p>
   <h3>Skipping games</h3>
@@ -3632,12 +3773,17 @@ ACT.pCard = a => {
   const f = cardPlayer(+a); if (!f) return; const [p, t] = f, S = (L.phase === 'offseason' ? L.lastStats : L.stats) || {};
   const head = t ? `style="--c1:${t.c1};--c2:${t.c2}"` : 'style="--c1:#2a2f3d;--c2:#fff"';
   openModal(`<div class="card narrow"><div class="cardhead" ${head}>${t ? `<img src="${helmetURL(t)}" alt="">` : ''}<div><b>#${p.num || '–'} ${fullName(p)}</b><span>${p.pos} · ${p.age} years old · ${t ? esc(t.ab) : 'unsigned'} · $${p.sal}M a year, ${yrsText(p)} · potential ${potGrade(p)}</span></div><span class="tovr">${ovr(p)}</span></div>
-  <div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
+  ${p.inj > 0 ? `<p class="warn small">Injured · ${injText(p.inj)}</p>` : ''}<div class="abs">${attrBars(p, true)}</div>${statLine(p, S[p.id]) ? `<p class="muted small">This season: ${statLine(p, S[p.id])}</p>` : ''}
   <div class="row">${btn('closeModal', 'Close', undefined, 'ghost')}</div></div>`);
 };
 const yrsText = p => p.yrs > 0 ? p.yrs + (p.yrs === 1 ? ' yr' : ' yrs') : 'expiring';
 const payCell = p => `$${p.sal}M · ${p.yrs > 0 ? p.yrs + 'y' : 'exp'}`;
-const nameBtn = p => `<button class="linkbtn" data-act="pCard" data-arg="${p.id}">${fullName(p)}</button>`;
+const injTag = p => p.inj > 0 ? ` <span class="inj" title="Injured: ${injText(p.inj)}">INJ ${p.inj >= INJ_SEASON ? 'season' : p.inj + ' wk'}</span>` : '';
+const nameBtn = p => `<button class="linkbtn" data-act="pCard" data-arg="${p.id}">${fullName(p)}</button>${injTag(p)}`;
+function injuredHtml(t) {
+  const hurt = t.players.filter(p => p.inj > 0).sort((a, b) => b.inj - a.inj);
+  return hurt.length ? `<p class="small"><b>Injured:</b> ${hurt.map(p => `${p.pos} ${nameBtn(p).replace(injTag(p), '')} <span class="muted">(${injText(p.inj).replace('out ', '')})</span>`).join(', ')}. Backups start until they're healthy.</p>` : '';
+}
 function seg(act, opts, sel) { return `<div class="seg">${opts.map(([v, l]) => `<button class="${v == sel ? 'on' : ''}" data-act="${act}" data-arg="${v}">${l}</button>`).join('')}</div>`; }
 ACT.exhSetup = () => show(() => {
   const T = exhTeams();
@@ -3660,7 +3806,7 @@ ACT.exhPen = a => { exh.pens = +a; saveExh(); rerender(); };
 const rollWeather = w => w === 'random' ? (Math.random() < 0.6 ? 'clear' : Math.random() < 0.5 ? 'rain' : 'snow') : w;
 ACT.exhGo = () => {
   const T = exhTeams();
-  startMatch({ teams: [T[exh.me], T[exh.opp]], ctrl: ['human', 'cpu'], qlen: exh.qlen, diff: exh.diff, weather: rollWeather(exh.weather), penalties: !!exh.pens,
+  startMatch({ teams: [T[exh.me], T[exh.opp]], ctrl: ['human', 'cpu'], qlen: exh.qlen, diff: exh.diff, weather: rollWeather(exh.weather), penalties: !!exh.pens, injuries: !exh.injOff,
     onFinish: g => show(() => `<div class="page"><h2>Final</h2>${boxScoreHtml(g)}<div class="row">${btn('exhGo', 'Rematch', undefined, 'go')}${btn('exhSetup', 'Change teams', undefined, 'ghost')}${btn('home', 'Main menu', undefined, 'ghost')}</div></div>`) });
 };
 
@@ -3759,13 +3905,13 @@ HUB.home = () => {
     return `<div class="next"><h3>Week ${L.week + 1} of ${L.schedule.length}</h3>
       <div class="matchup">${teamChip(A)} <span>${esc(A.city)} (${L.standings[A.id].w}-${L.standings[A.id].l})</span> <i>at</i> ${teamChip(H)} <span>${esc(H.city)} (${L.standings[H.id].w}-${L.standings[H.id].l})</span></div>
       <div class="row">${btn('playWeek', 'Play game', undefined, 'go')}${btn('simWeek', 'Sim game', undefined, 'ghost')}</div>
-      ${simAheadHtml()}</div>
+      ${injuredHtml(userTeam(L))}${simAheadHtml()}</div>
       ${last ? `<h3>Last week</h3>${scoresHtml(last)}` : ''}${miniStandings()}`;
   }
   if (L.phase === 'playoffs') {
     const games = currentPlayoffGames(L), mine = games.find(g => (g.h === L.user || g.a === L.user) && g.hs === null);
     const rname = roundName(games.length);
-    return `<div class="next"><h3>Playoffs · ${rname}</h3>${bracketHtml()}
+    return `<div class="next"><h3>Playoffs · ${rname}</h3>${bracketHtml()}${mine ? injuredHtml(userTeam(L)) : ''}
       <div class="row">${mine ? btn('playWeek', 'Play ' + rname.toLowerCase().replace(/s$/, '') + ' game', undefined, 'go') + btn('simWeek', 'Sim game', undefined, 'ghost') : btn('simRound', 'Sim ' + rname.toLowerCase(), undefined, 'go')}${btn('simPO', 'Sim rest of the playoffs', undefined, 'ghost')}</div></div>`;
   }
   if (L.phase === 'awards') {
@@ -3904,12 +4050,13 @@ function userGameNow() { return L.phase === 'playoffs' ? currentPlayoffGames(L).
 ACT.playWeek = () => {
   const g = userGameNow(); if (!g) return; const playoff = L.phase === 'playoffs';
   const H = teamById(L, g.h), A = teamById(L, g.a);
-  startMatch({ teams: [H, A], ctrl: [g.h === L.user ? 'human' : 'cpu', g.a === L.user ? 'human' : 'cpu'], qlen: L.qlen, diff: L.diff, weather: franchiseWeather(), playoff, penalties: !!L.pens,
+  startMatch({ teams: [H, A], ctrl: [g.h === L.user ? 'human' : 'cpu', g.a === L.user ? 'human' : 'cpu'], qlen: L.qlen, diff: L.diff, weather: franchiseWeather(), playoff, penalties: !!L.pens, injuries: !L.injOff, league: true,
     onFinish: G => finishUserGame(g, G.score[0], G.score[1], G.box, playoff, G) });
 };
 ACT.simWeek = () => { const g = userGameNow(); if (!g) return; const playoff = L.phase === 'playoffs'; const r = simGame(L, teamById(L, g.h), teamById(L, g.a), playoff); finishUserGame(g, r.hs, r.as, r.box, playoff, null); };
 function finishUserGame(g, hs, as, box, playoff, G) {
   recordGame(L, g, hs, as, box, playoff);
+  const newInj = userTeam(L).players.filter(p => box[p.id] && box[p.id].inj > 0 && p.inj > 0);
   let wk;
   if (playoff) { wk = currentPlayoffGames(L); simOtherGames(L, wk, true); advancePlayoffs(L); }
   else { wk = L.schedule[L.week]; simOtherGames(L, wk, false); finishWeek(L); }
@@ -3917,6 +4064,7 @@ function finishUserGame(g, hs, as, box, playoff, G) {
   const won = (g.h === L.user ? hs > as : as > hs);
   show(() => `<div class="page"><h2>${won ? 'Victory' : hs === as ? 'Tie game' : 'Defeat'}</h2>
     ${G ? boxScoreHtml(G) : `<div class="final">${[teamById(L, g.h), teamById(L, g.a)].map((t, i) => `<div style="--c1:${t.c1};--c2:${t.c2}"><b>${esc(t.ab)}</b><span>${i ? as : hs}</span></div>`).join('')}</div><p class="muted">Simulated. Box score is in League leaders and Rosters.</p>`}
+    ${newInj.length ? `<p class="warn small">Injured in this game: ${newInj.map(p => `${p.pos} ${esc(fullName(p))} (${injText(p.inj)})`).join(', ')}</p>` : ''}
     <h3>Around the league</h3>${scoresHtml(wk)}
     <div class="row">${btn('contLeague', 'Continue', undefined, 'go')}</div></div>`);
 }
@@ -4052,7 +4200,7 @@ ACT.hostStart = () => {
   let fi = lb.friendTeam ?? (ui.wifiTeam + 1) % TEAM_DEFS.length; if (fi === ui.wifiTeam) fi = (fi + 1) % TEAM_DEFS.length;
   const friend = JSON.parse(JSON.stringify(T[fi])); if (Array.isArray(lb.pb) && lb.pb.length === 8 && lb.pb.every(x => PLAYS[x])) friend.pb = lb.pb;
   net.send({ t: 'start' });
-  startMatch({ teams: [me, friend], ctrl: ['human', 'remote'], qlen: exh.qlen, diff: 'pro', weather: 'clear', net: true, penalties: !!exh.pens,
+  startMatch({ teams: [me, friend], ctrl: ['human', 'remote'], qlen: exh.qlen, diff: 'pro', weather: 'clear', net: true, penalties: !!exh.pens, injuries: !exh.injOff,
     onFinish: g => { const html = boxScoreHtml(g); net && net.send({ t: 'end', html }); show(() => `<div class="page"><h2>Final</h2>${html}<div class="row">${btn('host', 'Host again', undefined, 'go')}${btn('home', 'Main menu', undefined, 'ghost')}</div></div>`); } });
 };
 ACT.join = () => {
@@ -4085,7 +4233,7 @@ function enterStage() {
 }
 function startMatch(o) {
   matchOpts = o; endHandled = false; endTimer = 0;
-  game = new Game({ teams: o.teams, ctrl: o.ctrl, qlen: o.qlen, diff: o.diff, playoff: o.playoff, sfx: n => Sound.play(n), weather: o.weather, penalties: o.penalties });
+  game = new Game({ teams: o.teams, ctrl: o.ctrl, qlen: o.qlen, diff: o.diff, playoff: o.playoff, sfx: n => Sound.play(n), weather: o.weather, penalties: o.penalties, injuries: o.injuries, league: o.league });
   myIdx = o.ctrl.indexOf('human'); R.weather = o.weather || 'clear'; R.fieldKey = null;
   enterStage(); startLoop();
 }
@@ -4276,11 +4424,13 @@ ACT.pause = () => {
     ${btn('music', 'Music: ' + (Sound.musicOn ? 'on' : 'off'), undefined, 'ghost')}
     ${btn('openToggle', 'Open-receiver colors: ' + (R.showOpen === false ? 'off' : 'on'), undefined, 'ghost')}
     ${!mp && game ? btn('penToggle', 'Penalties: ' + (game.pens ? 'on' : 'off'), undefined, 'ghost') : ''}
+    ${!mp && game ? btn('injToggle', 'Injuries: ' + (game.injOn ? 'on' : 'off'), undefined, 'ghost') : ''}
     ${btn('quitMatch', mp ? 'Leave game' : matchOpts && matchOpts.onFinish && L && game && game.teams.includes(userTeam(L)) ? 'Quit (game will not count)' : 'Quit to menu', undefined, 'danger')}</div>`;
 };
 $('#pauseBtn').addEventListener('click', e => { e.stopPropagation(); ACT.pause(); });
 $('#toBtn').addEventListener('click', e => { e.stopPropagation(); callTimeout(); });
 ACT.penToggle = () => { if (!game) return; game.pens = !game.pens; if (matchOpts && matchOpts.penalties !== undefined) matchOpts.penalties = game.pens; if (L && game.teams.includes(userTeam(L))) { L.pens = game.pens ? 1 : 0; saveLeague(L); } else { exh.pens = game.pens ? 1 : 0; saveExh(); } ACT.pause(); };
+ACT.injToggle = () => { if (!game) return; game.injOn = !game.injOn; if (matchOpts) matchOpts.injuries = game.injOn; if (L && game.teams.includes(userTeam(L))) { L.injOff = game.injOn ? 0 : 1; saveLeague(L); } else { exh.injOff = game.injOn ? 0 : 1; saveExh(); } ACT.pause(); };
 ACT.openToggle = () => { R.showOpen = R.showOpen === false; try { localStorage.setItem('hh_open', R.showOpen ? '1' : '0'); } catch (e) {} ACT.pause(); };
 try { if (localStorage.getItem('hh_open') === '0') R.showOpen = false; } catch (e) {}
 ACT.resume = () => { paused = false; $('#pause').hidden = true; };

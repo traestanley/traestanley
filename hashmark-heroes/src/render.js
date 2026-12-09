@@ -41,7 +41,7 @@ class Renderer {
     if (!snap) { g.fillStyle = '#10141c'; g.fillRect(0, 0, VW, VH); return; }
     this.buildField(snap);
     // camera follows the ball
-    const bx = snap.b[0], by = snap.b[1];
+    const bx = snap.hx ? snap.hx.f[0][0] : snap.b[0], by = snap.hx ? snap.hx.f[0][1] : snap.b[1]; // a hurt player being helped off gets the camera
     const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2;
     const hw = VW / 2 / SX, hh = (VH - HUD) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
     const tx = fit(bx + 7 * dir, -10 + hw - ex, 110 - hw + ex), ty = 2 * hh >= FW + 3 ? FW / 2 + 0.6 : fit(by, hh - 6, FW - hh + 6);
@@ -59,6 +59,7 @@ class Renderer {
     // players, back to front
     const order = snap.a.map((a, i) => i).sort((i, j) => snap.a[i][1] - snap.a[j][1]);
     for (const i of order) this.drawPlayer(snap.a[i], snap, me, i);
+    if (snap.hx) this.drawHelpers(snap);
     if (snap.flag) this.drawFlag(snap.flag);
     this.drawPosts();
     // ball

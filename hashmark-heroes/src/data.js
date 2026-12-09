@@ -134,13 +134,15 @@ function fillRoster(t, q) {
 }
 function pById(t, id) { return t.players.find(p => p.id === id); }
 // Starting lineup with fallbacks so a thin roster can still take the field
-function lineup(t) {
+// `hurt`: players hurt earlier in this game. Injured players (p.inj weeks) are skipped too.
+function lineup(t, hurt) {
   fixDepth(t);
   const used = new Set(), L = {};
   const take = (pos, n, fallback) => {
     const out = [];
-    for (const id of t.depth[pos]) { if (out.length >= n) break; if (!used.has(id)) { out.push(pById(t, id)); used.add(id); } }
-    for (const fp of fallback) for (const id of (t.depth[fp] || [])) { if (out.length >= n) break; if (!used.has(id)) { out.push(pById(t, id)); used.add(id); } }
+    const ok = id => { if (used.has(id)) return false; const p = pById(t, id); return p && !(p.inj > 0) && !(hurt && hurt.has(id)); };
+    for (const id of t.depth[pos]) { if (out.length >= n) break; if (ok(id)) { out.push(pById(t, id)); used.add(id); } }
+    for (const fp of fallback) for (const id of (t.depth[fp] || [])) { if (out.length >= n) break; if (ok(id)) { out.push(pById(t, id)); used.add(id); } }
     while (out.length < n) { const p = makePlayer(pos, 45, 30); p.first = 'Walk-on'; p.temp = true; out.push(p); }
     return out;
   };
@@ -149,6 +151,15 @@ function lineup(t) {
   L.S = take('S', 2, ['CB', 'LB']); L.K = take('K', 1, ['QB', 'WR']);
   return L;
 }
+// injuries: 1 = minor (helped off, out the game or a week or two), 2 = serious (3-6 weeks), 3 = out for the season (99)
+const INJ_SEASON = 99;
+function injuryRoll() {
+  const x = rng();
+  if (x < 0.6) return { sev: 1, weeks: rng.pick([0, 0, 1, 1, 2]) };
+  if (x < 0.93) return { sev: 2, weeks: rng.int(3, 6) };
+  return { sev: 3, weeks: INJ_SEASON };
+}
+const injText = w => w >= INJ_SEASON ? 'out for the season' : w > 0 ? 'out ' + w + (w === 1 ? ' week' : ' weeks') : 'out for the game';
 function teamRatings(t) {
   const L = lineup(t);
   const avg = a => a.reduce((s, x) => s + x, 0) / a.length;

@@ -32,6 +32,7 @@ function tradeValue(L, p) {
   const o = ovr(p), grow = p.age <= 25 ? Math.max(0, (p.pot || o) - o) * (p.age <= 23 ? 0.45 : 0.25) : 0;
   let v = Math.pow(Math.max(0, o + grow - 45) / 10, 2.2);
   v *= (p.age <= 28 ? 1 : p.age <= 30 ? 0.85 : p.age <= 32 ? 0.65 : 0.4) * (POS_TRADE[p.pos] || 1);
+  if (p.inj > 0) v *= p.inj >= INJ_SEASON ? 0.6 : p.inj >= 3 ? 0.85 : 0.95; // a hurt player is worth less for now
   if (!L.single) v += (salaryFor(p) - p.sal) * 0.12 * clamp(p.yrs || 1, 1, 3); // a bargain contract adds value, an overpaid one costs
   return v;
 }

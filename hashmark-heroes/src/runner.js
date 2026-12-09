@@ -9,7 +9,8 @@ function figSprite(c1, c2, view, frame, carry, face) {
   const cv = document.createElement('canvas'); cv.width = FIG_W * FIG_RES; cv.height = FIG_H * FIG_RES;
   const g = cv.getContext('2d'); g.scale(FIG_RES, FIG_RES); g.lineCap = 'round'; g.lineJoin = 'round';
   g.translate(FIG_W / 2, FIG_FOOT); if (face < 0 && view === 'side') g.scale(-1, 1);
-  const pal = c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
+  const pal = c1 === 'TRN' ? { jer: c2, jerD: mixHex(c2, 0.62), jerL: mixHex(c2, 0.3, 255), hel: '#2b1d14', helD: '#1c130d', helL: '#4a3426', pant: '#c9b68c', pantD: '#9c8a64', sock: '#eeeeee', sockD: '#bbbbbb', ol: '#121318', bare: true } // athletic trainer: team polo, khakis, no helmet
+    : c1 === 'REF' ? { ref: true, jer: '#f4f4f4', jerD: '#c9c9c9', jerL: '#ffffff', hel: '#1a1a1e', helD: '#111', helL: '#4a4a52', pant: '#1e1f24', pantD: '#16161a', sock: '#1e1f24', sockD: '#16161a', ol: '#121318' }
     : { jer: c1, jerD: mixHex(c1, 0.62), jerL: mixHex(c1, 0.3, 255), hel: c2, helD: mixHex(c2, 0.6), helL: mixHex(c2, 0.5, 255),
     pant: mixHex(c2, 0.82, 255), pantD: mixHex(c2, 0.45, 255), sock: c1, sockD: mixHex(c1, 0.62), ol: '#121318' };
   (view === 'side' ? figSide : figFront)(g, pal, frame, carry, view === 'back');
@@ -92,6 +93,12 @@ function figSide(g, C, frame, carry) {
   leg(legs[0], false);
   // helmet with stripe and facemask
   figLine(g, sh, neck, 2.4, FIG_SKIN_D);
+  if (C.bare) { // no helmet: face, short hair
+    figDot(g, head, 3.0, C.ol); figDot(g, head, 2.4, FIG_SKIN);
+    g.fillStyle = C.hel; g.beginPath(); g.arc(head[0] - 0.3, head[1] - 0.2, 2.45, Math.PI * 0.95, Math.PI * 1.85); g.fill();
+    const fc = figAt(head, 90 - lean, 1.4); g.fillStyle = C.ol; g.fillRect(fc[0] + 0.1, fc[1] - 0.5, 0.7, 0.6);
+    arm(nearArm[0], nearArm[1], false, carry); return;
+  }
   figDot(g, head, 3.35, C.ol); figDot(g, head, 2.75, C.hel);
   g.fillStyle = C.helL; g.beginPath(); g.ellipse(head[0] - 0.9, head[1] - 1.3, 1.3, 0.8, -0.5, 0, 7); g.fill();
   g.strokeStyle = C.jer; g.lineWidth = 0.9; g.beginPath(); g.arc(head[0], head[1], 2.4, Math.PI * 1.12, Math.PI * 1.62); g.stroke(); // stripe
@@ -165,6 +172,11 @@ function figFront(g, C, frame, carry, back) {
   }
   if (carry && !back) { g.fillStyle = C.ol; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.85, 2.15, 0.3, 0, 7); g.fill(); g.fillStyle = '#8a4b1f'; g.beginPath(); g.ellipse(1.4, shY + 3.2, 2.15, 1.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(0.9, shY + 3.0, 1, 0.4); }
   // helmet
+  if (C.bare) { // no helmet: face (or the back of his head) and short hair
+    figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, back ? C.hel : FIG_SKIN);
+    if (!back) { g.fillStyle = C.hel; g.beginPath(); g.arc(0, headY + 0.2, 2.35, Math.PI, Math.PI * 2); g.fill(); g.fillStyle = C.ol; g.fillRect(-1.1, headY + 0.6, 0.7, 0.8); g.fillRect(0.4, headY + 0.6, 0.7, 0.8); }
+    return;
+  }
   if (C.ref) { // cap and face
     figDot(g, [0, headY + 0.3], 2.9, C.ol); figDot(g, [0, headY + 0.4], 2.3, FIG_SKIN);
     g.fillStyle = C.hel; g.fillRect(-2.6, headY - 2.4, 5.2, 2); g.fillRect(-1.6, headY - 0.6, 3.2, 0.7);

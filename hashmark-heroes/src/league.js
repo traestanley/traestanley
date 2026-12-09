@@ -27,7 +27,7 @@ function startSeason(L) {
   for (const t of L.teams) L.standings[t.id] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
   L.playoffs = null; L.offseason = null;
   if (L.pickOwn) for (const k in L.pickOwn) if (+k.split(':')[0] < L.season) delete L.pickOwn[k]; // used picks
-  for (const t of L.teams) { fixDepth(t); for (const p of t.players) if (!(p.yrs > 0)) { p.sal = salaryFor(p); p.yrs = contractYrs(p); } }
+  for (const t of L.teams) { fixDepth(t); for (const p of t.players) { delete p.inj; if (!(p.yrs > 0)) { p.sal = salaryFor(p); p.yrs = contractYrs(p); } } } // the off-season heals everyone
 }
 function teamById(L, id) { return L.teams.find(t => t.id === id); }
 function userTeam(L) { return teamById(L, L.user); }
@@ -41,6 +41,9 @@ function recordGame(L, g, hs, as, box, isPlayoff) {
     H.pf += hs; H.pa += as; A.pf += as; A.pa += hs;
     if (hs > as) { H.w++; A.l++; } else if (as > hs) { A.w++; H.l++; } else { H.t++; A.t++; }
   }
+  // injuries: anyone already hurt misses this game and is a week closer to returning; then this game's injuries
+  for (const tid of [g.h, g.a]) for (const p of teamById(L, tid).players) if (p.inj > 0 && p.inj < INJ_SEASON) { if (--p.inj <= 0) delete p.inj; }
+  if (!L.injOff) for (const pid in box) if (box[pid].inj > 0) { const [p] = findPlayer(L, +pid); if (p) p.inj = Math.max(p.inj || 0, box[pid].inj); }
   // everyone who dressed gets a game played
   for (const tid of [g.h, g.a]) for (const p of teamById(L, tid).players) { const s = L.stats[p.id] || (L.stats[p.id] = { team: tid }); s.gp = (s.gp || 0) + 1; s.team = tid; }
   for (const pid in box) {
@@ -121,6 +124,13 @@ function simGame(L, home, away, playoff) {
     if (x <= 0) { score[d] += 2; if (ot) break; turnover(35); continue; }
     if (gain >= togo) { down = 1; togo = Math.min(10, Math.ceil(100 - x)); }
     else { down++; togo -= gain; if (down > 4) turnover(100 - x); }
+  }
+  // injuries: about one every two games per team, mostly to the players who carry the ball or make the hits
+  if (!L.injOff) for (const i of [0, 1]) for (let n = (rng() < 0.45 ? 1 : 0) + (rng() < 0.06 ? 1 : 0); n > 0; n--) {
+    const Lx = R[i].L, pool = [], w = [];
+    for (const [pos, wt] of [['RB', 3], ['WR', 1.6], ['QB', 1.2], ['TE', 1.4], ['OL', 0.5], ['DL', 0.8], ['LB', 1.2], ['CB', 1], ['S', 1]]) for (const p of Lx[pos] || []) if (!p.temp) { pool.push(p); w.push(wt); }
+    if (!pool.length) continue;
+    const p = pickW(pool, w), r = injuryRoll(); if (r.weeks > 0) (box[p.id] || (box[p.id] = {})).inj = r.weeks;
   }
   return { hs: score[0], as: score[1], box };
 }
