@@ -111,6 +111,8 @@ body.portrait.touch #stage.live .rotate{display:block;top:auto;bottom:110px}
 .callbox.def{border-color:var(--red)}
 .callhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:10px}.callhead b{font:italic 18px var(--disp);color:var(--y)}.callbox.def .callhead b{color:#ff8593}.callhead span{color:var(--mute);font-size:14px}
 .callbox .row{margin:0 0 10px}
+.covrow{display:flex;gap:6px;margin:0 0 8px}.cov{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px;border:2px solid #000;border-radius:10px;background:#1b2233;color:#fff;font:inherit;cursor:pointer;text-align:left;box-shadow:0 2px 0 #000}
+.cov b{font:italic 15px var(--disp)}.cov span{font-size:11px;color:var(--mute)}.cov.on{background:#ff8593;color:#000}.cov.on span{color:#2a1016}
 .callhead .clk{display:inline-flex;gap:6px;align-self:center}.callhead .clk .btn{padding:3px 10px;font-size:12px;min-height:0;box-shadow:0 2px 0 #000}
 .callhead .drive{margin-left:auto;font:italic 13px var(--disp);color:#fff;background:#2a3654;padding:3px 10px;border-radius:8px;border:1px solid #000}
 .waiting{background:#000c;padding:12px 18px;border-radius:10px;font-weight:600}
@@ -135,7 +137,7 @@ table.roster td.attr{font-weight:700}
 .pausebox{display:grid;gap:12px;min-width:260px;background:var(--bg);padding:20px;border-radius:14px;border:3px solid #000}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:10px;border:2px solid var(--y);z-index:9;font-weight:600;max-width:90vw}
 @media (max-width:600px){.grid8{grid-template-columns:repeat(2,minmax(0,1fr))}h2{font-size:18px}table{font-size:13px}}
-@media (max-height:500px) and (orientation:landscape){.callbox{padding:8px}.grid8{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.play{padding:5px}.play span{display:none}.play b{font-size:12px}.callhead{margin-bottom:6px}}
+@media (max-height:500px) and (orientation:landscape){.cov span{display:none}.cov{padding:3px 10px;flex-direction:row;justify-content:center}.covrow{margin-bottom:6px}.callbox{padding:8px}.grid8{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.play{padding:5px}.play span{display:none}.play b{font-size:12px}.callhead{margin-bottom:6px}}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
 </style>
 </head>

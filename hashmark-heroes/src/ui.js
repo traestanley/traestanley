@@ -208,7 +208,8 @@ function titleScreen() {
 ACT.home = () => { leaveNet(); show(titleScreen); };
 ACT.howto = () => show(() => `<div class="page narrow"><h2>How to play</h2>
   <h3>Calling plays</h3>
-  <p>Every team carries an 8-play playbook chosen from a library of 60. Before each snap the offense picks one of its 8 plays and the defense guesses which one is coming. <b>Guess right and your blitz gets home</b>: rushers ignore blocks, the defensive backs jump the routes, and the play almost always gets blown up.</p>
+  <p>Every team carries an 8-play playbook chosen from a library of 60. Before each snap the offense picks one of its 8 plays and the defense guesses which one is coming. <b>Guess right and your defense jumps it</b>: rushers ignore blocks, the defensive backs jump the routes, and the play almost always gets blown up.</p>
+  <p>On defense you also call a coverage above the plays (or press M, N or B). <b>Man</b>: each defender sticks to a receiver, which takes away quick, short throws, but a fast receiver can get behind his man. <b>Zone</b>: defenders guard areas, three deep, which takes away the deep ball, but short passes underneath get open. <b>Blitz</b>: two linebackers rush the QB, so sacks come fast, but the running back and short routes are left open if the ball comes out quickly. Your call sticks until you change it. The computer mixes its calls by down, distance and score.</p>
   <h3>Offense</h3>
   <ul><li>After you call the play your team lines up. Nothing happens until you press <b>A</b> (Z or Space) to snap.</li>
   <li>Move: arrow keys / WASD, or the joystick (touch the left side of the screen and drag).</li>
@@ -784,6 +785,9 @@ function guestSnap(now) {
 }
 
 // ---------------- play-calling overlay ----------------
+// the defense's coverage call; it sticks from play to play until you change it
+let defCov = 'zone';
+const COV_INFO = [['man', 'Man', 'Stick to receivers · tough on short throws'], ['zone', 'Zone', 'Cover areas · stops the deep ball'], ['blitz', 'Blitz', 'Send two linebackers · fast sacks, open receivers']];
 function updateCallUI(s) {
   if (!s || s.ph !== 'call' || !s.call) { if (!callEl.hidden) { callEl.hidden = true; callEl.dataset.key = ''; } return; }
   const offense = s.pos === myIdx, picked = s.call.picks[myIdx];
@@ -794,21 +798,23 @@ function updateCallUI(s) {
   const ord = ['', '1st', '2nd', '3rd', '4th'][s.dn], yt = s.x === 50 ? '50' : s.x < 50 ? 'own ' + Math.round(s.x) : 'opp ' + Math.round(100 - s.x);
   const drive = `<i class="drive">${s.dir < 0 ? '← Driving left' : 'Driving right →'}</i>`;
   const head = s.call.conv ? (offense ? `<b>Extra point</b><span>Kick it for 1 point, or run any play from the 2 for 2 points</span>`
-    : `<b>Stop the try</b><span>If ${esc(s.tm[s.pos].ab)} goes for 2, guess the play. Call it right and your blitz gets home.</span>`)
+    : `<b>Stop the try</b><span>If ${esc(s.tm[s.pos].ab)} goes for 2, guess the play and pick a coverage.</span>`)
     : offense ? `<b>Call your play</b><span>${ord} & ${s.fdx >= 100 ? 'goal' : s.tg} on the ${yt}</span>`
-    : `<b>Guess their play</b><span>Pick the play you think ${esc(s.tm[s.pos].ab)} is running. Call it right and your blitz gets home.</span>`;
+    : `<b>Guess their play</b><span>Pick a coverage, then the play you think ${esc(s.tm[s.pos].ab)} is running.</span>`;
   const sp = offense && s.call.conv ? `<div class="row">${btn('callSp', 'Kick the extra point', 'pat', 'go')}<span class="muted small">or go for 2:</span></div>` : offense && s.call.fourth ? `<div class="row">${btn('callSp', 'Punt', 'punt', 'ghost')}${s.call.fgd <= 60 ? btn('callSp', 'Field goal · ' + s.call.fgd + ' yds', 'fg', 'ghost') : ''}<span class="muted small">or go for it:</span></div>` : '';
   const clk = [];
   if (s.toOK && s.toOK[myIdx]) clk.push(btn('callTO', 'Timeout (' + s.to[myIdx] + ' left)', '', 'ghost'));
   if (offense && !s.call.conv && s.dn < 4 && s.call.spike) clk.push(btn('callSp', 'Spike it', 'spike', 'ghost'));
   if (offense && !s.call.conv && s.dn < 4) clk.push(btn('callSp', 'Kneel', 'kneel', 'ghost'));
   const cm = clk.length ? `<span class="clk">${clk.join('')}</span>` : '';
-  callEl.innerHTML = `<div class="callbox ${offense ? 'off' : 'def'}"><div class="callhead">${head}${cm}${drive}</div>${sp}<div class="grid8">${s.call.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'callPlay', i)).join('')}</div></div>`;
+  const cov = offense ? '' : `<div class="covrow">${COV_INFO.map(([k, n, d]) => `<button class="cov ${k === defCov ? 'on' : ''}" data-act="callCov" data-arg="${k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>`;
+  callEl.innerHTML = `<div class="callbox ${offense ? 'off' : 'def'}"><div class="callhead">${head}${cm}${drive}</div>${sp}${cov}<div class="grid8">${s.call.pb.map((id, i) => playCard(id, `<em>${i + 1}</em>`, 'callPlay', i)).join('')}</div></div>`;
   for (const c of callEl.querySelectorAll('canvas[data-play]')) drawPlayDiagram(c, PLAYS[+c.dataset.play], s.dir < 0);
 }
 callEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; e.stopPropagation(); Sound.init();
-  if (b.dataset.act === 'callPlay') submitCall({ slot: +b.dataset.arg });
+  if (b.dataset.act === 'callCov') { defCov = b.dataset.arg; Sound.play('tick'); for (const c of callEl.querySelectorAll('.cov')) c.classList.toggle('on', c.dataset.arg === defCov); return; }
+  if (b.dataset.act === 'callPlay') submitCall(snap && snap.pos !== myIdx ? { slot: +b.dataset.arg, cov: defCov } : { slot: +b.dataset.arg });
   else if (b.dataset.act === 'callSp') submitCall({ sp: b.dataset.arg });
   else if (b.dataset.act === 'callTO') callTimeout();
 });
@@ -834,7 +840,8 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (['KeyZ', 'Space', 'KeyJ', 'Enter'].includes(e.code)) { local.ap++; local.a = true; e.preventDefault(); }
   else if (['KeyX', 'KeyK', 'ShiftLeft'].includes(e.code)) { local.bp++; e.preventDefault(); }
-  else if (/^Digit[1-8]$/.test(e.code) && !callEl.hidden && callEl.querySelector('.grid8')) submitCall({ slot: +e.code.slice(5) - 1 });
+  else if (/^Digit[1-8]$/.test(e.code) && !callEl.hidden && callEl.querySelector('.grid8')) submitCall(snap && snap.pos !== myIdx ? { slot: +e.code.slice(5) - 1, cov: defCov } : { slot: +e.code.slice(5) - 1 });
+  else if (['KeyM', 'KeyN', 'KeyB'].includes(e.code) && !callEl.hidden && callEl.querySelector('.covrow')) { defCov = { KeyM: 'man', KeyN: 'zone', KeyB: 'blitz' }[e.code]; for (const c of callEl.querySelectorAll('.cov')) c.classList.toggle('on', c.dataset.arg === defCov); }
   else if (e.code === 'KeyT') callTimeout();
   else if (e.code === 'Escape' || e.code === 'KeyP') ACT.pause();
 });
