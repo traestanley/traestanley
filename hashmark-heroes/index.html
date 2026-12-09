@@ -3215,11 +3215,11 @@ function figSide(g, C, frame, carry) {
   g.fillStyle = C.ol; g.beginPath(); g.ellipse(fc[0], fc[1], 1.9, 2.0, -lean * D2R, 0, 7); g.fill();
   g.fillStyle = C.sk; g.beginPath(); g.ellipse(fc[0], fc[1], 1.35, 1.5, -lean * D2R, 0, 7); g.fill();
   const eye = L(7.9, 1.6); g.fillStyle = C.ol; g.fillRect(eye[0] - 0.35, eye[1] - 0.3, 0.7, 0.6);
-  // facemask: a front bar standing straight up, joined back to the helmet by three short bars (a grid, seen from the side)
-  const fr = [L(8.5, 2.7), L(5.9, 2.7)], bars = [[L(8.3, 1.9), L(8.3, 2.7)], [L(7.0, 1.0), L(7.0, 2.7)], [L(5.95, 0.9), L(5.95, 2.7)]];
-  const mPath = () => { g.beginPath(); for (const [p0, p1] of [fr, ...bars]) { g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); } };
+  // facemask like the front view: two bars with one upright between them; the top bar runs back to the ear hole
+  const bars = [[L(7.45, -0.5), L(7.45, 2.75)], [L(6.15, 0.9), L(6.15, 2.75)], [L(7.45, 2.75), L(6.15, 2.75)]];
+  const mPath = () => { g.beginPath(); for (const [p0, p1] of bars) { g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); } };
   g.lineCap = 'round'; mPath(); g.strokeStyle = C.ol; g.lineWidth = 1.35; g.stroke(); mPath(); g.strokeStyle = '#c8ccd4'; g.lineWidth = 0.55; g.stroke();
-  figDot(g, L(7.7, -0.6), 0.6, C.ol); // ear hole
+  figDot(g, L(7.45, -0.6), 0.65, C.ol); // ear hole, where the top bar ends
   arm(nearArm[0], nearArm[1], false, carry);
 }
 // front / back view: knees drive up toward (or away from) the camera, arms pump, hips sway
