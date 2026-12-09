@@ -518,6 +518,10 @@ class Game {
     const d = Math.hypot(lx - qb.x, ly - qb.y), h = lob ? 3 + d * 0.3 : 0.9 + d * 0.11; // a 50-yard lob peaks about 18 yards up
     const B = this.ball; Object.assign(B, { s: 1, fx: qb.x, fy: qb.y, lx, ly, t: 0, T, h, lob: !!lob, tipped: {}, tgt: r });
     P.thrown = true; P.throwSpotX = qb.x; P.carrier = r; P.intended = r;
+    if (r.rname === 'screen' || r.rname === 'bubble') { // screen: the two linemen nearest it let their man go and lead the way
+      const ol = OLS.map(k => this.get(k)).filter(Boolean).sort((a, b) => Math.abs(a.y - r.y) - Math.abs(b.y - r.y)).slice(0, 2);
+      for (const b of ol) { if (b.eng) { b.eng.eng = null; b.eng.shedCD = 0.4; b.eng = null; } b.assign = null; b.passAssign = null; }
+    }
     this.stat(qb, 'pa', 1);
     this.sfx('throw');
   }
@@ -817,6 +821,7 @@ class Game {
       if (r.route === ROUTES.block) continue;
       let open = 99; for (const d of this.actors) if (!d.off && d.down <= 0) open = Math.min(open, dist(d, r));
       let s = Math.min(open, 6) + (r.x - P.los) * 0.05 + (P.play.primary === r.k ? 0.6 : 0) - (r.x < P.los && this.togo > 5 ? 1 : 0);
+      if (r.rname === 'screen' || r.rname === 'bubble') s -= pressure < 3 || P.play.primary === r.k ? 0.3 : 2.4; // a screen is the outlet, or the called play
       if (!this.isHuman(qb.team) && this.vsHuman && this.D.read === 0) s += rng() * 3; // rookie: the CPU QB doesn't always find the open man
       r._open = open; if (s > bs) { bs = s; best = r; }
     }

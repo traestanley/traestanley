@@ -177,22 +177,28 @@ const FORMS = {
 const OL_POS = [[-0.6, -4.4], [-0.6, -2.2], [-0.6, 0], [-0.6, 2.2], [-0.6, 4.4]];
 // Routes: waypoints [downfield, toward-sideline]; "cont" = keep running after last point
 const ROUTES = {
-  // three levels: short (about 5), middle (10-12) and deep (20+); breaks toward the sideline are wider, inside breaks less sharp
-  go: { w: [[32, 0]], cont: 1 }, slant: { w: [[3, 0], [12, -6]], cont: 1 }, out: { w: [[11, 0], [11, 9]], cont: 0 },
-  in: { w: [[12, 0], [12, -11]], cont: 1 }, post: { w: [[12, 0], [32, -7]], cont: 1 }, corner: { w: [[12, 0], [24, 11]], cont: 1 },
-  curl: { w: [[13, 0], [11, -1]], cont: 0 }, flat: { w: [[2, 4], [4, 13]], cont: 0 }, wheel: { w: [[2, 6], [6, 12], [32, 12]], cont: 1 },
-  screen: { w: [[-2, 4], [-1.5, 6]], cont: 0 }, drag: { w: [[3, 0], [4, -18]], cont: 1 }, seam: { w: [[28, -1]], cont: 1 },
-  hitch: { w: [[6, 0], [5, 0]], cont: 0 }, block: { w: [], cont: 0 },
+  // four levels: screens (at or behind the line), short (4-8 yards), intermediate (15-20) and deep (25+).
+  // waypoints are [downfield, toward-sideline] from where the receiver lines up; "cont" = keep running after the last point
+  screen: { w: [[2.5, 4], [3, 6.5]], cont: 0 }, bubble: { w: [[-1.5, 2.5], [-1.5, 4.5]], cont: 0 },
+  hitch: { w: [[6, 0], [5, 0]], cont: 0 }, qout: { w: [[6, 0], [6, 9]], cont: 0 }, slant: { w: [[2, 0], [7, -5]], cont: 1 },
+  drag: { w: [[5, 0], [5.5, -18]], cont: 1 }, flat: { w: [[3, 4], [5, 13]], cont: 0 },
+  in: { w: [[16, 0], [16, -11]], cont: 1 }, out: { w: [[17, 0], [17, 9]], cont: 0 }, curl: { w: [[18, 0], [16, -1]], cont: 0 },
+  comeback: { w: [[19, 0], [17, 4]], cont: 0 }, corner: { w: [[14, 0], [21, 11]], cont: 0 },
+  go: { w: [[32, 0]], cont: 1 }, post: { w: [[14, 0], [32, -7]], cont: 1 }, seam: { w: [[30, -1]], cont: 1 },
+  wheel: { w: [[2, 6], [6, 12], [32, 12]], cont: 1 }, sluggo: { w: [[5, 0], [4.6, 0.3], [32, 0]], cont: 1 },
+  block: { w: [], cont: 0 },
 };
+// every concept hits all four levels: a screen, something short, something at 15-20 and a deep shot
+// [name, WR1, WR2, TE, RB, primary, play-action]
 const PASS_CONCEPTS = [
-  ['Four Verts', 'go', 'go', 'seam', 'flat', 'WR1'], ['Slants', 'slant', 'slant', 'drag', 'block', 'WR2'],
-  ['Smash', 'hitch', 'hitch', 'corner', 'flat', 'TE'], ['Mesh', 'drag', 'in', 'hitch', 'flat', 'WR1'],
-  ['Post Wheel', 'post', 'curl', 'block', 'wheel', 'RB'], ['Flood', 'corner', 'out', 'flat', 'block', 'WR2'],
-  ['Curl Flat', 'curl', 'curl', 'flat', 'block', 'WR1'], ['Max Post', 'post', 'post', 'block', 'block', 'WR2'],
-  ['Outs', 'out', 'out', 'seam', 'flat', 'WR1'], ['RB Screen', 'go', 'go', 'block', 'screen', 'RB'],
-  ['PA Boot', 'corner', 'drag', 'flat', 'block', 'TE', 1], ['Sluggo', 'corner', 'post', 'curl', 'block', 'WR1'],
+  ['Verts', 'go', 'go', 'in', 'screen', 'WR1'], ['Slants', 'slant', 'slant', 'seam', 'screen', 'WR2'],
+  ['Smash', 'hitch', 'corner', 'seam', 'screen', 'WR2'], ['Mesh', 'drag', 'drag', 'post', 'screen', 'WR1'],
+  ['Post Wheel', 'post', 'curl', 'drag', 'wheel', 'RB'], ['Flood', 'go', 'out', 'flat', 'screen', 'WR2'],
+  ['Curl Flat', 'curl', 'curl', 'seam', 'flat', 'WR1'], ['Post Dig', 'post', 'in', 'block', 'screen', 'WR2'],
+  ['Outs', 'qout', 'out', 'seam', 'flat', 'WR2'], ['RB Screen', 'go', 'in', 'block', 'screen', 'RB'],
+  ['PA Boot', 'post', 'drag', 'corner', 'block', 'TE', 1], ['Sluggo', 'sluggo', 'comeback', 'hitch', 'screen', 'WR1'],
 ];
-const WR3_ROUTE = { 'Four Verts': 'seam', 'Slants': 'slant', 'Smash': 'hitch', 'Mesh': 'out', 'Post Wheel': 'in', 'Flood': 'go', 'Curl Flat': 'hitch', 'Max Post': 'block', 'Outs': 'hitch', 'RB Screen': 'go', 'PA Boot': 'go', 'Sluggo': 'slant' };
+const WR3_ROUTE = { 'Verts': 'hitch', 'Slants': 'in', 'Smash': 'hitch', 'Mesh': 'in', 'Post Wheel': 'bubble', 'Flood': 'corner', 'Curl Flat': 'bubble', 'Post Dig': 'hitch', 'Outs': 'bubble', 'RB Screen': 'hitch', 'PA Boot': 'bubble', 'Sluggo': 'slant' };
 const PASS_FORMS = ['Shotgun', 'Trips', 'Singleback'];
 const RUN_TYPES = [
   ['Dive', 'RB', [[0, 1], [14, 1]], 0], ['Sweep R', 'RB', [[-3, 8], [1, 15], [22, 16]], 0],
