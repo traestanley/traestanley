@@ -33,7 +33,7 @@ class Game {
     this.inputs = [newInput(), newInput()];
     this.score = [0, 0]; this.quarter = 1; this.clock = this.qlen;
     this.box = {}; // pid -> stats for this game
-    this.PANC = 0.2;
+    this.PANC = 0.1;
     this.vsHuman = this.ctrl.some(c => c !== 'cpu') && this.ctrl.some(c => c === 'cpu');
     this.D = this.vsHuman ? (DIFF[this.diff] || DIFF.pro) : DIFF_CPU; this.adjC = {};
     this.recvFirst = rng() < 0.5 ? 0 : 1;
@@ -617,7 +617,7 @@ class Game {
           // a dominant blocker can put his man on the ground (a pancake) and go find someone at the next level
           if (bl && adv > 0.25 && bl.k[0] === "O" && DLS.includes(dfn.k) && rng() < (adv - 0.25) * this.PANC * dt) { dfn.down = 1.3; dfn.eng = null; bl.eng = null; bl.assign = null; bl.passAssign = null; dfn.shedCD = 1.5; continue; }
           // a dominant defender sheds faster
-          if (adv < -0.25) dfn.shed -= dt * (-adv - 0.25) * 0.6;
+          if (adv < -0.25) dfn.shed -= dt * (-adv - 0.25) * 0.35;
           if (bl && Math.abs(adv) > 0.01) {
             let dx, dy;
             if (P.play.kind === 'run' && !P.ret) { const s = dfn.y >= P.holeY ? 1 : -1; dx = adv > 0 ? 1 : -1; dy = adv > 0 ? s * 0.6 : -s * 0.4; }
