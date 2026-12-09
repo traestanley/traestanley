@@ -4,9 +4,9 @@
 // frame: 0-7 = the run cycle, 's' = standing. carry = tucks the ball.
 // game pants: white, gray, team color or dark, with a stripe down the side and team socks
 let FIGX = { build: false, shade: false, swag: false }; // look add-ons: athletic build, cel shading, swagger gear
-// body types by position: 0 = standard (TE, LB), 1 = lean (RB, WR, CB, S, K), 2 = tall QB, 3 = big and tall (OL, DL)
+// body types by position: 0 = standard (TE, LB), 1 = lean (RB, S, K), 2 = tall and skinny QB, 3 = big and tall (OL, DL), 4 = skinny (WR, CB)
 // h = height, w = width (front and back views), t = extra limb thickness, tw = torso width (side view)
-const FIG_BODIES = [{ h: 1, w: 1, t: 0, tw: 1 }, { h: 0.98, w: 0.9, t: -0.45, tw: 0.88 }, { h: 1.08, w: 0.95, t: -0.15, tw: 0.95 }, { h: 1.07, w: 1.17, t: 1.2, tw: 1.28 }];
+const FIG_BODIES = [{ h: 1, w: 1, t: 0, tw: 1 }, { h: 0.98, w: 0.9, t: -0.45, tw: 0.88 }, { h: 1.08, w: 0.88, t: -0.95, tw: 0.84 }, { h: 1.07, w: 1.17, t: 1.2, tw: 1.28 }, { h: 1.0, w: 0.86, t: -1.05, tw: 0.82 }];
 let FIG_BODY = FIG_BODIES[0], FIG_BODY_ON = true;
 let PANT_STYLE = 'kit'; // 'kit' = home and away uniforms; the other styles are only used for art previews
 function hexLum(h) { if (!h || h[0] !== '#') return 0.5; const n = parseInt(h.slice(1, 7), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; }
@@ -54,7 +54,7 @@ const D2R = Math.PI / 180;
 // an arm: short tight sleeve with a stripe, a bare bicep, forearm (or a compression sleeve), wrist tape and a glove
 function figArm(g, C, sh, elb, hand, far) {
   const m = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], hem = m(sh, elb, 0.5), wr = m(elb, hand, 0.74);
-  const B = (FIGX.build ? 1 : 0) + FIG_BODY.t * 0.8;
+  const B = (FIGX.build ? 1 : 0) + FIG_BODY.t * (FIG_BODY.t < 0 ? 1.2 : 0.8);
   figLine(g, sh, elb, 3.9 + B * 0.5, C.ol); figLine(g, elb, hand, 3.3 + B * 0.45, C.ol); figDot(g, hand, 1.75 + B * 0.15, C.ol); figDot(g, m(sh, elb, 0.72), 2.05 + B * 0.45, C.ol);
   figLine(g, sh, hem, 3.0, far ? C.jerD : C.jer); // sleeve over the pads
   figLine(g, m(sh, elb, 0.38), m(sh, elb, 0.46), 3.0, far ? C.gloveD : (C.num || C.hel || C.jerL)); // sleeve stripe
@@ -126,7 +126,7 @@ function figSide(g, C, frame, carry) {
     figLine(g, hip, knee, 4.6 + B * 0.8, C.ol); figLine(g, knee, ankle, 3.7 + B * 0.3, C.ol); if (B > 0) figDot(g, calf, 1.8 + B * 0.15, C.ol);
     figLine(g, hip, knee, 3.4 + B * 0.8, pant); figLine(g, knee, figAt(knee, a[1], SH * 0.42), 2.6 + B * 0.3, pant); if (B > 0) figDot(g, calf, 1.2 + B * 0.15, pant);
     if (FIGX.shade && !far) figLine(g, figAt(figAt(hip, a[0], 0.6), a[0] - 90, 1.2 + B * 0.4), figAt(figAt(hip, a[0], TH * 0.9), a[0] - 90, 1.0 + B * 0.4), 0.9, C.pantD); // shadow on the back of the thigh if (!far && C.stripe) figLine(g, figAt(hip, a[0], 0.6), figAt(hip, a[0], TH * 0.95), 0.6, C.stripe);
-    figLine(g, figAt(knee, a[1], SH * 0.42), ankle, 2.4, sock);
+    figLine(g, figAt(knee, a[1], SH * 0.42), ankle, 2.4 + Math.min(0, B) * 0.35, sock);
     figLine(g, figAt(knee, a[1], SH * 0.62), figAt(knee, a[1], SH * 0.76), 2.4, far ? '#c8c8c8' : '#f4f4f4');
     figCleat(g, C, ankle, a[1], far);
     return o;

@@ -94,7 +94,7 @@ const SKIN_TONES = [['#f2cba6', '#d2a27c'], ['#e0aa7e', '#bd875c'], ['#c68b5c', 
 const SKIN_W = [0.1, 0.12, 0.14, 0.2, 0.24, 0.2];
 function rollSkin() { let r = rng(); for (let i = 0; i < SKIN_W.length; i++) { r -= SKIN_W[i]; if (r <= 0) return i; } return 4; }
 // players saved before skin tones existed get a fixed one from their id, so it never changes between visits
-function bodyOf(p) { const q = p && p.pos; return q === 'QB' ? 2 : q === 'OL' || q === 'DL' ? 3 : q === 'TE' || q === 'LB' || !q ? 0 : 1; } // body type for the on-field figure
+function bodyOf(p) { const q = p && p.pos; return q === 'QB' ? 2 : q === 'OL' || q === 'DL' ? 3 : q === 'WR' || q === 'CB' ? 4 : q === 'TE' || q === 'LB' || !q ? 0 : 1; } // body type for the on-field figure
 function skinOf(p) { if (!p) return 3; if (p.skin == null) { let h = (p.id || 0) * 2654435761 % 4294967296, r = (h % 1000) / 1000; let i = 0; for (; i < SKIN_W.length - 1; i++) { r -= SKIN_W[i]; if (r <= 0) break; } p.skin = i; } return p.skin; }
 function makePlayer(pos, q, age) {
   const p = { id: PID++, pos, age: age || rng.int(21, 31), first: rng.pick(FIRST), last: rng.pick(LAST), num: 0, skin: rollSkin() };
