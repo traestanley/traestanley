@@ -2,7 +2,9 @@
 const FW = 53.33, CY = FW / 2;
 const KNEEL_RUN = 30;
 const KICK_Z = 0.38; // a ball on the tee / spotted by the holder sits at the height of the kicker's toe
-const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd', 'hh', 'sw', 'ct']; // fixed body poses sent to the renderer
+const POSE_CODES = ['', 'j', 'k1', 'k2', 'k3', 'kn', 'ph', 'pd', 'hh', 'sw', 'ct', 's3', 's2', 'sx', 'sq'];
+// pre-snap stances: linemen in a three-point stance, backs and linebackers in a two-point crouch, receivers and corners split, the QB ready
+const stanceOf = k => /^(OL|DL|TE)/.test(k) ? 's3' : /^(RB|LB|S)/.test(k) ? 's2' : /^(WR|CB)/.test(k) ? 'sx' : k === 'QB' ? 'sq' : ''; // fixed body poses sent to the renderer
 const POSCODE = { QB: 0, RB: 1, WR1: 2, WR2: 3, TE: 4, OL1: 5, OL2: 6, DL1: 7, DL2: 8, LB1: 9, LB2: 10, CB1: 11, CB2: 12, S: 13, WR3: 14, OL3: 15, OL4: 16, OL5: 17, DL3: 18, DL4: 19, LB3: 20, S2: 21, K: 22, P: 23, H: 24, KR: 25 };
 for (let i = 1; i <= 11; i++) { POSCODE['C' + i] = 25 + i; POSCODE['R' + i] = 36 + i; }
 const ELIG = ['RB', 'WR1', 'WR2', 'TE', 'WR3'];
@@ -382,9 +384,10 @@ class Game {
         else if (inp.ap && P.t > 0.35 && P.aHold == null) { if (!inp.a) this.throwTo(this.eligibles()[this.target[t]], true); else P.aHold = P.t; } // quick tap: lob
         else if (P.aHold != null && (!inp.a || P.t - P.aHold > 0.45)) { this.throwTo(this.eligibles()[this.target[t]], P.t - P.aHold < 0.16); P.aHold = null; } // held: dart
       } else if (t === d && this.ball.s !== 2 && !(P.carrier.team === d)) {
-        if (inp.bp) { // switch to defender closest to the ball
-          let best = null, bd = 1e9; for (const a of A) if (!a.off) { const dd = Math.hypot(a.x - this.ball.x, a.y - this.ball.y); if (dd < bd) { bd = dd; best = a; } }
-          if (best) this.userDef[t] = best.k; this.sfx('tick');
+        if (inp.bp) { // switch: the ball in the air goes to the man nearest where it comes down; quick repeat presses walk out to the next man
+          const B = this.ball, rx = B.s === 1 && B.lx != null ? B.lx : B.x, ry = B.s === 1 && B.ly != null ? B.ly : B.y;
+          const nx = this.nextSwitch(A.filter(a => !a.off && a.down <= 0), rx, ry, this.userDef[t], t, B.s !== 1 ? a => /^(CB|S)/.test(a.k) ? 0 : /^LB/.test(a.k) ? 1 : 2 : null);
+          if (nx) this.userDef[t] = nx.k; this.sfx('tick');
         }
         const me = this.get(this.userDef[t]);
         if (inp.ap && me) {
@@ -404,7 +407,7 @@ class Game {
       if (inp.bp && B.s === 1 && t === o && me && me.off && !(me.jump > 0) && me.jumpAt == null) { me.jump = 0.55; me.jumpAt = B.t; this.sfx('tick'); }
       if (B.s === 0 && !pocket && me && me === P.carrier && me.down <= 0) {
         const inEZ = P.ret ? me.x <= 0 : !me.off && me.x >= 100;
-        if (inp.bp && inEZ && !P.ended) { me.down = 9; me.vx = 0; me.vy = 0; P.knelt = true; this.sfx('whistle'); return this.endPlay(P.ret ? { type: 'tackle', spot: 0 } : { type: 'intend', spot: me.x }); }
+        if (inp.bp && inEZ && !P.ended) { me.pose = 'kn'; me.vx = 0; me.vy = 0; me.tx = me.x; me.ty = me.y; P.knelt = true; this.sfx('whistle'); return this.endPlay(P.ret ? { type: 'tackle', spot: 0 } : { type: 'intend', spot: me.x }); }
         if (inp.bp && !me.cdive) { me.cdive = true; me.dive = 0.3; me.juke = 0; this.sfx('tick'); }
         // juke: flick the stick sideways while running
         const lat = inp.ay, prev = me.jkPrev || 0; me.jkPrev = lat;
@@ -478,6 +481,7 @@ class Game {
         a.vx += (dvx - a.vx) * k; a.vy += (dvy - a.vy) * k;
       }
       a.x += a.vx * dt; a.y += a.vy * dt;
+      if (!P || a !== P.carrier) { if (a.x < -11.5) { a.x = -11.5; a.vx = Math.max(0, a.vx); } else if (a.x > 111.5) { a.x = 111.5; a.vx = Math.min(0, a.vx); } } // nobody else wanders off past the end lines
       if (Math.abs(a.vx) > 0.3) a.face = a.vx > 0 ? 1 : -1;
       a.anim += Math.hypot(a.vx, a.vy) * dt;
       if (a !== P.carrier) a.y = clamp(a.y, -1, FW + 1);
@@ -641,6 +645,9 @@ class Game {
     if (offCar && c.x >= 100) return this.endPlay({ type: 'td', spot: 100 });
     if (!offCar && c.x <= 0) return this.endPlay({ type: 'deftd' });
     if (c.y < 0 || c.y > FW) return this.endPlay({ type: offCar ? 'oob' : 'intend', spot: c.x });
+    // out the back of an end zone (the end line is 10 yards deep): a returner or interception return is a touchback, an offensive carrier driven out of his own is a safety
+    if (offCar && c.x < -10) return this.endPlay({ type: 'tackle', spot: P.ret ? 0 : -1 });
+    if (!offCar && c.x > 110) return this.endPlay({ type: 'intend', spot: 105 });
     // tackles
     const mashes = c.mash.filter(t => t > P.t - 1).length;
     for (const a of this.actors) {
@@ -1310,10 +1317,24 @@ class Game {
     const inp = this.inputs[o], cover = this.actors.filter(a => a.k[0] === 'C' && a.down <= 0), F = K.fl, B = this.ball;
     const near = (x, y) => cover.slice().sort((u, v) => Math.hypot(u.x - x, u.y - y) - Math.hypot(v.x - x, v.y - y))[0];
     if (this.koCtl == null) { const c = near(F.lx, F.ly); if (c) this.koCtl = c.k; }
-    if (inp.bp) { const c = near(B.x, B.y); if (c) { this.koCtl = c.k; this.sfx('tick'); } }
+    if (inp.bp) { const c = this.nextSwitch(cover, B.x, B.y, this.koCtl, o); if (c) { this.koCtl = c.k; this.sfx('tick'); } }
     const me = this.get(this.koCtl); if (!me || me.down > 0) return;
     const m = Math.hypot(inp.ax, inp.ay), fl = this.flipped() ? -1 : 1;
     if (m > 0.2) { me.tx = me.x + fl * inp.ax / Math.max(1, m) * 3; me.ty = me.y + fl * inp.ay / Math.max(1, m) * 3; me.mult = 1; me.touched = true; }
+  }
+  // the next man to control: sorted by distance to (x, y); a fresh press takes the nearest one you don't already have, a quick repeat press the next one out
+  // tier (optional): repeat presses run through the low tiers first (on pass defense: corners and safeties, then linebackers)
+  nextSwitch(pool, x, y, cur, t, tier) {
+    if (!pool.length) return null;
+    const d = a => Math.hypot(a.x - x, a.y - y), near = pool.slice().sort((u, v) => d(u) - d(v));
+    const L = tier ? [near[0], ...near.slice(1).sort((u, v) => tier(u) - tier(v) || d(u) - d(v))] : near;
+    this.swT = this.swT || [0, 0]; this.swL = this.swL || [null, null]; const rep = this.gt - this.swT[t] < 1.6; this.swT[t] = this.gt;
+    if (rep && this.swL[t]) { // keep walking the order fixed on the first press, so players moving around don't shuffle it
+      const keys = this.swL[t].filter(k => pool.some(a => a.k === k)), i = keys.indexOf(cur);
+      const k = keys[(i + 1) % keys.length]; return pool.find(a => a.k === k) || null;
+    }
+    this.swL[t] = L.map(a => a.k);
+    return L[0].k !== cur ? L[0] : L[1] || L[0];
   }
   kickGo() {
     const K = this.kick, P = this.play, B = this.ball, los = P.los, cy = P.cy;
@@ -1472,7 +1493,7 @@ class Game {
     const d = 1 - this.poss, near = this.nearestTo(kr, false), mine = this.koCtl != null && this.get(this.koCtl);
     if (mine && this.isHuman(d)) this.userDef[d] = this.koCtl; else if (near) this.userDef[d] = near.k;
     this.koCtl = null;
-    if (!this.isHuman(this.poss) && kr.x <= 0 && (kr.x < -4 || rng() < 0.5)) { kr.down = 9; this.play.knelt = true; this.endReturn({ type: 'tackle', spot: 0 }); }
+    if (!this.isHuman(this.poss) && kr.x <= 0 && (kr.x < -4 || rng() < 0.5)) { kr.pose = 'kn'; kr.vx = 0; kr.vy = 0; this.play.knelt = true; this.endReturn({ type: 'tackle', spot: 0 }); }
   }
   placeResult() {
     const K = this.kick, P = this.play, o = this.poss, dist2 = Math.round(117 - P.los), pat = K.type === 'pat', k = this.get('K');
@@ -1533,7 +1554,7 @@ class Game {
         if (tgt) { const i = tgt.indexOf(a); if (i >= 0) { f |= 64; if (this.target[o] === i) f |= 16;
           if (openLive && a.route && a.route !== ROUTES.block) { let n = 99; for (const d of this.actors) if (!d.off && d.down <= 0) n = Math.min(n, dist(a, d)); f |= n > 3 ? 512 : n > 1.5 ? 1024 : 2048; } } } // open / tight / covered
         if (P && P.carrier === a && this.ball.s === 2 && a.down > 0) f |= 4096; if (a.hide) f |= 16384; if (a.kb != null && this.gt - a.kb < 0.7) f |= 32768; if (a.dive > 0) f |= 32; if (a.jump > 0) f |= 128; if (P && P.cel === a && this.phase === 'dead') f |= 256;
-        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : 0, skinOf(a.p), bodyOf(a.p)];
+        return [r2(X(a.x)), r2(Y(a.y)), a.team, POSCODE[a.k], f, a.p.num, fl ? -a.face : a.face, Math.round(a.anim * 10) / 10, a.react && this.gt >= a.react.from && this.gt < a.react.to ? POSE_CODES.indexOf(a.react.pose) : a.pose ? POSE_CODES.indexOf(a.pose) : this.phase === 'pre' && Math.hypot(a.vx || 0, a.vy || 0) < 0.8 ? POSE_CODES.indexOf(stanceOf(a.k)) : 0, skinOf(a.p), bodyOf(a.p)];
       }),
       b: [r2(X(this.ball.x)), r2(Y(this.ball.y)), r2(this.ball.z), this.ball.s],
       msg: this.msg ? { t: this.msg.t, s: this.msg.s } : null, fx: this.fx.slice(-8),

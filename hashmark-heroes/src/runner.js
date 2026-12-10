@@ -103,6 +103,10 @@ const FIG_POSES = {
   hh: { lean: -4, near: [6, 2], far: [-6, -2], na: [150, 232], fa: [158, 238] }, // hands on his helmet after a miss
   sw: { lean: 10, near: [30, 8], far: [-24, -50], na: [168, 176], fa: [40, 70] }, // defender swats the ball away
   ct: { lean: 6, near: [28, 6], far: [-22, -48], na: [70, 150], fa: [78, 158] }, // hands in, ball to the chest
+  s3: { lean: 94, near: [60, -16], far: [44, -32], na: [4, 0], fa: [-24, 36] }, // three-point stance: down hand on the turf
+  s2: { lean: 34, near: [42, -38], far: [34, -46], na: [12, 72], fa: [6, 66] }, // two-point crouch, hands just above the knees
+  sx: { lean: 26, near: [36, -22], far: [-24, -60], na: [-30, 60], fa: [30, 96] }, // split stance: one foot back, ready to burst
+  sq: { lean: 20, near: [28, -28], far: [22, -34], na: [58, 82], fa: [52, 76] }, // QB ready for the snap
 };
 // where the toe of the kicking (near) foot is in a fixed pose, in figure units from the feet (x forward, y down)
 function figToe(frame) {

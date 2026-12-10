@@ -60,22 +60,32 @@ function frBall(g, c, ang, sc) {
   g.strokeStyle = '#f4efe6'; g.lineWidth = 0.18; g.beginPath(); g.moveTo(-0.5, -0.55); g.lineTo(0.5, -0.55); for (const x of [-0.3, 0, 0.3]) { g.moveTo(x, -0.72); g.lineTo(x, -0.4); } g.stroke(); // laces
   g.restore();
 }
+// a sprinter's stride, keyframed: [thigh, shin] angles (0 = straight down, + = forward) through one cycle.
+// The foot lands under him, the leg pushes off straight behind, the heel kicks up to the seat, the knee drives high, then the leg reaches out.
+const FR_STRIDE = [[0.00, 28, 14], [0.14, 4, -30], [0.32, -34, -52], [0.46, -24, -128], [0.60, 22, -112], [0.74, 66, -26], [0.88, 48, 12], [1.00, 28, 14]];
+function frStride(p) {
+  const t = ((p / (Math.PI * 2)) % 1 + 1) % 1, K = FR_STRIDE;
+  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1], u = (t - a[0]) / (b[0] - a[0]), e = (1 - Math.cos(u * Math.PI)) / 2; // ease between keys
+  return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+}
+// arms pump hard from the shoulder, elbows near 90 degrees: hand up by the face in front, back past the hip behind
+function frPump(p) { const s = Math.sin(p); return [14 + 52 * s, 14 + 52 * s + 92 - 22 * Math.max(0, -s)]; }
 // side view, facing right. Same angle conventions and poses as figSide in runner.js.
 function figSideR(g, C, frame, carry, P0) {
   const pose = P0 || FIG_POSES[frame], run = !pose && frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0;
   const k = 1 + FIG_BODY.t * 0.12, kt = FIG_BODY.tw; // limb thickness and torso depth by body type
   const legAng = p => {
     if (!run) return [p ? 8 : -8, p ? 0 : -12];
-    const th = 44 * Math.sin(p), sw = Math.cos(p);
-    const bend = 16 + 84 * Math.pow(Math.max(0, sw), 1.3) + 30 * Math.max(0, -Math.sin(p)) * Math.max(0, -sw);
-    return [th, th - bend];
+    return frStride(p);
   };
-  const lean = pose ? pose.lean : run ? 13 : 3, TH = FR.TH, SH = FR.SH;
+  const lean = pose ? pose.lean : run ? 17 : 3, TH = FR.TH, SH = FR.SH;
   const legs = pose ? [pose.near, pose.far] : [ph, ph + Math.PI].map(legAng);
   const footY = a => Math.cos(a[0] * D2R) * TH + Math.cos(a[1] * D2R) * SH;
-  const hip = pose && pose.hip0 ? [0, 0] : pose && pose.hip ? [0, pose.hip * 1.39] : [0, -Math.max(footY(legs[0]), footY(legs[1])) - FR.FOOT];
+  const grounded = -Math.max(footY(legs[0]), footY(legs[1])) - FR.FOOT, cruise = -(TH + SH) * 0.95 - FR.FOOT;
+  const hip = pose && pose.hip0 ? [0, 0] : pose && pose.hip ? [0, pose.hip * 1.39] : [0, run ? Math.min(grounded + 0.25, grounded * 0.4 + cruise * 0.6) : grounded]; // a steady body: only a little bounce, feet leave the turf between strides
   const up = 180 - lean, fw = 90 - lean, L = (u, v) => figAt(figAt(hip, up, u), fw, v);
-  const dk = (c, far) => far ? frShade(c, -0.28) : c;
+  const dk = (c, far) => far ? frShade(c, -0.42) : c; // the far leg and arm sit in shadow so you can tell the legs apart
   const leg = (a, far) => {
     const knee = figAt(hip, a[0], TH), ankle = figAt(knee, a[1], SH), cuff = figAt(knee, a[1], SH * 0.3);
     frCleat(g, C, ankle, a[1], far);
@@ -103,8 +113,8 @@ function figSideR(g, C, frame, carry, P0) {
     const st = figAt(sh, ua, FR.UA * 0.3), n0 = figAt(st, ua + 90, 2), n1 = figAt(st, ua - 90, 2); g.strokeStyle = far ? frShade(C.num || C.hel || C.jerL, -0.3) : (C.num || C.hel || C.jerL); g.lineWidth = 0.4;
     g.beginPath(); g.moveTo(n0[0], n0[1]); g.lineTo(n1[0], n1[1]); g.stroke(); g.restore();
   };
-  const swing = run ? 52 * Math.sin(ph) : 0;
-  const farArm = pose ? pose.fa : run ? [-swing + 8, -swing + 100] : [6, 26], nearArm = pose ? pose.na : carry ? [22, 128] : run ? [swing + 8, swing + 100] : [-4, 20];
+  const swing = run ? 44 * Math.sin(ph) : 0;
+  const farArm = pose ? pose.fa : run ? frPump(ph) : [6, 26], nearArm = pose ? pose.na : carry ? [22, 128] : run ? frPump(ph + Math.PI) : [-4, 20];
   arm(farArm[0], farArm[1], true);
   leg(legs[1], true);
   // torso: big shoulder pads up top, a narrower waist tucked into the pants
@@ -180,10 +190,10 @@ function drawPupR(g, pose, c1, c2, x, y, sc, rot, flip, num, opt) {
 function figFrontR(g, C, frame, carry, back) {
   const run = frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0, k = 1 + FIG_BODY.t * 0.12;
   const lift = p => run ? Math.pow(Math.max(0, Math.sin(p)), 0.8) : 0;
-  const LF = [lift(ph), lift(ph + Math.PI)], bob = run ? -0.9 * Math.abs(Math.cos(ph)) : 0, sway = run ? 0.45 * Math.cos(ph) : 0;
+  const LF = [lift(ph), lift(ph + Math.PI)], bob = run ? -0.5 * Math.abs(Math.cos(ph)) : 0, sway = run ? 0.35 * Math.cos(ph) : 0;
   const hipY = -(FR.TH + FR.SH + FR.FOOT) + 0.3 + bob, shY = hipY - 5.9, hc = [0, hipY - 9.1];
   const leg = (x, l) => {
-    const footY = -0.55 - l * 3.6, far = false;
+    const footY = -0.55 - l * 2.5, far = false;
     if (l > 0.25 && !back) { // knee driving at the camera: a short, wide thigh, the shin tucked under it
       const kneeY = hipY + FR.TH * (1 - 0.5 * l);
       g.beginPath(); g.ellipse(x, footY + 0.45, 1.25 * k, 0.75, 0, 0, 7); frPaint(g, C.cleat, [x - 1, footY], [x + 1, footY + 1]);
@@ -284,6 +294,6 @@ function frNumber(g, C, n, x, y, h) {
 // where the number sits on a front / back sprite, in figure units from the feet (matches figFrontR)
 function figNumAt(view, frame, body) {
   const B = FIG_BODIES[FIG_BODY_ON ? body || 0 : 0] || FIG_BODIES[0], run = frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0;
-  const bob = run ? -0.9 * Math.abs(Math.cos(ph)) : 0, sway = run ? 0.45 * Math.cos(ph) : 0, shY = -(FR.TH + FR.SH + FR.FOOT) + 0.3 + bob - 5.9;
+  const bob = run ? -0.5 * Math.abs(Math.cos(ph)) : 0, sway = run ? 0.35 * Math.cos(ph) : 0, shY = -(FR.TH + FR.SH + FR.FOOT) + 0.3 + bob - 5.9;
   return { x: sway * B.w, y: (shY + (view === 'back' ? 2.65 : 2.15)) * B.h, h: (view === 'back' ? 3.0 : 2.3) * B.h, w: B.w };
 }
