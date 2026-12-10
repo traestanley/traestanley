@@ -97,7 +97,8 @@ function figSideR(g, C, frame, carry, P0) {
     frPaint(g, dk(C.glove, far), [0.6, -0.6], [-0.6, 0.6], { ol: frShade(C.glove, -0.7) }); g.restore();
     frLimb(g, sh, elb, 1.28 * k, 0.9 * k, skin, { p: 0.2 * k, q: 0.36 * k, at: 0.55 }); // upper arm: triceps behind, biceps in front
     const hem = figAt(sh, ua, FR.UA * 0.42);
-    frLimb(g, sh, hem, 1.4 * k, 1.3 * k, dk(C.jer, far), { at: 0.5, ol: frShade(C.jer, -0.25), ow: 0.15 }); // tight sleeve over the top of the arm
+    frLimb(g, sh, hem, 1.36 * k, 1.26 * k, dk(C.jer, far), { at: 0.5, ol: dk(C.jer, far), ow: 0.01, hi: 0.15 }); // tight sleeve over the top of the arm, flowing out of the pad
+    { const h0 = figAt(hem, ua + 90, 1.22 * k), h1 = figAt(hem, ua - 90, 1.22 * k); g.strokeStyle = frShade(C.jer, far ? -0.55 : -0.4); g.lineWidth = 0.22; g.beginPath(); g.moveTo(h0[0], h0[1]); g.lineTo(h1[0], h1[1]); g.stroke(); } // hem
     g.save(); frLimbPath(g, sh, hem, 1.4 * k, 1.3 * k, 0, 0, 0.5); g.clip(); // sleeve stripe, across the arm
     const st = figAt(sh, ua, FR.UA * 0.3), n0 = figAt(st, ua + 90, 2), n1 = figAt(st, ua - 90, 2); g.strokeStyle = far ? frShade(C.num || C.hel || C.jerL, -0.3) : (C.num || C.hel || C.jerL); g.lineWidth = 0.4;
     g.beginPath(); g.moveTo(n0[0], n0[1]); g.lineTo(n1[0], n1[1]); g.stroke(); g.restore();
@@ -113,7 +114,7 @@ function figSideR(g, C, frame, carry, P0) {
   g.strokeStyle = frShade(C.jer, -0.3); g.lineWidth = 0.3; g.beginPath(); const s1 = L(4.8, -2.5 * kt), s2 = L(5.4, 0.2), s3 = L(4.9, 2.5 * kt); g.moveTo(s1[0], s1[1]); g.quadraticCurveTo(s2[0], s2[1], s3[0], s3[1]); g.stroke(); // edge of the pad
   g.strokeStyle = C.num || C.hel || C.jerL; g.lineWidth = 0.38; g.beginPath(); const sd = L(1.1, 0.15), sd2 = L(4.3, 0.35); g.moveTo(sd[0], sd[1]); g.lineTo(sd2[0], sd2[1]); g.stroke(); // side panel
   if (C.numTxt != null) { // close-ups: the number on the side of the jersey
-    const nc = L(3.6, 0.5 * kt); g.save(); g.translate(nc[0], nc[1]); g.rotate(-lean * D2R); if (C.flipTxt) g.scale(-1, 1);
+    const nc = L(3.7, -1.25 * kt); g.save(); g.translate(nc[0], nc[1]); g.rotate(-lean * D2R); if (C.flipTxt) g.scale(-1, 1);
     g.font = 'bold 2.6px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 0.35; g.strokeStyle = frShade(C.jer, -0.6); g.strokeText(String(C.numTxt), 0, 0); g.fillStyle = C.num || C.hel; g.fillText(String(C.numTxt), 0, 0); g.restore();
   }
@@ -130,7 +131,7 @@ function figSideR(g, C, frame, carry, P0) {
   g.lineCap = 'butt'; g.strokeStyle = '#141418'; g.lineWidth = 0.6; g.beginPath(); { const b0 = L(1.45, -1.98 * k), b1 = L(1.45, 1.88 * k); g.moveTo(...b0); g.lineTo(...b1); } g.stroke();
   g.strokeStyle = '#3a3a42'; g.lineWidth = 0.14; g.beginPath(); { const b0 = L(1.6, -1.9 * k), b1 = L(1.6, 1.82 * k); g.moveTo(...b0); g.lineTo(...b1); } g.stroke();
   g.strokeStyle = frShade(C.pant, -0.4); g.lineWidth = 0.3; g.beginPath(); { const l0 = L(1.85, -0.6), l1 = L(1.05, -0.6); g.moveTo(...l0); g.lineTo(...l1); } g.stroke(); g.lineCap = 'round';
-  if (FIGX.swag && C.gear === 1 && !C.ref && !C.bare) frLimb(g, L(1.2, 1.4), L(-1.6, 1.7), 0.42, 0.5, '#f6f6f2', { ow: 0.2 }); // towel
+  if (FIGX.swag && C.gear === 1 && !C.ref && !C.bare) frLimb(g, L(1.45, 1.55), L(-0.35, 1.75), 0.36, 0.44, '#f6f6f2', { ow: 0.18 }); // towel
   // neck
   frLimb(g, L(6.6, 0.6), L(7.8, 0.85), 1.0, 0.95, C.skD);
   if (C.bare || C.ref) { // trainer / referee: head, hair or a cap
@@ -215,7 +216,7 @@ function figFrontR(g, C, frame, carry, back) {
     g.beginPath(); g.arc(hand[0], hand[1], 0.75 * k, 0, 7); frPaint(g, C.glove, [hand[0] - 0.6, hand[1] - 0.6], [hand[0] + 0.6, hand[1] + 0.6], { ol: frShade(C.glove, -0.7) });
     frLimb(g, sh, elb, 1.25 * k, 0.9 * k, C.sk, { p: 0.2 * k, q: 0.2 * k, at: 0.5 });
     const hem = [sh[0] + (elb[0] - sh[0]) * 0.45, sh[1] + (elb[1] - sh[1]) * 0.45];
-    frLimb(g, sh, hem, 1.4 * k, 1.32 * k, C.jer, { ol: frShade(C.jer, -0.25), ow: 0.15 });
+    frLimb(g, sh, hem, 1.36 * k, 1.28 * k, C.jer, { ol: C.jer, ow: 0.01, hi: 0.15 }); g.strokeStyle = frShade(C.jer, -0.4); g.lineWidth = 0.22; g.beginPath(); g.moveTo(hem[0] - 1.25 * k, hem[1] + 0.25); g.lineTo(hem[0] + 1.25 * k, hem[1] + 0.25); g.stroke();
     g.strokeStyle = C.num || C.hel || C.jerL; g.lineWidth = 0.4; g.beginPath(); g.moveTo(hem[0] - 1.25 * k, hem[1] - 0.35); g.lineTo(hem[0] + 1.25 * k, hem[1] - 0.35); g.stroke();
     handAt = hand;
   };
@@ -231,8 +232,8 @@ function figFrontR(g, C, frame, carry, back) {
   else if (back) { // nameplate and a big number
     g.fillStyle = frShade(C.jer, -0.18); g.fillRect(-2.3, shY + 0.1, 4.6, 0.75);
     g.font = 'bold 3.6px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 0.35; g.strokeStyle = frShade(C.jer, -0.6);
-    g.fillStyle = C.num || C.hel; g.fillRect(-1.85, shY + 1.35, 1.5, 2.6); g.fillRect(0.35, shY + 1.35, 1.5, 2.6); g.fillStyle = C.jer; g.fillRect(-1.3, shY + 1.95, 0.45, 1.4); g.fillRect(0.9, shY + 1.95, 0.45, 1.4);
-  } else { g.fillStyle = C.num || C.hel; g.fillRect(-1.45, shY + 1.1, 1.05, 2.1); g.fillRect(0.4, shY + 1.1, 1.05, 2.1); g.fillStyle = C.jer; g.fillRect(-1.1, shY + 1.55, 0.35, 1.2); g.fillRect(0.75, shY + 1.55, 0.35, 1.2); }
+    if (C.numTxt != null) frNumber(g, C, C.numTxt, 0, shY + 2.65, 3.0);
+  } else if (C.numTxt != null) frNumber(g, C, C.numTxt, 0, shY + 2.15, 2.3);
   g.restore();
   // hips and seat of the pants over the tops of the thighs; the jersey tucks in at the waist
   const PV = [[-2.4, hipY - 0.95], [2.4, hipY - 0.95], [2.75, hipY + 0.5], [2.6, hipY + 1.9], [0.9, hipY + 1.55], [0, hipY + 1.2], [-0.9, hipY + 1.55], [-2.6, hipY + 1.9], [-2.75, hipY + 0.5]];
@@ -246,7 +247,7 @@ function figFrontR(g, C, frame, carry, back) {
   g.lineCap = 'butt'; g.strokeStyle = '#141418'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-2.48, hipY - 0.75); g.lineTo(2.48, hipY - 0.75); g.stroke(); g.lineCap = 'round';
   if (!back) { g.fillStyle = '#b9bcc4'; g.fillRect(-0.4, hipY - 1.02, 0.8, 0.55); g.fillStyle = '#141418'; g.fillRect(-0.2, hipY - 0.88, 0.4, 0.27); }
   else { g.fillStyle = frShade(C.pant, -0.4); for (const bx of [-1.2, 1.2]) g.fillRect(bx - 0.12, hipY - 1.05, 0.24, 0.6); } // belt loops
-  if (FIGX.swag && C.gear === 1 && !C.ref && !C.bare && !back) frLimb(g, [-1.7, hipY - 0.3], [-1.75, hipY + 2.2], 0.55, 0.6, '#f6f6f2', { ow: 0.2 }); // towel
+  if (FIGX.swag && C.gear === 1 && !C.ref && !C.bare && !back) frLimb(g, [-1.6, hipY - 0.75], [-1.65, hipY + 1.0], 0.42, 0.5, '#f6f6f2', { ow: 0.18 }); // towel
   if (carry && !back) frBall(g, [2.0, shY + 3.9], 0.35, 1.05); // the ball first, so the arm wraps over it
   arm(-3.75, ph, false); arm(3.75, ph + Math.PI, carry && !back);
   if (carry && back) { frBall(g, [4.8, shY + 3.4], 1.1, 0.9); arm(3.75, ph + Math.PI, false); }
@@ -274,4 +275,15 @@ function figFrontR(g, C, frame, carry, back) {
     const mPath = () => { g.beginPath(); g.moveTo(-1.9, hc[1] + 0.95); g.lineTo(1.9, hc[1] + 0.95); g.moveTo(-1.3, hc[1] + 1.95); g.lineTo(1.3, hc[1] + 1.95); g.moveTo(0, hc[1] + 0.95); g.lineTo(0, hc[1] + 2.05); };
     g.lineCap = 'round'; mPath(); g.strokeStyle = '#2a2c33'; g.lineWidth = 0.5; g.stroke(); mPath(); g.strokeStyle = '#d4d8df'; g.lineWidth = 0.24; g.stroke();
   } else { g.fillStyle = frShade(C.hel, -0.5); g.fillRect(-1.6, hc[1] + 1.65, 3.2, 0.5); } // the back of the shell over the neck
+}
+// a jersey number: team-colored digits with a dark edge
+function frNumber(g, C, n, x, y, h) {
+  g.save(); g.font = 'bold ' + h + 'px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = h * 0.16; g.strokeStyle = frShade(C.jer, -0.6); g.strokeText(String(n), x, y); g.fillStyle = C.num || C.hel; g.fillText(String(n), x, y); g.restore();
+}
+// where the number sits on a front / back sprite, in figure units from the feet (matches figFrontR)
+function figNumAt(view, frame, body) {
+  const B = FIG_BODIES[FIG_BODY_ON ? body || 0 : 0] || FIG_BODIES[0], run = frame !== 's', ph = run ? frame / RUN_FRAMES * Math.PI * 2 : 0;
+  const bob = run ? -0.9 * Math.abs(Math.cos(ph)) : 0, sway = run ? 0.45 * Math.cos(ph) : 0, shY = -(FR.TH + FR.SH + FR.FOOT) + 0.3 + bob - 5.9;
+  return { x: sway * B.w, y: (shY + (view === 'back' ? 2.65 : 2.15)) * B.h, h: (view === 'back' ? 3.0 : 2.3) * B.h, w: B.w };
 }

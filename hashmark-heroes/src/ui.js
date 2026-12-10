@@ -1018,4 +1018,4 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { R.
 fitStage();
 show(titleScreen);
 Cloud.init();
-window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup, figSprite, setPants: s => { PANT_STYLE = s; }, setBodies: on => { FIG_BODY_ON = on; }, setFigX: o => { FIGX = Object.assign({ build: false, shade: false, swag: false }, o); } }; // handy for testing in the console
+window.__hh = { get game() { return game; }, R, get league() { return L; }, get sound() { return Sound; }, ACT, Cloud, drawPup, figSprite, setPants: s => { PANT_STYLE = s; }, setBodies: on => { FIG_BODY_ON = on; }, setFigX: o => { FIGX = Object.assign({ build: false, shade: false, swag: false }, o); }, art: { figPal, figSideR, figFrontR, setBody: b => { FIG_BODY = FIG_BODIES[b] || FIG_BODIES[0]; } } }; // handy for testing in the console

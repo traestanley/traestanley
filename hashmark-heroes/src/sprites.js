@@ -112,7 +112,7 @@ Object.assign(Renderer.prototype, {
   },
   // a minor injury: the hurt player, a teammate and the trainer walk off together
   drawHelpers(snap) {
-    const g = this.g, H = snap.hx, T = snap.tm[H.tm], K = SPK, FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
+    const g = this.g, H = snap.hx, T = snap.tm[H.tm], K = SPK, FK = SPR_H * K / (FIGX.real ? 23.5 : 26), FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
     this.hxLast = this.hxLast || [];
     const order = H.f.map((h, i) => i).sort((i, j) => H.f[i][1] - H.f[j][1]);
     for (const i of order) {
@@ -146,7 +146,7 @@ Object.assign(Renderer.prototype, {
       g.strokeStyle = '#141418'; g.lineWidth = 3; g.beginPath(); g.ellipse(0.5, 0.5, 11 * K, 4.8 * K, 0, 0, 7); g.stroke();
       g.strokeStyle = '#ffe14d'; g.lineWidth = 1.6; g.stroke();
     }
-    const FK = SPR_H * K / 26, FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
+    const FK = SPR_H * K / (FIGX.real ? 23.5 : 26), FW2 = FIG_W * FK, FH2 = FIG_H * FK, dx = -FW2 / 2, dy = -FIG_FOOT * FK;
     this.kbT = this.kbT || []; if (f & 32768) this.kbT[i] = (this.kbT[i] || 0) + 1 / 60; else this.kbT[i] = 0;
     if ((f & 32768) && this.kbT[i] < 0.42) { // a big hit: he's lifted off his feet and spun to the turf
       const k = this.kbT[i] / 0.42, e = 1 - Math.pow(1 - k, 2), lift = Math.sin(k * Math.PI) * 9 * FK;
@@ -184,7 +184,13 @@ Object.assign(Renderer.prototype, {
     const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
     const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk, gr, bd);
     if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk, gr, bd), dx, dy, FW2, FH2); g.restore(); }
-    else g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
+    else {
+      g.drawImage(spr, Math.round(dx), Math.round(dy), FW2, FH2);
+      if (FIGX.real && view !== 'side' && num != null && !T.ref) { // the jersey number, drawn live so every player shows his own
+        const N = figNumAt(view, frame, bd), C = this.numPal || (this.numPal = {}), pk = T.c1 + T.c2, P = C[pk] || (C[pk] = figPal(T.c1, T.c2, 3, 0));
+        g.save(); g.translate(N.x * FK, N.y * FK); g.scale(FK * N.w, FK); frNumber(g, P, num, 0, 0, N.h); g.restore();
+      }
+    }
     let top = -20 * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
     if (mine || other) {
