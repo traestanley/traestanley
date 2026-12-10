@@ -101,7 +101,8 @@ tr.me td{background:rgba(255,225,77,.1)}tr.starter td:first-child{box-shadow:ins
 body.touch .pbtn{display:grid}
 #joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #fff6;background:#0004;pointer-events:none;z-index:3}
 #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;background:#fffb;border:3px solid #000;transform:translate(-50%,-50%)}
-#hintbar{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 44px);transform:translateX(-50%);background:rgba(8,10,18,.82);color:#fff;padding:5px 12px;border-radius:16px;font-size:12px;font-weight:600;pointer-events:none;transition:opacity .35s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;z-index:3;border:2px solid #000}
+#hintbar{position:absolute;left:50%;top:calc(100% - 20px);transform:translate(-50%,-50%);background:none;color:#fff;padding:0 8px;font-size:12px;font-weight:600;pointer-events:none;transition:opacity .35s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;z-index:3}
+body.touch #hintbar{max-width:calc(100vw - 400px);font-size:11px}
 #hintbar b{color:var(--y)}#hintbar[hidden]{display:none}#hintbar.fade{opacity:0}
 .rotate{display:none;position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap}
 body.portrait.touch #stage.live .rotate{display:block;top:auto;bottom:110px}

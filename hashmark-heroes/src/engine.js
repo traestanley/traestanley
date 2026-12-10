@@ -290,7 +290,7 @@ class Game {
     const recs = A.filter(a => ['WR1', 'WR2', 'WR3', 'TE'].includes(a.k)).sort((a, b) => a.y - b.y);
     const left = recs[0], right = recs[recs.length - 1], mids = recs.slice(1, -1);
     const teMid = mids.find(r => r.k === 'TE') || mids[1], other = mids.find(r => r !== teMid);
-    const blitzGap = match ? 0.5 : 1.6;
+    const blitzGap = match ? 2.0 : 2.6; // a clear yard of grass between the lines even when they guessed the play
     [-5.6, -1.9, 1.9, 5.6].forEach((dy, i) => mk(DLS[i], d, Ld.DL[i], los + blitzGap, cy + dy));
     mk('LB1', d, Ld.LB[0], los + 4.5, cy - 4.5);
     mk('LB2', d, Ld.LB[1], los + 4.8, cy);

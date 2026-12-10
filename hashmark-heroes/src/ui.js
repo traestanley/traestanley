@@ -952,7 +952,7 @@ function updateHint(s, offense, passing, mineHasBall) {
   if (el.dataset.h !== h) { el.dataset.h = h; el.dataset.t = now; if (h) el.innerHTML = h; el.hidden = !h; }
   // tips fade away quickly so they never cover the play; each new tip shows once
   const seen = updateHint.seen || (updateHint.seen = {}), dur = s.ph === 'live' ? 1400 : s.cut ? 1800 : 2600;
-  const fade = !h || now - el.dataset.t > dur || (seen[h] > 3 && now - el.dataset.t > 700);
+  const fade = !h || (s.msg && !s.cut && s.ph !== 'pre') || now - el.dataset.t > dur || (seen[h] > 3 && now - el.dataset.t > 700);
   if (fade && !el.classList.contains('fade')) { el.classList.add('fade'); if (h) seen[h] = (seen[h] || 0) + 1; }
   else if (!fade && el.classList.contains('fade')) el.classList.remove('fade');
 }
@@ -1010,6 +1010,7 @@ function fitStage() {
   VW = Math.round(clamp(VH * W / Math.max(1, H), VH * 1.4, VH * 2.3)); R.resize();
   const s = Math.min(W / VW, H / VH);
   cv.style.width = Math.floor(VW * s) + 'px'; cv.style.height = Math.floor(VH * s) + 'px';
+  const hb = $('#hintbar'); if (hb) hb.style.top = Math.round((H + VH * s) / 2 - FOOT * s / 2) + 'px'; // the hint sits in the strip under the field
   document.body.classList.toggle('portrait', H > W);
 }
 addEventListener('resize', fitStage);

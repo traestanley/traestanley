@@ -185,14 +185,14 @@ function teamOvr(t) { const r = teamRatings(t); return Math.round((r.pass + r.ru
 // ---------------- Play library: 36 pass + 24 run = 60 plays ----------------
 // Formation offsets: [dx behind LOS (negative), dy from field center (+ = bottom)]
 const FORMS = {
-  'Shotgun':    { QB: [-5, 0], RB: [-5, 2], TE: [-1, 6.6], WR1: [-0.6, -19], WR2: [-0.6, 19], WR3: [-1, -12] },
-  'Trips':      { QB: [-5, 0], RB: [-5, -2], TE: [-1, 6.6], WR1: [-1, 12], WR2: [-0.6, 19], WR3: [-0.6, -19] },
-  'Singleback': { QB: [-1.4, 0], RB: [-6, 0], TE: [-0.8, 6.6], WR1: [-0.6, -18], WR2: [-0.6, 17], WR3: [-1, -11] },
-  'I-Form':     { QB: [-1.4, 0], RB: [-7, 0], TE: [-0.8, 6.6], WR1: [-0.6, -17], WR2: [-0.6, 17], WR3: [-4.2, 0] },
-  'Pistol':     { QB: [-4, 0], RB: [-7, 0], TE: [-0.8, -6.6], WR1: [-0.6, -18], WR2: [-0.6, 18], WR3: [-1, 11] },
+  'Shotgun':    { QB: [-5, 0], RB: [-5, 2], TE: [-1.5, 6.6], WR1: [-1.1, -19], WR2: [-1.1, 19], WR3: [-1.5, -12] },
+  'Trips':      { QB: [-5, 0], RB: [-5, -2], TE: [-1.5, 6.6], WR1: [-1.5, 12], WR2: [-1.1, 19], WR3: [-1.1, -19] },
+  'Singleback': { QB: [-1.9, 0], RB: [-6, 0], TE: [-1.3, 6.6], WR1: [-1.1, -18], WR2: [-1.1, 17], WR3: [-1.5, -11] },
+  'I-Form':     { QB: [-1.9, 0], RB: [-7, 0], TE: [-1.3, 6.6], WR1: [-1.1, -17], WR2: [-1.1, 17], WR3: [-4.2, 0] },
+  'Pistol':     { QB: [-4, 0], RB: [-7, 0], TE: [-1.3, -6.6], WR1: [-1.1, -18], WR2: [-1.1, 18], WR3: [-1.5, 11] },
 };
 // five linemen: LT, LG, C, RG, RT
-const OL_POS = [[-0.6, -4.4], [-0.6, -2.2], [-0.6, 0], [-0.6, 2.2], [-0.6, 4.4]];
+const OL_POS = [[-1.1, -4.4], [-1.1, -2.2], [-1.1, 0], [-1.1, 2.2], [-1.1, 4.4]];
 // Routes: waypoints [downfield, toward-sideline]; "cont" = keep running after last point
 const ROUTES = {
   // four levels: screens (at or behind the line), short (4-8 yards), intermediate (15-20) and deep (25+).

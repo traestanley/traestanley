@@ -123,7 +123,7 @@ Object.assign(Renderer.prototype, {
       g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
       if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk, gr, bd), dx, dy, FW2, FH2); }
       else {
-        const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
+        const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 3.4 * RUN_FRAMES) % RUN_FRAMES : 's';
         const limp = kind === 0 && moving ? Math.abs(Math.sin(anim * 1.4)) * 1.5 : 0; // he favours one leg
         g.drawImage(figSprite(c1, c2, view, frame, false, face, sk, gr, bd), Math.round(dx), Math.round(dy + limp), FW2, FH2);
       }
@@ -133,7 +133,7 @@ Object.assign(Renderer.prototype, {
   drawPlayer(a, snap, me, i) {
     const [px, py] = this.toScreen(a[0], a[1]);
     this.g.save(); this.g.translate(px, py);
-    try { this.drawSprite(a, snap, me, i); } finally { this.g.restore(); }
+    try { this.drawSprite(a, snap, me, i); if (!(a[4] & (2 | 16384 | 32768))) this.drawMarks(a, snap, me); } finally { this.g.restore(); }
   },
   drawSprite(a, snap, me, i) {
     const g = this.g, [, , team, pc, f, num, face, anim, , sk, bd] = a, gr = num % 3, T = { c1: kitC1(snap.tm, team), c2: snap.tm[team].c2 }, K = SPK;
@@ -181,7 +181,7 @@ Object.assign(Renderer.prototype, {
     if (sp > 1.2) { const want = Math.abs(v[1]) > Math.abs(v[0]) * 1.35 ? (v[1] > 0 ? 'front' : 'back') : Math.abs(v[0]) > Math.abs(v[1]) * 1.1 ? 'side' : view; view = want; }
     else if (sp < 0.4 && !((this.moveT[i] || 0) > 0)) view = 'side';
     this.view[i] = view;
-    const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
+    const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 3.4 * RUN_FRAMES) % RUN_FRAMES : 's';
     const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk, gr, bd);
     if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk, gr, bd), dx, dy, FW2, FH2); g.restore(); }
     else {
@@ -191,7 +191,10 @@ Object.assign(Renderer.prototype, {
         g.save(); g.translate(N.x * FK, N.y * FK); g.scale(FK * N.w, FK); frNumber(g, P, num, 0, 0, N.h); g.restore();
       }
     }
-    let top = -20 * FK;
+  },
+  drawMarks(a, snap, me) { // the "you" arrow and receiver badges, drawn over the player whatever pose he's in
+    const g = this.g, [, , , pc, f] = a, FK = SPR_H * SPK / (FIGX.real ? 23.5 : 26);
+    let top = (FIGX.real ? -29 : -20) * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
     if (mine || other) {
       const col = mine ? '#ffe14d' : '#ff5a8a', y = top - 10;

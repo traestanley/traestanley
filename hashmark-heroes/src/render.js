@@ -1,7 +1,7 @@
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
 // The view always shows the whole field from sideline to sideline; its width follows the screen's shape.
-const HUD = 18, S = 6;
-let VH = HUD + Math.round((FW + 4) * S), VW = Math.round(VH * 16 / 9);
+const HUD = 18, S = 6, FOOT = 24; // FOOT: the message strip under the field
+let VH = HUD + Math.round((FW + 4) * S) + FOOT, VW = Math.round(VH * 16 / 9);
 // the field always fits sideline to sideline (S is the cross-field scale); along the field the camera
 // shows about VIEW_YDS yards, so wide phone screens zoom in rather than showing the whole length
 const VIEW_YDS = 65; let SX = Math.max(S, VW / VIEW_YDS);
@@ -14,8 +14,8 @@ class Renderer {
     for (let i = 0; i < 90; i++) this.drops.push([Math.random() * VW, Math.random() * VH, 0.5 + Math.random()]);
   }
   resize() { SX = Math.round(Math.max(S, VW / VIEW_YDS) * 10) / 10; if (this.c.width !== VW * 2) { this.c.width = VW * 2; this.c.height = VH * 2; } }
-  toScreen(x, y) { return [Math.round((x - this.cam.x) * SX + VW / 2), Math.round((y - this.cam.y) * S + HUD + (VH - HUD) / 2)]; }
-  toWorld(px, py) { return [(px - VW / 2) / SX + this.cam.x, (py - HUD - (VH - HUD) / 2) / S + this.cam.y]; }
+  toScreen(x, y) { return [Math.round((x - this.cam.x) * SX + VW / 2), Math.round((y - this.cam.y) * S + HUD + (VH - HUD - FOOT) / 2)]; }
+  toWorld(px, py) { return [(px - VW / 2) / SX + this.cam.x, (py - HUD - (VH - HUD - FOOT) / 2) / S + this.cam.y]; }
   buildField(snap) { // pre-render the static field for the current possession
     const key = snap.tm[0].ab + '|' + snap.tm[1].ab; if (this.fieldKey === key) return; this.fieldKey = key;
     const W = 140 * S, H = Math.ceil((FW + 8) * S), f = document.createElement('canvas'); f.width = W; f.height = H;
@@ -43,7 +43,7 @@ class Renderer {
     // camera follows the ball
     const bx = snap.hx ? snap.hx.f[0][0] : snap.b[0], by = snap.hx ? snap.hx.f[0][1] : snap.b[1]; // a hurt player being helped off gets the camera
     const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2;
-    const hw = VW / 2 / SX, hh = (VH - HUD) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
+    const hw = VW / 2 / SX, hh = (VH - HUD - FOOT) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
     const tx = fit(bx + 7 * dir, -10 + hw - ex, 110 - hw + ex), ty = 2 * hh >= FW + 3 ? FW / 2 + 0.6 : fit(by, hh - 6, FW - hh + 6);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     if (snap.boom && snap.boom[2] < 0.22) { this.cam.x += (Math.random() - 0.5) * 0.5; this.cam.y += (Math.random() - 0.5) * 0.5; } // the hit shakes the camera
@@ -86,7 +86,7 @@ class Renderer {
     if (snap.km) { this.drawMeter(snap.km); if (snap.km.ty === 'ko' && !snap.km.ons && ['sweep', 'meter'].includes(snap.km.st)) this.drawKickAim(snap); }
     let cutOn = false;
     if (snap.cut) { if (this.cutId !== snap.cut.id) { this.cutId = snap.cut.id; this.cutT = 0; } this.cutT += dt; cutOn = this.drawCut(snap.cut, snap, this.cutT); }
-    if (snap.msg && !cutOn) this.banner(snap.msg.t, snap.msg.s);
+    this.drawFoot(snap.msg && !cutOn && snap.ph !== 'pre' ? snap.msg : null);
     if (snap.brk) this.drawBreak(snap.brk, snap);
   }
   drawFlag(fl) { // the yellow flag on the turf and the referee standing over it
@@ -211,6 +211,15 @@ class Renderer {
     const ytxt = s.x === 50 ? '50' : s.x < 50 ? 'OWN ' + Math.round(s.x) : 'OPP ' + Math.round(100 - s.x);
     const sp = s.km ? { ko: 'KICKOFF', punt: 'PUNT', fg: 'FIELD GOAL ' + s.km.d, pat: 'EXTRA POINT' }[s.km.ty] : s.pk === 'ret' ? 'RETURN' : s.conv ? 'TRY FOR 1 OR 2' : null;
     g.fillStyle = '#ffe14d'; g.textAlign = 'right'; g.fillText(sp || ord + ' & ' + (s.fdx >= 100 ? 'GOAL' : s.tg) + '  ' + ytxt, VW - 30, HUD / 2 + 1);
+  }
+  drawFoot(m) { // play results live in a strip under the field so they never cover the players
+    const g = this.g, y = VH - FOOT; g.fillStyle = '#0a0d14'; g.fillRect(0, y, VW, FOOT);
+    if (!m) return;
+    const inc = /^incomplete/i.test(m.t), t = inc ? m.t.toUpperCase() : m.t;
+    g.fillStyle = inc ? '#ff4a4a' : '#ffe14d'; g.fillRect(0, y, VW, 2);
+    g.textBaseline = 'middle'; g.font = '12px ' + FONT; const tw = g.measureText(t).width; g.font = '8px ' + FONT; const sw = m.s ? g.measureText(m.s).width + 14 : 0;
+    const x0 = (VW - tw - sw) / 2; g.textAlign = 'left'; g.font = '12px ' + FONT; g.fillStyle = inc ? '#ff6a6a' : '#fff'; g.fillText(t, x0, y + FOOT / 2 + 1);
+    if (m.s) { g.font = '8px ' + FONT; g.fillStyle = '#cfd6e6'; g.fillText(m.s, x0 + tw + 14, y + FOOT / 2 + 1); }
   }
   banner(t, s) {
     const g = this.g, w = Math.max(200, t.length * 14 + 40), h = s ? 48 : 34, x = (VW - w) / 2, y = 64;

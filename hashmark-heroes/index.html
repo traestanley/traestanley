@@ -101,7 +101,8 @@ tr.me td{background:rgba(255,225,77,.1)}tr.starter td:first-child{box-shadow:ins
 body.touch .pbtn{display:grid}
 #joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #fff6;background:#0004;pointer-events:none;z-index:3}
 #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;background:#fffb;border:3px solid #000;transform:translate(-50%,-50%)}
-#hintbar{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 44px);transform:translateX(-50%);background:rgba(8,10,18,.82);color:#fff;padding:5px 12px;border-radius:16px;font-size:12px;font-weight:600;pointer-events:none;transition:opacity .35s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;z-index:3;border:2px solid #000}
+#hintbar{position:absolute;left:50%;top:calc(100% - 20px);transform:translate(-50%,-50%);background:none;color:#fff;padding:0 8px;font-size:12px;font-weight:600;pointer-events:none;transition:opacity .35s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;z-index:3}
+body.touch #hintbar{max-width:calc(100vw - 400px);font-size:11px}
 #hintbar b{color:var(--y)}#hintbar[hidden]{display:none}#hintbar.fade{opacity:0}
 .rotate{display:none;position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap}
 body.portrait.touch #stage.live .rotate{display:block;top:auto;bottom:110px}
@@ -346,14 +347,14 @@ function teamOvr(t) { const r = teamRatings(t); return Math.round((r.pass + r.ru
 // ---------------- Play library: 36 pass + 24 run = 60 plays ----------------
 // Formation offsets: [dx behind LOS (negative), dy from field center (+ = bottom)]
 const FORMS = {
-  'Shotgun':    { QB: [-5, 0], RB: [-5, 2], TE: [-1, 6.6], WR1: [-0.6, -19], WR2: [-0.6, 19], WR3: [-1, -12] },
-  'Trips':      { QB: [-5, 0], RB: [-5, -2], TE: [-1, 6.6], WR1: [-1, 12], WR2: [-0.6, 19], WR3: [-0.6, -19] },
-  'Singleback': { QB: [-1.4, 0], RB: [-6, 0], TE: [-0.8, 6.6], WR1: [-0.6, -18], WR2: [-0.6, 17], WR3: [-1, -11] },
-  'I-Form':     { QB: [-1.4, 0], RB: [-7, 0], TE: [-0.8, 6.6], WR1: [-0.6, -17], WR2: [-0.6, 17], WR3: [-4.2, 0] },
-  'Pistol':     { QB: [-4, 0], RB: [-7, 0], TE: [-0.8, -6.6], WR1: [-0.6, -18], WR2: [-0.6, 18], WR3: [-1, 11] },
+  'Shotgun':    { QB: [-5, 0], RB: [-5, 2], TE: [-1.5, 6.6], WR1: [-1.1, -19], WR2: [-1.1, 19], WR3: [-1.5, -12] },
+  'Trips':      { QB: [-5, 0], RB: [-5, -2], TE: [-1.5, 6.6], WR1: [-1.5, 12], WR2: [-1.1, 19], WR3: [-1.1, -19] },
+  'Singleback': { QB: [-1.9, 0], RB: [-6, 0], TE: [-1.3, 6.6], WR1: [-1.1, -18], WR2: [-1.1, 17], WR3: [-1.5, -11] },
+  'I-Form':     { QB: [-1.9, 0], RB: [-7, 0], TE: [-1.3, 6.6], WR1: [-1.1, -17], WR2: [-1.1, 17], WR3: [-4.2, 0] },
+  'Pistol':     { QB: [-4, 0], RB: [-7, 0], TE: [-1.3, -6.6], WR1: [-1.1, -18], WR2: [-1.1, 18], WR3: [-1.5, 11] },
 };
 // five linemen: LT, LG, C, RG, RT
-const OL_POS = [[-0.6, -4.4], [-0.6, -2.2], [-0.6, 0], [-0.6, 2.2], [-0.6, 4.4]];
+const OL_POS = [[-1.1, -4.4], [-1.1, -2.2], [-1.1, 0], [-1.1, 2.2], [-1.1, 4.4]];
 // Routes: waypoints [downfield, toward-sideline]; "cont" = keep running after last point
 const ROUTES = {
   // four levels: screens (at or behind the line), short (4-8 yards), intermediate (15-20) and deep (25+).
@@ -691,7 +692,7 @@ class Game {
     const recs = A.filter(a => ['WR1', 'WR2', 'WR3', 'TE'].includes(a.k)).sort((a, b) => a.y - b.y);
     const left = recs[0], right = recs[recs.length - 1], mids = recs.slice(1, -1);
     const teMid = mids.find(r => r.k === 'TE') || mids[1], other = mids.find(r => r !== teMid);
-    const blitzGap = match ? 0.5 : 1.6;
+    const blitzGap = match ? 2.0 : 2.6; // a clear yard of grass between the lines even when they guessed the play
     [-5.6, -1.9, 1.9, 5.6].forEach((dy, i) => mk(DLS[i], d, Ld.DL[i], los + blitzGap, cy + dy));
     mk('LB1', d, Ld.LB[0], los + 4.5, cy - 4.5);
     mk('LB2', d, Ld.LB[1], los + 4.8, cy);
@@ -2604,8 +2605,8 @@ function executeTrade(L, offer) {
 
 // ---------- render.js : pixel-art field + players, drawn from a snapshot ----------
 // The view always shows the whole field from sideline to sideline; its width follows the screen's shape.
-const HUD = 18, S = 6;
-let VH = HUD + Math.round((FW + 4) * S), VW = Math.round(VH * 16 / 9);
+const HUD = 18, S = 6, FOOT = 24; // FOOT: the message strip under the field
+let VH = HUD + Math.round((FW + 4) * S) + FOOT, VW = Math.round(VH * 16 / 9);
 // the field always fits sideline to sideline (S is the cross-field scale); along the field the camera
 // shows about VIEW_YDS yards, so wide phone screens zoom in rather than showing the whole length
 const VIEW_YDS = 65; let SX = Math.max(S, VW / VIEW_YDS);
@@ -2618,8 +2619,8 @@ class Renderer {
     for (let i = 0; i < 90; i++) this.drops.push([Math.random() * VW, Math.random() * VH, 0.5 + Math.random()]);
   }
   resize() { SX = Math.round(Math.max(S, VW / VIEW_YDS) * 10) / 10; if (this.c.width !== VW * 2) { this.c.width = VW * 2; this.c.height = VH * 2; } }
-  toScreen(x, y) { return [Math.round((x - this.cam.x) * SX + VW / 2), Math.round((y - this.cam.y) * S + HUD + (VH - HUD) / 2)]; }
-  toWorld(px, py) { return [(px - VW / 2) / SX + this.cam.x, (py - HUD - (VH - HUD) / 2) / S + this.cam.y]; }
+  toScreen(x, y) { return [Math.round((x - this.cam.x) * SX + VW / 2), Math.round((y - this.cam.y) * S + HUD + (VH - HUD - FOOT) / 2)]; }
+  toWorld(px, py) { return [(px - VW / 2) / SX + this.cam.x, (py - HUD - (VH - HUD - FOOT) / 2) / S + this.cam.y]; }
   buildField(snap) { // pre-render the static field for the current possession
     const key = snap.tm[0].ab + '|' + snap.tm[1].ab; if (this.fieldKey === key) return; this.fieldKey = key;
     const W = 140 * S, H = Math.ceil((FW + 8) * S), f = document.createElement('canvas'); f.width = W; f.height = H;
@@ -2647,7 +2648,7 @@ class Renderer {
     // camera follows the ball
     const bx = snap.hx ? snap.hx.f[0][0] : snap.b[0], by = snap.hx ? snap.hx.f[0][1] : snap.b[1]; // a hurt player being helped off gets the camera
     const dir = snap.dir || 1, ex = snap.km && (snap.km.ty === 'fg' || snap.km.ty === 'pat') ? 10 : 2;
-    const hw = VW / 2 / SX, hh = (VH - HUD) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
+    const hw = VW / 2 / SX, hh = (VH - HUD - FOOT) / 2 / S, fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
     const tx = fit(bx + 7 * dir, -10 + hw - ex, 110 - hw + ex), ty = 2 * hh >= FW + 3 ? FW / 2 + 0.6 : fit(by, hh - 6, FW - hh + 6);
     const k = Math.min(1, dt * 5); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     if (snap.boom && snap.boom[2] < 0.22) { this.cam.x += (Math.random() - 0.5) * 0.5; this.cam.y += (Math.random() - 0.5) * 0.5; } // the hit shakes the camera
@@ -2690,7 +2691,7 @@ class Renderer {
     if (snap.km) { this.drawMeter(snap.km); if (snap.km.ty === 'ko' && !snap.km.ons && ['sweep', 'meter'].includes(snap.km.st)) this.drawKickAim(snap); }
     let cutOn = false;
     if (snap.cut) { if (this.cutId !== snap.cut.id) { this.cutId = snap.cut.id; this.cutT = 0; } this.cutT += dt; cutOn = this.drawCut(snap.cut, snap, this.cutT); }
-    if (snap.msg && !cutOn) this.banner(snap.msg.t, snap.msg.s);
+    this.drawFoot(snap.msg && !cutOn && snap.ph !== 'pre' ? snap.msg : null);
     if (snap.brk) this.drawBreak(snap.brk, snap);
   }
   drawFlag(fl) { // the yellow flag on the turf and the referee standing over it
@@ -2815,6 +2816,15 @@ class Renderer {
     const ytxt = s.x === 50 ? '50' : s.x < 50 ? 'OWN ' + Math.round(s.x) : 'OPP ' + Math.round(100 - s.x);
     const sp = s.km ? { ko: 'KICKOFF', punt: 'PUNT', fg: 'FIELD GOAL ' + s.km.d, pat: 'EXTRA POINT' }[s.km.ty] : s.pk === 'ret' ? 'RETURN' : s.conv ? 'TRY FOR 1 OR 2' : null;
     g.fillStyle = '#ffe14d'; g.textAlign = 'right'; g.fillText(sp || ord + ' & ' + (s.fdx >= 100 ? 'GOAL' : s.tg) + '  ' + ytxt, VW - 30, HUD / 2 + 1);
+  }
+  drawFoot(m) { // play results live in a strip under the field so they never cover the players
+    const g = this.g, y = VH - FOOT; g.fillStyle = '#0a0d14'; g.fillRect(0, y, VW, FOOT);
+    if (!m) return;
+    const inc = /^incomplete/i.test(m.t), t = inc ? m.t.toUpperCase() : m.t;
+    g.fillStyle = inc ? '#ff4a4a' : '#ffe14d'; g.fillRect(0, y, VW, 2);
+    g.textBaseline = 'middle'; g.font = '12px ' + FONT; const tw = g.measureText(t).width; g.font = '8px ' + FONT; const sw = m.s ? g.measureText(m.s).width + 14 : 0;
+    const x0 = (VW - tw - sw) / 2; g.textAlign = 'left'; g.font = '12px ' + FONT; g.fillStyle = inc ? '#ff6a6a' : '#fff'; g.fillText(t, x0, y + FOOT / 2 + 1);
+    if (m.s) { g.font = '8px ' + FONT; g.fillStyle = '#cfd6e6'; g.fillText(m.s, x0 + tw + 14, y + FOOT / 2 + 1); }
   }
   banner(t, s) {
     const g = this.g, w = Math.max(200, t.length * 14 + 40), h = s ? 48 : 34, x = (VW - w) / 2, y = 64;
@@ -2950,7 +2960,7 @@ Object.assign(Renderer.prototype, {
       g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(0, 0, 8 * K, 2.6 * K, 0, 0, 7); g.fill();
       if (down) { g.translate(-9 * FK, -3 * FK); g.rotate(-Math.PI / 2); g.drawImage(figSprite(c1, c2, 'side', 's', false, 1, sk, gr, bd), dx, dy, FW2, FH2); }
       else {
-        const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
+        const view = moving && Math.abs(vy) > Math.abs(vx) ? (vy > 0 ? 'front' : 'back') : 'side', frame = moving ? Math.floor(anim / 3.4 * RUN_FRAMES) % RUN_FRAMES : 's';
         const limp = kind === 0 && moving ? Math.abs(Math.sin(anim * 1.4)) * 1.5 : 0; // he favours one leg
         g.drawImage(figSprite(c1, c2, view, frame, false, face, sk, gr, bd), Math.round(dx), Math.round(dy + limp), FW2, FH2);
       }
@@ -2960,7 +2970,7 @@ Object.assign(Renderer.prototype, {
   drawPlayer(a, snap, me, i) {
     const [px, py] = this.toScreen(a[0], a[1]);
     this.g.save(); this.g.translate(px, py);
-    try { this.drawSprite(a, snap, me, i); } finally { this.g.restore(); }
+    try { this.drawSprite(a, snap, me, i); if (!(a[4] & (2 | 16384 | 32768))) this.drawMarks(a, snap, me); } finally { this.g.restore(); }
   },
   drawSprite(a, snap, me, i) {
     const g = this.g, [, , team, pc, f, num, face, anim, , sk, bd] = a, gr = num % 3, T = { c1: kitC1(snap.tm, team), c2: snap.tm[team].c2 }, K = SPK;
@@ -3008,7 +3018,7 @@ Object.assign(Renderer.prototype, {
     if (sp > 1.2) { const want = Math.abs(v[1]) > Math.abs(v[0]) * 1.35 ? (v[1] > 0 ? 'front' : 'back') : Math.abs(v[0]) > Math.abs(v[1]) * 1.1 ? 'side' : view; view = want; }
     else if (sp < 0.4 && !((this.moveT[i] || 0) > 0)) view = 'side';
     this.view[i] = view;
-    const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 2.3 * RUN_FRAMES) % RUN_FRAMES : 's';
+    const running = (this.moveT[i] || 0) > 0, frame = running ? Math.floor(anim / 3.4 * RUN_FRAMES) % RUN_FRAMES : 's';
     const spr = figSprite(T.c1, T.c2, view, frame, !!(f & 1), face, sk, gr, bd);
     if (f & 32) { g.save(); g.translate(0, -2); g.rotate(face * 1.0); g.drawImage(figSprite(T.c1, T.c2, 'side', 2, !!(f & 1), face, sk, gr, bd), dx, dy, FW2, FH2); g.restore(); }
     else {
@@ -3018,7 +3028,10 @@ Object.assign(Renderer.prototype, {
         g.save(); g.translate(N.x * FK, N.y * FK); g.scale(FK * N.w, FK); frNumber(g, P, num, 0, 0, N.h); g.restore();
       }
     }
-    let top = -20 * FK;
+  },
+  drawMarks(a, snap, me) { // the "you" arrow and receiver badges, drawn over the player whatever pose he's in
+    const g = this.g, [, , , pc, f] = a, FK = SPR_H * SPK / (FIGX.real ? 23.5 : 26);
+    let top = (FIGX.real ? -29 : -20) * FK;
     const mine = me === 0 ? f & 4 : me === 1 ? f & 8 : 0, other = me === 0 ? f & 8 : me === 1 ? f & 4 : (f & 12);
     if (mine || other) {
       const col = mine ? '#ffe14d' : '#ff5a8a', y = top - 10;
@@ -5086,7 +5099,7 @@ function updateHint(s, offense, passing, mineHasBall) {
   if (el.dataset.h !== h) { el.dataset.h = h; el.dataset.t = now; if (h) el.innerHTML = h; el.hidden = !h; }
   // tips fade away quickly so they never cover the play; each new tip shows once
   const seen = updateHint.seen || (updateHint.seen = {}), dur = s.ph === 'live' ? 1400 : s.cut ? 1800 : 2600;
-  const fade = !h || now - el.dataset.t > dur || (seen[h] > 3 && now - el.dataset.t > 700);
+  const fade = !h || (s.msg && !s.cut && s.ph !== 'pre') || now - el.dataset.t > dur || (seen[h] > 3 && now - el.dataset.t > 700);
   if (fade && !el.classList.contains('fade')) { el.classList.add('fade'); if (h) seen[h] = (seen[h] || 0) + 1; }
   else if (!fade && el.classList.contains('fade')) el.classList.remove('fade');
 }
@@ -5144,6 +5157,7 @@ function fitStage() {
   VW = Math.round(clamp(VH * W / Math.max(1, H), VH * 1.4, VH * 2.3)); R.resize();
   const s = Math.min(W / VW, H / VH);
   cv.style.width = Math.floor(VW * s) + 'px'; cv.style.height = Math.floor(VH * s) + 'px';
+  const hb = $('#hintbar'); if (hb) hb.style.top = Math.round((H + VH * s) / 2 - FOOT * s / 2) + 'px'; // the hint sits in the strip under the field
   document.body.classList.toggle('portrait', H > W);
 }
 addEventListener('resize', fitStage);
