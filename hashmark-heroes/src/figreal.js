@@ -187,24 +187,24 @@ function figFrontR(g, C, frame, carry, back) {
       const kneeY = hipY + FR.TH * (1 - 0.5 * l);
       g.beginPath(); g.ellipse(x, footY + 0.45, 1.25 * k, 0.75, 0, 0, 7); frPaint(g, C.cleat, [x - 1, footY], [x + 1, footY + 1]);
       frLimb(g, [x, kneeY], [x, footY], 1.15 * k, 0.65 * k, C.sock, { p: 0.15, q: 0.15 });
-      frLimb(g, [x, hipY], [x, kneeY], 1.95 * k, 1.55 * k * (1 + l * 0.15), C.pant, { p: 0.2, q: 0.2 });
+      frLimb(g, [x, hipY - 0.3], [x, kneeY], 1.6 * k, 1.42 * k * (1 + l * 0.12), C.pant, { p: 0.1, q: 0.1 });
       return;
     }
     if (l > 0.25 && back) { // heel kicking up behind him: the sole of the cleat shows
       const kneeY = hipY + FR.TH * 0.95, ankY = kneeY + FR.SH * (1 - 1.25 * l);
       frLimb(g, [x, kneeY], [x, ankY], 1.15 * k, 0.65 * k, C.sock, { p: 0.15, q: 0.15 });
-      frLimb(g, [x, hipY], [x, kneeY], 1.95 * k, 1.25 * k, C.pant, { p: 0.15, q: 0.15 });
+      frLimb(g, [x, hipY - 0.3], [x, kneeY], 1.6 * k, 1.22 * k, C.pant, { p: 0.12, q: 0.12 });
       g.beginPath(); g.ellipse(x, ankY + 0.6, 1.05, 1.3, 0, 0, 7); frPaint(g, '#3d3f47', [x - 1, ankY], [x + 1, ankY + 2]);
       return;
     }
     const kneeY = hipY + (footY - hipY) * 0.5;
     g.beginPath(); g.ellipse(x, footY + 0.3, 1.3 * k, 0.75, 0, 0, 7); frPaint(g, C.cleat, [x - 1, footY], [x + 1, footY + 1]);
     if (!back) { g.fillStyle = C.cleatA; g.fillRect(x - 0.6, footY - 0.05, 1.2, 0.28); }
-    frLimb(g, [x, kneeY], [x, footY - 0.2], 1.12 * k, 0.6 * k, C.sock, { p: 0.22 * k, q: 0.22 * k, at: 0.3 });
+    frLimb(g, [x, kneeY], [x, footY - 0.2], 1.12 * k, 0.64 * k, C.sock, { p: 0.2 * k, q: 0.2 * k, at: 0.32 });
     frLimb(g, [x, kneeY + (footY - kneeY) * 0.6], [x, kneeY + (footY - kneeY) * 0.68], 0.82 * k, 0.78 * k, '#f2f2ef', { ow: 0.2 });
-    frLimb(g, [x, kneeY], [x, kneeY + 1.3], 1.22 * k, 1.1 * k, C.pant);
-    frLimb(g, [x, hipY], [x, kneeY], 1.95 * k, 1.22 * k, C.pant, { p: 0.25 * k, q: 0.25 * k, at: 0.35 });
-    if (C.stripe) { g.strokeStyle = C.stripe; g.lineWidth = 0.32; g.beginPath(); const sx = x + Math.sign(x) * 1.5 * k; g.moveTo(sx, hipY + 0.3); g.lineTo(x + Math.sign(x) * 1.05 * k, kneeY + 0.6); g.stroke(); }
+    frLimb(g, [x, kneeY], [x, kneeY + 1.3], 1.24 * k, 1.14 * k, C.pant);
+    frLimb(g, [x, hipY - 0.3], [x, kneeY], 1.6 * k, 1.24 * k, C.pant, { p: 0.14 * k, q: 0.14 * k, at: 0.4 });
+    if (C.stripe) { g.strokeStyle = C.stripe; g.lineWidth = 0.32; g.beginPath(); const sx = x + Math.sign(x) * 1.35 * k; g.moveTo(sx, hipY + 0.3); g.lineTo(x + Math.sign(x) * 1.05 * k, kneeY + 0.6); g.stroke(); }
   };
   let handAt = null;
   const arm = (sx, p, ball) => {
@@ -221,14 +221,12 @@ function figFrontR(g, C, frame, carry, back) {
   };
   g.translate(sway, 0);
   const lo = LF[0] >= LF[1] ? [1, 0] : [0, 1];
-  for (const i of lo) leg(i ? 1.5 : -1.5, LF[i]);
-  // hips and the seat of the pants
-  g.beginPath(); g.moveTo(-2.7, hipY - 0.6); g.lineTo(2.7, hipY - 0.6); g.lineTo(3.0, hipY + 1.7); g.lineTo(-3.0, hipY + 1.7); g.closePath(); frPaint(g, C.pant, [-3, hipY], [3, hipY + 1]);
+  for (const i of lo) leg(i ? 1.35 : -1.35, LF[i]);
   // torso: broad pads up top, a narrower waist
-  const T = [[-2.55, hipY - 0.2], [-2.9, hipY - 2.6], [-3.6, shY + 1.6], [-4.4, shY + 0.1], [-3.3, shY - 1.0], [0, shY - 1.3], [3.3, shY - 1.0], [4.4, shY + 0.1], [3.6, shY + 1.6], [2.9, hipY - 2.6], [2.55, hipY - 0.2], [0, hipY - 0.05]];
+  const T = [[-2.3, hipY - 0.4], [-2.55, hipY - 2.6], [-3.25, shY + 1.6], [-4.0, shY + 0.1], [-3.0, shY - 1.0], [0, shY - 1.25], [3.0, shY - 1.0], [4.0, shY + 0.1], [3.25, shY + 1.6], [2.55, hipY - 2.6], [2.3, hipY - 0.4], [0, hipY - 0.3]];
   frSpline(g, T); frPaint(g, C.jer, [-3.5, shY], [3.5, hipY], { lo: -0.42 });
   g.save(); frSpline(g, T); g.clip();
-  g.strokeStyle = frShade(C.jer, -0.28); g.lineWidth = 0.28; g.beginPath(); g.moveTo(-4.2, shY + 1.1); g.quadraticCurveTo(0, shY + 2.4, 4.2, shY + 1.1); g.stroke(); // bottom edge of the pads
+  g.strokeStyle = frShade(C.jer, -0.28); g.lineWidth = 0.28; g.beginPath(); g.moveTo(-3.9, shY + 1.1); g.quadraticCurveTo(0, shY + 2.3, 3.9, shY + 1.1); g.stroke(); // bottom edge of the pads
   if (C.ref) { g.fillStyle = '#16161a'; for (const x of [-2.9, -1.2, 0.5, 2.2]) g.fillRect(x, shY - 1.5, 0.85, hipY - shY + 2); }
   else if (back) { // nameplate and a big number
     g.fillStyle = frShade(C.jer, -0.18); g.fillRect(-2.3, shY + 0.1, 4.6, 0.75);
@@ -236,11 +234,22 @@ function figFrontR(g, C, frame, carry, back) {
     g.fillStyle = C.num || C.hel; g.fillRect(-1.85, shY + 1.35, 1.5, 2.6); g.fillRect(0.35, shY + 1.35, 1.5, 2.6); g.fillStyle = C.jer; g.fillRect(-1.3, shY + 1.95, 0.45, 1.4); g.fillRect(0.9, shY + 1.95, 0.45, 1.4);
   } else { g.fillStyle = C.num || C.hel; g.fillRect(-1.45, shY + 1.1, 1.05, 2.1); g.fillRect(0.4, shY + 1.1, 1.05, 2.1); g.fillStyle = C.jer; g.fillRect(-1.1, shY + 1.55, 0.35, 1.2); g.fillRect(0.75, shY + 1.55, 0.35, 1.2); }
   g.restore();
-  g.strokeStyle = '#18181c'; g.lineWidth = 0.42; g.beginPath(); g.moveTo(-2.6, hipY - 0.35); g.lineTo(2.6, hipY - 0.35); g.stroke(); // belt
+  // hips and seat of the pants over the tops of the thighs; the jersey tucks in at the waist
+  const PV = [[-2.4, hipY - 0.95], [2.4, hipY - 0.95], [2.75, hipY + 0.5], [2.6, hipY + 1.9], [0.9, hipY + 1.55], [0, hipY + 1.2], [-0.9, hipY + 1.55], [-2.6, hipY + 1.9], [-2.75, hipY + 0.5]];
+  frSpline(g, PV); const pg = g.createLinearGradient(-2.8, hipY - 1, 2.8, hipY + 2); pg.addColorStop(0, frShade(C.pant, 0.18)); pg.addColorStop(0.45, C.pant); pg.addColorStop(1, frShade(C.pant, -0.3)); g.fillStyle = pg; g.fill();
+  g.strokeStyle = frShade(C.pant, -0.62); g.lineWidth = 0.3; g.beginPath(); g.moveTo(-2.45, hipY - 0.95); g.quadraticCurveTo(-2.85, hipY + 0.3, -2.62, hipY + 1.6); g.moveTo(2.45, hipY - 0.95); g.quadraticCurveTo(2.85, hipY + 0.3, 2.62, hipY + 1.6); g.stroke(); // outer hips
+  g.strokeStyle = frShade(C.pant, -0.35); g.lineWidth = 0.2; g.beginPath();
+  if (back) { g.moveTo(0, hipY - 0.6); g.lineTo(0, hipY + 1.2); g.moveTo(-0.15, hipY + 1.2); g.quadraticCurveTo(-1.4, hipY + 1.75, -2.4, hipY + 1.3); g.moveTo(0.15, hipY + 1.2); g.quadraticCurveTo(1.4, hipY + 1.75, 2.4, hipY + 1.3); } // seat seam and the butt
+  else { g.moveTo(0.25, hipY - 0.6); g.quadraticCurveTo(0.35, hipY + 0.5, 0, hipY + 1.15); } // fly
+  g.stroke();
+  // belt with a buckle in front
+  g.lineCap = 'butt'; g.strokeStyle = '#141418'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-2.48, hipY - 0.75); g.lineTo(2.48, hipY - 0.75); g.stroke(); g.lineCap = 'round';
+  if (!back) { g.fillStyle = '#b9bcc4'; g.fillRect(-0.4, hipY - 1.02, 0.8, 0.55); g.fillStyle = '#141418'; g.fillRect(-0.2, hipY - 0.88, 0.4, 0.27); }
+  else { g.fillStyle = frShade(C.pant, -0.4); for (const bx of [-1.2, 1.2]) g.fillRect(bx - 0.12, hipY - 1.05, 0.24, 0.6); } // belt loops
   if (FIGX.swag && C.gear === 1 && !C.ref && !C.bare && !back) frLimb(g, [-1.7, hipY - 0.3], [-1.75, hipY + 2.2], 0.55, 0.6, '#f6f6f2', { ow: 0.2 }); // towel
   if (carry && !back) frBall(g, [2.0, shY + 3.9], 0.35, 1.05); // the ball first, so the arm wraps over it
-  arm(-4.1, ph, false); arm(4.1, ph + Math.PI, carry && !back);
-  if (carry && back) { frBall(g, [4.8, shY + 3.4], 1.1, 0.9); arm(4.1, ph + Math.PI, false); }
+  arm(-3.75, ph, false); arm(3.75, ph + Math.PI, carry && !back);
+  if (carry && back) { frBall(g, [4.8, shY + 3.4], 1.1, 0.9); arm(3.75, ph + Math.PI, false); }
   if (C.ballHand && handAt) frBall(g, [handAt[0], handAt[1] - 0.3], -0.5, 1.1);
   // neck and head
   frLimb(g, [0, shY - 0.6], [0, hc[1] + 1.4], 1.0, 0.95, C.skD);
